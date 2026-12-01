@@ -1,0 +1,66 @@
+{
+  "name": "@p2-inc/keycloak-elements",
+  "version": "0.5.0-dev",
+  "description": "Web components for signing users in to Keycloak without a redirect, with a styled default: sign-in, step-up, profile, credentials and sessions, for any framework or a plain page",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css",
+    "./bundle": "./dist/keycloak-elements.bundle.js",
+    "./package.json": "./package.json"
+  },
+  "unpkg": "./dist/keycloak-elements.iife.js",
+  "jsdelivr": "./dist/keycloak-elements.iife.js",
+  "files": [
+    "dist",
+    "src",
+    "!**/*.test.ts"
+  ],
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/define.js",
+    "./src/index.ts",
+    "./src/define.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/write-theme-css.mjs && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lit": "^3.3.0"
+  },
+  "peerDependencies": {
+    "@p2-inc/keycloak-web": "0.5.0-dev"
+  },
+  "devDependencies": {
+    "@p2-inc/keycloak-web": "0.5.0-dev",
+    "@testing-library/dom": "^10.4.0",
+    "jsdom": "^26.0.0",
+    "vite": "^8.0.0"
+  },
+  "keywords": [
+    "keycloak",
+    "web-components",
+    "custom-elements",
+    "lit",
+    "authentication",
+    "passkeys",
+    "login"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/p2-inc/native-apps.git",
+    "directory": "web/packages/keycloak-elements"
+  },
+  "author": "Phase Two, Inc. <support@phasetwo.io> (https://phasetwo.io)",
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  }
+}

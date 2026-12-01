@@ -4,7 +4,7 @@
   "description": "The web SDK (spec/22): @p2-inc/keycloak-web, @p2-inc/keycloak-web-react, @p2-inc/keycloak-elements and the demo app",
   "workspaces": ["packages/*", "demo"],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @p2-inc/keycloak-web -w @p2-inc/keycloak-web-react -w @p2-inc/keycloak-elements -w keycloak-web-demo",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },

@@ -15,3 +15,4 @@ export * from './keycloakWeb';
 export * from './loginController';
 export * from './strings';
 export * from './account';
+export * from './views';

@@ -5,8 +5,9 @@ Sign users in to Keycloak from a single-page app with the app's own screens, ove
 | Directory | Package | What |
 | --- | --- | --- |
 | [`packages/keycloak-web`](packages/keycloak-web) | `@p2-inc/keycloak-web` | Framework-free core: the login flow, tokens and DPoP, passkeys, the popup fallback, step-up for `fetch`, and `LoginController` for any UI |
-| [`packages/keycloak-web-react`](packages/keycloak-web-react) | `@p2-inc/keycloak-web-react` | Hooks and unstyled React components (`<SignIn>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`) |
-| [`demo`](demo) | (private) | Vite app against the compose demo realm |
+| [`packages/keycloak-web-react`](packages/keycloak-web-react) | `@p2-inc/keycloak-web-react` | Hooks and unstyled React components (`<SignIn>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, the account widgets) |
+| [`packages/keycloak-elements`](packages/keycloak-elements) | `@p2-inc/keycloak-elements` | Web components with a styled default (`<kc-sign-in>`, `<kc-profile>`, `<kc-credentials>`…) and a script-tag bundle |
+| [`demo`](demo) | (private) | Vite app against the compose demo realm (`/` React, `/elements.html` web components) |
 
 ```bash
 npm install

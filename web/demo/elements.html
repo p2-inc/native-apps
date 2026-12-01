@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keycloak web components demo</title>
+    <style>
+      /* The page's own styles only: the elements bring their default theme. */
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      body {
+        margin: 0;
+        background: light-dark(#f6f7f9, #0e1014);
+        color: light-dark(#16181d, #e9ebef);
+      }
+      main {
+        max-width: 460px;
+        margin: 48px auto;
+        padding: 0 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 500;
+        opacity: 0.7;
+      }
+      .card {
+        padding: 24px;
+        border-radius: 12px;
+        background: light-dark(#ffffff, #16191e);
+        border: 1px solid light-dark(#d9dde3, #2c3038);
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Keycloak web components (&lt;kc-*&gt;)</h1>
+      <kc-signed-out>
+        <div class="card"><kc-sign-in heading="Sign in to the demo"></kc-sign-in></div>
+      </kc-signed-out>
+      <kc-signed-in>
+        <div class="card row">
+          <span id="hello">Signed in</span>
+          <button id="sign-out" type="button">Sign out</button>
+        </div>
+        <div class="card"><kc-organization-switcher heading="Organization"></kc-organization-switcher><kc-profile></kc-profile></div>
+        <div class="card"><kc-credentials></kc-credentials></div>
+        <div class="card"><kc-sessions></kc-sessions></div>
+      </kc-signed-in>
+    </main>
+    <script type="module" src="/src/elements.ts"></script>
+  </body>
+</html>
