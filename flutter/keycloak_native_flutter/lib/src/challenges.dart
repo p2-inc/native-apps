@@ -32,9 +32,13 @@ final class ChallengeType {
   static const pin = ChallengeType._('pin');
   static const pinSetup = ChallengeType._('pin_setup');
 
+  // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
+  // Modeled so apps can read it; this version has no answer for it yet (see [isSupported]).
+  static const registration = ChallengeType._('registration');
+
   static const List<ChallengeType> known = [
     username, password, passkey, passkeyRegistration, totp, otp, push, recoveryCode, select, //
-    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup,
+    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, registration,
   ];
 
   static ChallengeType fromWire(String wire) =>
@@ -43,8 +47,9 @@ final class ChallengeType {
   bool get isKnown => known.contains(this);
 
   /// Whether the native SDKs have an answer for the type (their `isSupported`). `select` is specified
-  /// (spec/03 §4.9) but no server-side authenticator emits it yet.
-  bool get isSupported => isKnown && this != select;
+  /// (spec/03 §4.9) but no server-side authenticator emits it yet; `registration` has no Flutter answer
+  /// yet.
+  bool get isSupported => isKnown && this != select && this != registration;
 
   /// A required action served in-band (spec/03 §4.11): the single entry of its set, whose `id` is
   /// the native required action's provider id.
@@ -179,6 +184,7 @@ sealed class Challenge {
     if (type == ChallengeType.terms) return TermsChallenge(descriptor);
     if (type == ChallengeType.pin) return PinChallenge(descriptor);
     if (type == ChallengeType.pinSetup) return PinSetupChallenge(descriptor);
+    if (type == ChallengeType.registration) return RegistrationChallenge(descriptor);
     return UnknownChallenge(descriptor);
   }
 
@@ -374,6 +380,48 @@ final class PinSetupChallenge extends Challenge {
   /// Whether [pin] has the shape the server accepts (exactly [length] ASCII digits); the server
   /// always validates (and also rejects weak PINs).
   bool isWellFormed(String pin) => pin.length == length && RegExp(r'^[0-9]*$').hasMatch(pin);
+}
+
+/// spec/22 phase 3: the registration form, from the realm's declarative user profile.
+final class RegistrationChallenge extends Challenge {
+  RegistrationChallenge(super.descriptor);
+
+  List<RegistrationAttribute> get attributes => [
+    for (final entry in _list(params['attributes']))
+      if (_string(_map(entry)['name']) != null) RegistrationAttribute(_map(entry)),
+  ];
+
+  /// Keycloak policy id → configured value, like [UpdatePasswordChallenge.policy].
+  Map<String, Object?> get passwordPolicy => _map(params['password_policy']);
+  bool get emailAsUsername => _bool(params['email_as_username']) ?? false;
+
+  /// Attribute (or `password`, `password_confirm`) → messages, after an `invalid_profile` answer.
+  Map<String, List<String>> get fieldErrors => {
+    for (final entry in _map(params['field_errors']).entries)
+      entry.key: [for (final m in _list(entry.value)) if (m is String) m],
+  };
+}
+
+/// One field of [RegistrationChallenge]: an attribute of the realm's user profile.
+final class RegistrationAttribute {
+  const RegistrationAttribute(this.raw);
+
+  final Map<String, Object?> raw;
+
+  String get name => _string(raw['name']) ?? '';
+
+  /// Resolved through the login theme (`${firstName}` → "First name").
+  String get displayName => _string(raw['display_name']) ?? name;
+  bool get required => _bool(raw['required']) ?? false;
+  bool get multivalued => _bool(raw['multivalued']) ?? false;
+  String? get group => _string(raw['group']);
+  String? get defaultValue => _string(raw['default_value']);
+
+  /// Keycloak's `inputType` annotation: `text`, `textarea`, `select`, `multiselect`, `html5-email`, …
+  String? get inputType => _string(raw['input_type']);
+  List<String> get options => [for (final o in _list(raw['options'])) if (o is String) o];
+  Map<String, Object?> get validators => _map(raw['validators']);
+  Map<String, Object?> get annotations => _map(raw['annotations']);
 }
 
 /// A type this version cannot answer (or `select`, which no server emits yet). Answer it with

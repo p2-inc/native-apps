@@ -114,8 +114,10 @@ describe('LoginController', () => {
 
     // After poll_interval (3 s) the controller polls by itself.
     await vi.advanceTimersByTimeAsync(3000);
-    // The poll signs a DPoP proof (real WebCrypto work): let it settle.
-    for (let i = 0; i < 100 && transport.remaining > 0; i++) await new Promise((r) => setImmediate(r));
+    // The poll signs a DPoP proof (real WebCrypto work, slow on CI runners): let it settle, by the
+    // wall clock rather than a fixed number of turns.
+    const deadline = Date.now() + 5000;
+    while (transport.remaining > 0 && Date.now() < deadline) await new Promise((r) => setImmediate(r));
     expect(transport.remaining).toBe(0);
     expect(transport.sent.at(-1)!.body).toContain('action=poll');
     controller.dispose();
