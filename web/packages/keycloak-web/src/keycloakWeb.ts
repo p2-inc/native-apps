@@ -1,3 +1,4 @@
+import { AccountClient, OrganizationsClient } from './account';
 import { CredentialsManager } from './credentials';
 import { DPoPSigner, type DPoPMode } from './dpop';
 import { NativeAuthError, NativeAuthErrorCode } from './errors';
@@ -11,7 +12,7 @@ import {
   type RegisteredPasskey,
 } from './passkeys';
 import { IndexedDBStore, MemoryStore, type KeyValueStore } from './storage';
-import { authorizationScheme, isDPoPBound, Tokens, type Credentials } from './tokens';
+import { accessTokenClaims, authorizationScheme, idTokenClaims, isDPoPBound, Tokens, type Credentials } from './tokens';
 import {
   FetchTransport,
   ObservingTransport,
@@ -260,6 +261,24 @@ export class KeycloakWeb {
       response = await send();
     }
     return response;
+  }
+
+  /** Keycloak's account REST API for the signed-in user (profile, credentials, sessions). */
+  account(): AccountClient {
+    return new AccountClient(this);
+  }
+
+  /** The user's organizations, through Phase Two's keycloak-orgs extension. */
+  organizations(): OrganizationsClient {
+    return new OrganizationsClient(this);
+  }
+
+  /** Seconds since the user last authenticated (`auth_time` of the ID token), `undefined` when unknown. */
+  authenticationAge(): number | undefined {
+    const c = this.credentials.snapshot;
+    const claims = c === undefined ? undefined : idTokenClaims(c) ?? accessTokenClaims(c);
+    const authTime = typeof claims?.auth_time === 'number' ? claims.auth_time : undefined;
+    return authTime === undefined ? undefined : Math.floor(Date.now() / 1000) - authTime;
   }
 }
 

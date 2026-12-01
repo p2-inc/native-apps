@@ -1,0 +1,539 @@
+{
+  "test": "AccountIT.adaReadsHerProfileAndSavesIt",
+  "recorded_at": "2026-12-01T18:05:07.676669Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:55017",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "H081RO4V-GulOc0ghaevAQZUUC-ByxV9nhBPzcQFVKQ",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..qSms-fFxDIYtYSOq.B8iLkGk4OHEgWIZuSUnb4QOp_DEaEfStPWoCl8r_XQm3QKqVj1CLTqbq3DkjeJZvOcc33ec-jjgKTSI8RYZPvqmnuKE7FQskEHj_h8dtS6QC9KYo5NZo09Er_kOE3zrMjPmW-jVGUfSNae8WnXgPfbEfSVFL_CREZyeEJwGVg1lD46DGtoz-JPeDYz8-jwDCrrlWig.tnez2amCcZP5JncN53c1mQ",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "05427878-230f-43ff-b5b0-763d45fc318d",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..qSms-fFxDIYtYSOq.B8iLkGk4OHEgWIZuSUnb4QOp_DEaEfStPWoCl8r_XQm3QKqVj1CLTqbq3DkjeJZvOcc33ec-jjgKTSI8RYZPvqmnuKE7FQskEHj_h8dtS6QC9KYo5NZo09Er_kOE3zrMjPmW-jVGUfSNae8WnXgPfbEfSVFL_CREZyeEJwGVg1lD46DGtoz-JPeDYz8-jwDCrrlWig.tnez2amCcZP5JncN53c1mQ",
+          "challenge_type": "username",
+          "challenge_id": "05427878-230f-43ff-b5b0-763d45fc318d",
+          "username": "ada"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..H2F2Ilx94jZ0d_GJ.E_xffPhcpJ--q6sGW2oTb7MBg_-58nF2f9E0afyt2qCzjWA4aMcM1yu--p13iIV-lryaztxFPxGKKY0Tn84sbpbEmVMTjb-L6R9ZCXfQE7ZAubps8Bnk9QuErGMC3pVh-VXvFaKAh-cQdUmXYf8PqYI3hj4h8t47GWyMrmIPfI0esZoU7rgQUPjbWWLt_YZZo3ax0Q.6S3cU6wKzBY_GJ9jKHnE3A",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "92949457-74da-4901-aa59-d4ffbc2503b3",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "ada",
+            "display_name": "Ada Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..H2F2Ilx94jZ0d_GJ.E_xffPhcpJ--q6sGW2oTb7MBg_-58nF2f9E0afyt2qCzjWA4aMcM1yu--p13iIV-lryaztxFPxGKKY0Tn84sbpbEmVMTjb-L6R9ZCXfQE7ZAubps8Bnk9QuErGMC3pVh-VXvFaKAh-cQdUmXYf8PqYI3hj4h8t47GWyMrmIPfI0esZoU7rgQUPjbWWLt_YZZo3ax0Q.6S3cU6wKzBY_GJ9jKHnE3A",
+          "challenge_type": "password",
+          "challenge_id": "92949457-74da-4901-aa59-d4ffbc2503b3",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..2-PfLmYWQbve2WBz.fFJ7hKkFt24iP9GBN_pNKzp_GYpdHu08AvWO30lQavbrwfE3HQ-pigAwRZ6tt_4IyubexMUqIotDtVAgKNtuRcbWveU9vY6uSMXME4ZgpatTWpe9N-pcL-0KbDPzbJC3o74lbBG8hz_uHaq7PxCWzc18LPdMBo3pE7h3lZGNpnWKap1PIQ7_ccHgwdVVyEw2utlATw.h9zGTtMqurIhyewC20naqQ",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "totp",
+              "id": "d4354458-9d7e-4e9c-b2f8-3cac95b549f8",
+              "label": "Authenticator app code",
+              "required": true,
+              "params": {
+                "digits": 6,
+                "period": 30,
+                "algorithm": "HmacSHA1",
+                "credential_labels": [
+                  "Phone"
+                ],
+                "credentials": [
+                  {
+                    "id": "ea691963-380e-44dd-82c7-1780e364f059",
+                    "label": "Phone"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "ada",
+            "display_name": "Ada Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..2-PfLmYWQbve2WBz.fFJ7hKkFt24iP9GBN_pNKzp_GYpdHu08AvWO30lQavbrwfE3HQ-pigAwRZ6tt_4IyubexMUqIotDtVAgKNtuRcbWveU9vY6uSMXME4ZgpatTWpe9N-pcL-0KbDPzbJC3o74lbBG8hz_uHaq7PxCWzc18LPdMBo3pE7h3lZGNpnWKap1PIQ7_ccHgwdVVyEw2utlATw.h9zGTtMqurIhyewC20naqQ",
+          "challenge_type": "totp",
+          "challenge_id": "d4354458-9d7e-4e9c-b2f8-3cac95b549f8",
+          "totp": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "802c789a-3653-84d8-371c-f1e2af8ed60d.FPLuUQ5NgBE9vI1tqlY1ypgQ.85f0f758-9a3d-42ef-b6ba-669de0d801ae",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..bj1r8gHS3OVDmS5W.GFcNV91v6hMUwEbMVNjIMVEI8XnN3ovRqi4sAFV9O7TgQHYOSZ_18s8_hNXEnN616dVqWlFp2gWwtyZAsKyBXSgQ8uz7PXGjGdyX1ZXF_EAbCuXxLv271qLtxP5cXR3fjWkDR46rhWcnOoVD_1rzr3hUMzqcHQeGyqx8K9_bkK-z9ZjYQbY8DMhzximSrQ.MQYBLA-PN61Y-ld38-5h5A"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1",
+          "Accept": "*/*"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-native",
+          "code": "802c789a-3653-84d8-371c-f1e2af8ed60d.FPLuUQ5NgBE9vI1tqlY1ypgQ.85f0f758-9a3d-42ef-b6ba-669de0d801ae",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJjZTNfSmF1Z3ljbHFjUFd2MnJLZmZNaHQwWk5xUTRBQ2RlQi12bVYtWkJZIn0.eyJleHAiOjE3OTYxNDg2MDcsImlhdCI6MTc5NjE0ODMwNywiYXV0aF90aW1lIjoxNzk2MTQ4MzA3LCJqdGkiOiJvbnJ0YWM6YzMyZThjMDAtOGNmMi1kNGQ3LTY3ZDYtOTE2ZDc3N2ViOWY5IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1NTAxNy9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJkZW1vLW5hdGl2ZSIsInNpZCI6IkZQTHVVUTVOZ0JFOXZJMXRxbFkxeXBnUSIsImFjciI6IjEiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsib2ZmbGluZV9hY2Nlc3MiLCJ1bWFfYXV0aG9yaXphdGlvbiIsImRlZmF1bHQtcm9sZXMtZGVtbyJdfSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IkFkYSBFeGFtcGxlIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiYWRhIiwiZ2l2ZW5fbmFtZSI6IkFkYSIsImZhbWlseV9uYW1lIjoiRXhhbXBsZSIsImVtYWlsIjoiYWRhQGV4YW1wbGUuY29tIn0.XLxGYit9Tt5DLenW7s8DsnRoc3t01O_7OP0WQ3iAbF-Jd8JhHegYHoccwQvqgqBlRUQjRpCuhM44Mr7zrxrS3pFGKKFy6liakps4AZAu0D1Ptnk8X5QqsGaVxx5Um0N7d49Ubrt4w5iaIXWB5qdojU2RmFz7qyZRmaaRok79JNxlAK_Pwsn2F6XF3DZMFmX0V8iFqQpthfvSJSXes0UgEPTtAkYekf-1PoiBlu5ml30_l_tL19ksbZbXVi75KJ_ykLXZ8FieniJfGXxPDE7kYo6mI_iy-JSimXqrJXagu5FQ-Bzx0omHn81cmp7fg8JnmrBtOfiAsxwWRC4N_mnkZw",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI3ZThiNTc4ZC02YzZkLTRkMGUtOWMxZS1iYzkyYTUyNGE1MDMifQ.eyJleHAiOjE3OTYxNTAxMDcsImlhdCI6MTc5NjE0ODMwNywianRpIjoiOTQyYTFjNGItNGVjZi02YzU2LTBmZmEtYjA4ZDE3NGU2ZWUyIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1NTAxNy9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTUwMTcvcmVhbG1zL2RlbW8iLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby1uYXRpdmUiLCJzaWQiOiJGUEx1VVE1TmdCRTl2STF0cWxZMXlwZ1EiLCJzY29wZSI6Im9wZW5pZCBlbWFpbCBhY3Igcm9sZXMgd2ViLW9yaWdpbnMgcHJvZmlsZSBiYXNpYyIsImF1ZF94IjoiYWNjb3VudCIsInByb3YiOiJkZWZhdWx0In0.7NnUduwTEPkaWZiOHc3ZDjSpUuKt0BO8jS_OUTS4GuVPorYQ2rWsIwAdfxTtOvbz-ROmyaEtM7p3ChH3MHf51g",
+          "token_type": "Bearer",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJjZTNfSmF1Z3ljbHFjUFd2MnJLZmZNaHQwWk5xUTRBQ2RlQi12bVYtWkJZIn0.eyJleHAiOjE3OTYxNDg2MDcsImlhdCI6MTc5NjE0ODMwNywiYXV0aF90aW1lIjoxNzk2MTQ4MzA3LCJqdGkiOiI0ZTk3MDg2My1iODIzLWZkNWQtNmQzNS1iNTY3MWJmMzNiODMiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjU1MDE3L3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby1uYXRpdmUiLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJJRCIsImF6cCI6ImRlbW8tbmF0aXZlIiwic2lkIjoiRlBMdVVRNU5nQkU5dkkxdHFsWTF5cGdRIiwiYXRfaGFzaCI6IkFMclpQU2NlRkY2UDRvUmM4RUp3MnciLCJhY3IiOiIxIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJBZGEgRXhhbXBsZSIsInByZWZlcnJlZF91c2VybmFtZSI6ImFkYSIsImdpdmVuX25hbWUiOiJBZGEiLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSJ9.oKRkrUWGXDMwd7IuZD_lDQGaDMZoz_45dgYK08xi7rk6pc8KDzlyKtSY7Z9_PEIb_li_CNSZVfIJ9XGfOj7R-J5hguK5cemLKdGO3kD03QbWyJqkXssVXKj_TcM5pIoOLLuIIjIkDA_SZModxKw51Knl4jZDzDfEkuNgEGdU6q-tQJtunaJVUGzBmF0samBCOeFXNV3ulK_IDy6i1Qoru73G1qvY4eZnZo_ZV4RIzsBSrgxBBGrRy3AG6nfyXWbiG5P2Ywrxn_kE3m_PUtiCL2DHCNJTEqY1gQSchdXccPwrWmTV8F43oUkffIurAd_2MqoN4OSm4PsBaBnPam2WBQ",
+          "not-before-policy": 0,
+          "session_state": "FPLuUQ5NgBE9vI1tqlY1ypgQ",
+          "scope": "openid email profile"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "request": {
+        "method": "GET",
+        "path": "/realms/demo/account/",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-cache",
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "json": {
+          "id": "ad7d6f2d-dfda-4d3e-b613-67d74e16c2ad",
+          "username": "ada",
+          "firstName": "Ada",
+          "lastName": "Example",
+          "email": "ada@example.com",
+          "emailVerified": true,
+          "userProfileMetadata": {
+            "attributes": [
+              {
+                "name": "username",
+                "displayName": "${username}",
+                "required": true,
+                "readOnly": true,
+                "validators": {
+                  "username-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true,
+                    "min": 3
+                  },
+                  "up-username-not-idn-homograph": {
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "email",
+                "displayName": "${email}",
+                "required": true,
+                "readOnly": false,
+                "annotations": { },
+                "validators": {
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  },
+                  "email": {
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "firstName",
+                "displayName": "${firstName}",
+                "required": true,
+                "readOnly": false,
+                "validators": {
+                  "person-name-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "lastName",
+                "displayName": "${lastName}",
+                "required": true,
+                "readOnly": false,
+                "validators": {
+                  "person-name-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              }
+            ],
+            "groups": [
+              {
+                "name": "user-metadata",
+                "displayHeader": "User metadata",
+                "displayDescription": "Attributes, which refer to user metadata"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/account/",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "json": {
+          "lastName": "Example",
+          "firstName": "Ada",
+          "email": "not-an-email",
+          "username": "ada"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "field": "email",
+          "errorMessage": "error-invalid-email",
+          "params": [
+            "${email}",
+            "not-an-email"
+          ],
+          "errors": [
+            {
+              "field": "email",
+              "errorMessage": "error-invalid-email",
+              "params": [
+                "${email}",
+                "not-an-email"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 8,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/account/",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "json": {
+          "lastName": "Example",
+          "firstName": "Adeline",
+          "email": "ada@example.com",
+          "username": "ada"
+        }
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "Cache-Control": "no-cache"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "request": {
+        "method": "GET",
+        "path": "/realms/demo/account/",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-cache",
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "json": {
+          "id": "ad7d6f2d-dfda-4d3e-b613-67d74e16c2ad",
+          "username": "ada",
+          "firstName": "Adeline",
+          "lastName": "Example",
+          "email": "ada@example.com",
+          "emailVerified": true,
+          "userProfileMetadata": {
+            "attributes": [
+              {
+                "name": "username",
+                "displayName": "${username}",
+                "required": true,
+                "readOnly": true,
+                "validators": {
+                  "username-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true,
+                    "min": 3
+                  },
+                  "up-username-not-idn-homograph": {
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "email",
+                "displayName": "${email}",
+                "required": true,
+                "readOnly": false,
+                "annotations": { },
+                "validators": {
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  },
+                  "email": {
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "firstName",
+                "displayName": "${firstName}",
+                "required": true,
+                "readOnly": false,
+                "validators": {
+                  "person-name-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              },
+              {
+                "name": "lastName",
+                "displayName": "${lastName}",
+                "required": true,
+                "readOnly": false,
+                "validators": {
+                  "person-name-prohibited-characters": {
+                    "ignore.empty.value": true
+                  },
+                  "multivalued": {
+                    "max": "1"
+                  },
+                  "length": {
+                    "max": 255,
+                    "ignore.empty.value": true
+                  }
+                },
+                "multivalued": false
+              }
+            ],
+            "groups": [
+              {
+                "name": "user-metadata",
+                "displayHeader": "User metadata",
+                "displayDescription": "Attributes, which refer to user metadata"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

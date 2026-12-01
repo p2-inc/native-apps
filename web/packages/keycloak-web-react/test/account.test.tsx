@@ -1,0 +1,130 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { keycloakMessage, defaultLoginStrings, LoginController, type KeycloakWeb } from '@p2-inc/keycloak-web';
+import { Credentials, KeycloakProvider, Profile, Sessions } from '../src';
+import { DEMO, IT_PARAMETERS, replay } from '../../keycloak-web/test/support';
+
+afterEach(cleanup);
+
+/** ada signs in through the recorded username → password → TOTP exchanges. */
+async function signIn(kc: KeycloakWeb) {
+  const controller = new LoginController(kc, { mode: { kind: 'login', parameters: IT_PARAMETERS } });
+  await controller.start();
+  const selected = () => {
+    const phase = controller.state.phase;
+    if (phase.kind !== 'challenges') throw new Error(`no challenges: ${phase.kind}`);
+    return phase.selected;
+  };
+  await controller.submit({ kind: 'username', username: 'ada' }, selected());
+  await controller.submit({ kind: 'password', password: 'alice-password' }, selected());
+  await controller.submit({ kind: 'totp', code: '000000' }, selected());
+  expect(kc.credentialsManager().snapshot).toBeDefined();
+  controller.dispose();
+}
+
+function type(name: string, value: string) {
+  const input = document.querySelector<HTMLInputElement>(`[data-kc-widget] input[name="${name}"]`);
+  if (input === null) throw new Error(`no input ${name}`);
+  fireEvent.change(input, { target: { value } });
+}
+
+describe('<Profile>', () => {
+  it('shows the user profile, the refused field, then saves', async () => {
+    const { kc, transport } = replay(['AccountIT.adaReadsHerProfileAndSavesIt'], DEMO);
+    await signIn(kc);
+    render(
+      <KeycloakProvider kc={kc}>
+        <Profile />
+      </KeycloakProvider>
+    );
+    // `${firstName}` labels resolve through the strings.
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('ada@example.com');
+    expect((screen.getByLabelText('Username') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByLabelText('First name').getAttribute('autocomplete')).toBe('given-name');
+
+    type('email', 'not-an-email');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    expect(await screen.findByText('Invalid email address.')).toBeTruthy();
+
+    type('email', 'ada@example.com');
+    type('firstName', 'Adeline');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    await screen.findByText('Saved.');
+    expect((screen.getByLabelText('First name') as HTMLInputElement).value).toBe('Adeline');
+    expect(transport.remaining).toBe(0);
+  });
+});
+
+describe('<Credentials>', () => {
+  it('lists the credential types, renames and removes the authenticator app', async () => {
+    const { kc, transport } = replay(['AccountIT.adaRenamesAndRemovesHerAuthenticatorApp'], DEMO);
+    await signIn(kc);
+    render(
+      <KeycloakProvider kc={kc}>
+        {/* The recording's sign-in is older than any limit: skip the confirm-it's-you step here. */}
+        <Credentials maxAuthAge={Number.POSITIVE_INFINITY} />
+      </KeycloakProvider>
+    );
+    const otp = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-kc-credential-type="otp"]');
+      if (el === null) throw new Error('no otp type');
+      return el;
+    });
+    expect(within(otp).getByRole('heading').textContent).toBe('Authenticator application');
+    const password = document.querySelector<HTMLElement>('[data-kc-credential-type="password"]')!;
+    expect(within(password).getByRole('button', { name: 'Change' })).toBeTruthy();
+    expect(within(password).queryByRole('button', { name: 'Remove' })).toBeNull();
+
+    fireEvent.click(within(otp).getByRole('button', { name: 'Rename' }));
+    type('label', 'Work phone');
+    await act(async () => fireEvent.click(within(otp).getByRole('button', { name: 'Save' })));
+    await waitFor(() => expect(within(otp).getByText('Work phone')).toBeTruthy());
+
+    fireEvent.click(within(otp).getByRole('button', { name: 'Remove' }));
+    expect(within(otp).getByText('Remove Work phone?')).toBeTruthy();
+    await act(async () => fireEvent.click(within(otp).getByRole('button', { name: 'Remove' })));
+    await waitFor(() => expect(transport.remaining).toBe(0));
+    await waitFor(() => expect(within(otp).queryByText('Work phone')).toBeNull());
+    // No authenticator app left: "Add" runs CONFIGURE_TOTP.
+    expect(within(otp).getByRole('button', { name: 'Add' }).getAttribute('data-kc-action')).toBe('CONFIGURE_TOTP');
+  });
+});
+
+describe('<Sessions>', () => {
+  it('lists the sessions, signs out one, then every other one', async () => {
+    const { kc, transport, transcripts } = replay(['AccountIT.adaSeesHerDevicesAndSignsOutTheOtherSession'], DEMO, { range: [11, 20] });
+    const recordedDelete = transcripts[0]!.exchanges.find((e) => e.request.method === 'DELETE')!.request.path;
+    const signedOut = recordedDelete.slice(recordedDelete.lastIndexOf('/') + 1);
+    await signIn(kc);
+    render(
+      <KeycloakProvider kc={kc}>
+        <Sessions />
+      </KeycloakProvider>
+    );
+    await waitFor(() => expect(document.querySelectorAll('[data-kc-session]').length).toBe(3));
+    expect(document.querySelector('[data-kc-current] [data-kc-part="badge"]')?.textContent).toBe('This device');
+    const signOutButtons = screen.getAllByRole('button', { name: 'Sign out' });
+    expect(signOutButtons.length).toBe(2);
+
+    // Sign out the session the recording signed out first.
+    const first = document.querySelector<HTMLElement>(`[data-kc-session="${signedOut}"]`)!;
+    await act(async () => fireEvent.click(within(first).getByRole('button', { name: 'Sign out' })));
+    await waitFor(() => expect(document.querySelectorAll('[data-kc-session]').length).toBe(2));
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere else' })));
+    await waitFor(() => expect(document.querySelectorAll('[data-kc-session]').length).toBe(1));
+    expect(screen.queryByRole('button', { name: 'Sign out everywhere else' })).toBeNull();
+    expect(transport.remaining).toBe(0);
+  });
+});
+
+describe('keycloakMessage', () => {
+  it('resolves keys, fills parameters and reads unknown keys as words', () => {
+    const s = defaultLoginStrings;
+    expect(keycloakMessage(s, '${firstName}')).toBe('First name');
+    expect(keycloakMessage(s, 'otp-display-name')).toBe('Authenticator application');
+    expect(keycloakMessage(s, 'error-invalid-length', ['${username}', '3', '255'])).toBe('Length must be between 3 and 255.');
+    expect(keycloakMessage(s, '${phoneNumber}')).toBe('Phone number');
+    expect(keycloakMessage(s, 'Already written by the server.')).toBe('Already written by the server.');
+  });
+});

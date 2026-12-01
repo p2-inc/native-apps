@@ -227,3 +227,59 @@ dialog[data-kc-part='step-up-dialog'] {
 dialog[data-kc-part='step-up-dialog']::backdrop {
   background: rgb(0 0 0 / 0.4);
 }
+
+/* Account widgets (spec/22 phase 4). */
+[data-kc-widget] + [data-kc-widget] {
+  margin-top: 1.5rem;
+}
+[data-kc-part='danger'] {
+  font: inherit;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--danger, #c0392b);
+  background: transparent;
+  color: var(--danger, #c0392b);
+  cursor: pointer;
+}
+[data-kc-part='credential-type'] {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border, #ddd);
+}
+[data-kc-part='credential-type'] [data-kc-part='subtitle'] {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+[data-kc-part='list'] {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+[data-kc-part='item'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem 0;
+}
+[data-kc-part='item-title'] {
+  font-weight: 500;
+}
+[data-kc-part='item-detail'] {
+  color: var(--muted, #666);
+  font-size: 0.875rem;
+}
+[data-kc-part='actions'],
+[data-kc-part='confirm'] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+[data-kc-part='badge'] {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft, #e8f0fe);
+}

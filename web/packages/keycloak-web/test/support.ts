@@ -45,7 +45,7 @@ interface RecordedRequest {
   path: string;
   headers?: Record<string, string>;
   form?: Record<string, string>;
-  json?: Record<string, unknown>;
+  json?: Record<string, unknown> | string;
   body?: string;
 }
 
@@ -155,7 +155,17 @@ export function match(actual: HttpRequest, expected: RecordedRequest, seq: numbe
     const extra = [...sent.keys()].filter((k) => !(k in expected.form!));
     if (extra.length > 0) throw new Mismatch(`${prefix}SDK sent fields the test did not: ${extra.sort().join(', ')}`);
   }
-  if (expected.json !== undefined && typeof expected.json === 'object') {
+  if (typeof expected.json === 'string') {
+    // A bare JSON string (the account API's credential label).
+    let sent: unknown;
+    try {
+      sent = JSON.parse(actual.body ?? '');
+    } catch {
+      throw new Mismatch(`${prefix}expected a JSON body`);
+    }
+    if (sent !== expected.json) throw new Mismatch(`${prefix}SDK sent ${JSON.stringify(sent)}, recorded ${JSON.stringify(expected.json)}`);
+  }
+  if (expected.json !== undefined && expected.json !== null && typeof expected.json === 'object') {
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(actual.body ?? '') as Record<string, unknown>;

@@ -1,0 +1,559 @@
+{
+  "test": "AccountIT.adaRenamesAndRemovesHerAuthenticatorApp",
+  "recorded_at": "2026-12-01T18:05:08.056896Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:55017",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "m1E2qRtwueM_E5uCBtYQpGq3AAlc1MvkYh9yyuxrUkY",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..BEij3_-IYemISbV_.48ZlgW51DwBrVAOCIj-lyrtSJp6xW4tWusYA04Ytl1Wasaw2BipQzJiBNy1stbJy2_DSPGxoHMonLDSJyAXG_Bj9k1jTW8qXcwcnv9eKmW9LSK2oYsfBxodFhh8VIQLeaJLPzJ0lgZFFhqiZwjpAkDbCuToVuYoa4QzTVPyaQJU0ygpDw8DU4_AZ16PvLhIM_0pLhw.0xiQcVPPM0qEkcKvyVh35g",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "05427878-230f-43ff-b5b0-763d45fc318d",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..BEij3_-IYemISbV_.48ZlgW51DwBrVAOCIj-lyrtSJp6xW4tWusYA04Ytl1Wasaw2BipQzJiBNy1stbJy2_DSPGxoHMonLDSJyAXG_Bj9k1jTW8qXcwcnv9eKmW9LSK2oYsfBxodFhh8VIQLeaJLPzJ0lgZFFhqiZwjpAkDbCuToVuYoa4QzTVPyaQJU0ygpDw8DU4_AZ16PvLhIM_0pLhw.0xiQcVPPM0qEkcKvyVh35g",
+          "challenge_type": "username",
+          "challenge_id": "05427878-230f-43ff-b5b0-763d45fc318d",
+          "username": "ada"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..0I1Z31B42aIm25r5.cvyDShIEQdXBapxTpp13UD-smkn8vwA9PkOP57Bfdz1u802Lqu06Pt2ts6Kg2AR7-34bAnZJaL4Fycj9nUyiCN2U-nccW-VCWrrbeSsw6luVXvW50Jn0vWvFl9tE5GPiXyDI8Yc6hovZLvKKvNHw-_O3cbf5frnMlrArV_LnSbHugH7mh87R2wmXTYSIA9dJmQEKKA.afWWh8s9x1fXb6k8D8xYuQ",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "92949457-74da-4901-aa59-d4ffbc2503b3",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "ada",
+            "display_name": "Adeline Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..0I1Z31B42aIm25r5.cvyDShIEQdXBapxTpp13UD-smkn8vwA9PkOP57Bfdz1u802Lqu06Pt2ts6Kg2AR7-34bAnZJaL4Fycj9nUyiCN2U-nccW-VCWrrbeSsw6luVXvW50Jn0vWvFl9tE5GPiXyDI8Yc6hovZLvKKvNHw-_O3cbf5frnMlrArV_LnSbHugH7mh87R2wmXTYSIA9dJmQEKKA.afWWh8s9x1fXb6k8D8xYuQ",
+          "challenge_type": "password",
+          "challenge_id": "92949457-74da-4901-aa59-d4ffbc2503b3",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..ePK2ED7uV0_CJRTe.m3leuLxW5vi94TqQJS7ZnQMI5Od7Y_VQKXEUwmD6KhXWrVSdenlrMxD9JJ3Tr38P4T0fIxd0dsXzdEWAkGjKlqmWZzAI7BNtcOMw6kAAm0bLiyLMPM-K_RH1zWNTpb2To4YPvtmadE6xMAZ_s5zBmuC-V_Qbg2IBnNiEQ4Qdu9rCNwma7zWVp4S0rn1kzSWqtJNtfA.rexWnXeYCQpLNyR_Qyh7wg",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "totp",
+              "id": "d4354458-9d7e-4e9c-b2f8-3cac95b549f8",
+              "label": "Authenticator app code",
+              "required": true,
+              "params": {
+                "digits": 6,
+                "period": 30,
+                "algorithm": "HmacSHA1",
+                "credential_labels": [
+                  "Phone"
+                ],
+                "credentials": [
+                  {
+                    "id": "ea691963-380e-44dd-82c7-1780e364f059",
+                    "label": "Phone"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "ada",
+            "display_name": "Adeline Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..ePK2ED7uV0_CJRTe.m3leuLxW5vi94TqQJS7ZnQMI5Od7Y_VQKXEUwmD6KhXWrVSdenlrMxD9JJ3Tr38P4T0fIxd0dsXzdEWAkGjKlqmWZzAI7BNtcOMw6kAAm0bLiyLMPM-K_RH1zWNTpb2To4YPvtmadE6xMAZ_s5zBmuC-V_Qbg2IBnNiEQ4Qdu9rCNwma7zWVp4S0rn1kzSWqtJNtfA.rexWnXeYCQpLNyR_Qyh7wg",
+          "challenge_type": "totp",
+          "challenge_id": "d4354458-9d7e-4e9c-b2f8-3cac95b549f8",
+          "totp": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "0c21bf4e-54a9-b692-25de-1d136429911e._F5Is-vtXjpPmCacNPUDb2yR.85f0f758-9a3d-42ef-b6ba-669de0d801ae",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiZTVmZGU2MjgtYWRiOC00YWYxLTk3OTMtMzg0N2FkODExNTZiIn0..aIgi-gZk7Kigo_6O.2jFmR1EVrNT-7RawEG49Y5HrDpfknfu9Qj0PMQB72hHNgHDBFjk1txOb60TZWvUaRrho9dw6A_1ky9iYDdspYmGnO9tqlQwlJMIk-nIzggaAq-5tw6y8j8r1rPIMEItGnl91L8U3BFs909wwJId1efUe-_d9SpYeZbb3GfQjpWfRg0G0hr_48v157bg2Yg.uuog6RkPLfa0w0z-qIbxRg"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1",
+          "Accept": "*/*"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-native",
+          "code": "0c21bf4e-54a9-b692-25de-1d136429911e._F5Is-vtXjpPmCacNPUDb2yR.85f0f758-9a3d-42ef-b6ba-669de0d801ae",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJjZTNfSmF1Z3ljbHFjUFd2MnJLZmZNaHQwWk5xUTRBQ2RlQi12bVYtWkJZIn0.eyJleHAiOjE3OTYxNDg2MDcsImlhdCI6MTc5NjE0ODMwNywiYXV0aF90aW1lIjoxNzk2MTQ4MzA3LCJqdGkiOiJvbnJ0YWM6OThkMTg0NGItMDdlNi1jN2FkLTQ1ZjQtNzFjMDcyMjZjMDdhIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1NTAxNy9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJkZW1vLW5hdGl2ZSIsInNpZCI6Il9GNUlzLXZ0WGpwUG1DYWNOUFVEYjJ5UiIsImFjciI6IjEiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsib2ZmbGluZV9hY2Nlc3MiLCJ1bWFfYXV0aG9yaXphdGlvbiIsImRlZmF1bHQtcm9sZXMtZGVtbyJdfSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IkFkZWxpbmUgRXhhbXBsZSIsInByZWZlcnJlZF91c2VybmFtZSI6ImFkYSIsImdpdmVuX25hbWUiOiJBZGVsaW5lIiwiZmFtaWx5X25hbWUiOiJFeGFtcGxlIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20ifQ.V6_SlkR-IvisVTNJ-GbIjv9Bz9R1jRflPDh03pnRquQr2GU6ZSS43oh3O1r_ovv-KHl1-IJ4qkM5nGYSqwfOStmtoiMyKocwsxPNfkvvC5X3aes7Pmbkyn95oiIVR45XNbEOkk48uWM0mXv2SS5H9ZhYEP5-eo0MNr5wQlML6yMul7eyk_4282xI7FgDO3JrhQg9Sll247dEfTrNegmdxT719bYI1_nQ64Fcu2QNGhwek4Aj3Rq0YdKsStwY8BwijBaaWNmddfXV-Hrx9HPjRYGioulYlwFowyjlAom-bBwUR1XOZZuLrLAiu5BOnJKwasmYAXqdjffrsDn7HSluCA",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI3ZThiNTc4ZC02YzZkLTRkMGUtOWMxZS1iYzkyYTUyNGE1MDMifQ.eyJleHAiOjE3OTYxNTAxMDcsImlhdCI6MTc5NjE0ODMwNywianRpIjoiZTUxZTAxZDAtOTY5My05M2RhLTVlNGEtMjMwZTBhNzJkMjQxIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1NTAxNy9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTUwMTcvcmVhbG1zL2RlbW8iLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby1uYXRpdmUiLCJzaWQiOiJfRjVJcy12dFhqcFBtQ2FjTlBVRGIyeVIiLCJzY29wZSI6Im9wZW5pZCBlbWFpbCBhY3Igcm9sZXMgd2ViLW9yaWdpbnMgcHJvZmlsZSBiYXNpYyIsImF1ZF94IjoiYWNjb3VudCIsInByb3YiOiJkZWZhdWx0In0.BWAXY4Ty4mRIUhj03cMBxbWaHuQojpORget3XeYwDjFwHKuPas9Ub7G7ZyzUAtPk7SNPI1wpCH_fJDgX0g1Hyg",
+          "token_type": "Bearer",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJjZTNfSmF1Z3ljbHFjUFd2MnJLZmZNaHQwWk5xUTRBQ2RlQi12bVYtWkJZIn0.eyJleHAiOjE3OTYxNDg2MDcsImlhdCI6MTc5NjE0ODMwNywiYXV0aF90aW1lIjoxNzk2MTQ4MzA3LCJqdGkiOiI3ODE0YWZhYS04MTIzLWIwMzItM2Q2OC02NjcxNWRjODYwNmQiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjU1MDE3L3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby1uYXRpdmUiLCJzdWIiOiJhZDdkNmYyZC1kZmRhLTRkM2UtYjYxMy02N2Q3NGUxNmMyYWQiLCJ0eXAiOiJJRCIsImF6cCI6ImRlbW8tbmF0aXZlIiwic2lkIjoiX0Y1SXMtdnRYanBQbUNhY05QVURiMnlSIiwiYXRfaGFzaCI6Il9La0J6TjV5ak1tZWJOa1pPLUJ1WmciLCJhY3IiOiIxIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJBZGVsaW5lIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJhZGEiLCJnaXZlbl9uYW1lIjoiQWRlbGluZSIsImZhbWlseV9uYW1lIjoiRXhhbXBsZSIsImVtYWlsIjoiYWRhQGV4YW1wbGUuY29tIn0.Rl20hCCtXpN7N9ReLzX8huYBsL_ZSACTurrRzP54sREttXk1FHHh35-cuzGOD4dDUza901SZPCSyzn9Jw28H3QpjKSV2O-1DvM0Xs9xDQE-uPTkdEbDxlPlrmMZQgQhNkN11taEVP_3V7kjW7Uqs_KqXo7coXVMdE79Df_mvAtI1yKyCq_x9UNhrIOAShRdZr4DJnflTLoGVCphmJ4VobJMCYeTwqdk-KQyLW2v_HrSsGVHayPhz_b3w2EmAOIhjWEKETYIIGghcyFpqENDdELdZXIe0kQcDvwrSjjBMKkKf_8XBjPN7RGBvBJZ4S6qQMmjhfTpcI-SqhzEhLEZ5mg",
+          "not-before-policy": 0,
+          "session_state": "_F5Is-vtXjpPmCacNPUDb2yR",
+          "scope": "openid email profile"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "request": {
+        "method": "GET",
+        "path": "/realms/demo/account/credentials",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-cache",
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "json": [
+          {
+            "type": "password",
+            "category": "basic-authentication",
+            "displayName": "password-display-name",
+            "helptext": "password-help-text",
+            "iconCssClass": "kcAuthenticatorPasswordClass",
+            "updateAction": "UPDATE_PASSWORD",
+            "removeable": false,
+            "userCredentialMetadatas": [
+              {
+                "credential": {
+                  "id": "201195d1-da36-4892-916e-4517e856e277",
+                  "type": "password",
+                  "createdDate": 1796148306255,
+                  "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+                }
+              }
+            ]
+          },
+          {
+            "type": "otp",
+            "category": "two-factor",
+            "displayName": "otp-display-name",
+            "helptext": "otp-help-text",
+            "iconCssClass": "kcAuthenticatorOTPClass",
+            "createAction": "CONFIGURE_TOTP",
+            "removeable": true,
+            "userCredentialMetadatas": [
+              {
+                "credential": {
+                  "id": "ea691963-380e-44dd-82c7-1780e364f059",
+                  "type": "otp",
+                  "userLabel": "Phone",
+                  "createdDate": 1796148306256,
+                  "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+                }
+              }
+            ]
+          },
+          {
+            "type": "phasetwo-pin",
+            "category": "two-factor",
+            "displayName": "PIN",
+            "helptext": "Sign in with a short numeric PIN.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "phasetwo-configure-pin",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "push-mfa",
+            "category": "two-factor",
+            "displayName": "push-mfa-display-name",
+            "helptext": "Approve sign-ins with your registered device.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "push-mfa-register",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "recovery-authn-codes",
+            "category": "two-factor",
+            "displayName": "recovery-authn-codes-display-name",
+            "helptext": "recovery-authn-codes-help-text",
+            "iconCssClass": "kcAuthenticatorRecoveryAuthnCodesClass",
+            "createAction": "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "webauthn-passwordless",
+            "category": "passwordless",
+            "displayName": "webauthn-passwordless-display-name",
+            "helptext": "webauthn-passwordless-help-text",
+            "iconCssClass": "kcAuthenticatorWebAuthnPasswordlessClass",
+            "createAction": "webauthn-register-passwordless",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          }
+        ]
+      }
+    },
+    {
+      "seq": 7,
+      "request": {
+        "method": "PUT",
+        "path": "/realms/demo/account/credentials/ea691963-380e-44dd-82c7-1780e364f059/label",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "json": "Work phone"
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "Cache-Control": "no-cache"
+        }
+      }
+    },
+    {
+      "seq": 8,
+      "request": {
+        "method": "GET",
+        "path": "/realms/demo/account/credentials",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-cache",
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "json": [
+          {
+            "type": "password",
+            "category": "basic-authentication",
+            "displayName": "password-display-name",
+            "helptext": "password-help-text",
+            "iconCssClass": "kcAuthenticatorPasswordClass",
+            "updateAction": "UPDATE_PASSWORD",
+            "removeable": false,
+            "userCredentialMetadatas": [
+              {
+                "credential": {
+                  "id": "201195d1-da36-4892-916e-4517e856e277",
+                  "type": "password",
+                  "createdDate": 1796148306255,
+                  "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+                }
+              }
+            ]
+          },
+          {
+            "type": "otp",
+            "category": "two-factor",
+            "displayName": "otp-display-name",
+            "helptext": "otp-help-text",
+            "iconCssClass": "kcAuthenticatorOTPClass",
+            "createAction": "CONFIGURE_TOTP",
+            "removeable": true,
+            "userCredentialMetadatas": [
+              {
+                "credential": {
+                  "id": "ea691963-380e-44dd-82c7-1780e364f059",
+                  "type": "otp",
+                  "userLabel": "Work phone",
+                  "createdDate": 1796148306256,
+                  "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+                }
+              }
+            ]
+          },
+          {
+            "type": "phasetwo-pin",
+            "category": "two-factor",
+            "displayName": "PIN",
+            "helptext": "Sign in with a short numeric PIN.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "phasetwo-configure-pin",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "push-mfa",
+            "category": "two-factor",
+            "displayName": "push-mfa-display-name",
+            "helptext": "Approve sign-ins with your registered device.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "push-mfa-register",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "recovery-authn-codes",
+            "category": "two-factor",
+            "displayName": "recovery-authn-codes-display-name",
+            "helptext": "recovery-authn-codes-help-text",
+            "iconCssClass": "kcAuthenticatorRecoveryAuthnCodesClass",
+            "createAction": "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "webauthn-passwordless",
+            "category": "passwordless",
+            "displayName": "webauthn-passwordless-display-name",
+            "helptext": "webauthn-passwordless-help-text",
+            "iconCssClass": "kcAuthenticatorWebAuthnPasswordlessClass",
+            "createAction": "webauthn-register-passwordless",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          }
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "request": {
+        "method": "DELETE",
+        "path": "/realms/demo/account/credentials/ea691963-380e-44dd-82c7-1780e364f059",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "Cache-Control": "no-cache"
+        }
+      }
+    },
+    {
+      "seq": 10,
+      "request": {
+        "method": "GET",
+        "path": "/realms/demo/account/credentials",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-cache",
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "json": [
+          {
+            "type": "password",
+            "category": "basic-authentication",
+            "displayName": "password-display-name",
+            "helptext": "password-help-text",
+            "iconCssClass": "kcAuthenticatorPasswordClass",
+            "updateAction": "UPDATE_PASSWORD",
+            "removeable": false,
+            "userCredentialMetadatas": [
+              {
+                "credential": {
+                  "id": "201195d1-da36-4892-916e-4517e856e277",
+                  "type": "password",
+                  "createdDate": 1796148306255,
+                  "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+                }
+              }
+            ]
+          },
+          {
+            "type": "otp",
+            "category": "two-factor",
+            "displayName": "otp-display-name",
+            "helptext": "otp-help-text",
+            "iconCssClass": "kcAuthenticatorOTPClass",
+            "createAction": "CONFIGURE_TOTP",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "phasetwo-pin",
+            "category": "two-factor",
+            "displayName": "PIN",
+            "helptext": "Sign in with a short numeric PIN.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "phasetwo-configure-pin",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "push-mfa",
+            "category": "two-factor",
+            "displayName": "push-mfa-display-name",
+            "helptext": "Approve sign-ins with your registered device.",
+            "iconCssClass": "kcAuthenticatorDefaultClass",
+            "createAction": "push-mfa-register",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "recovery-authn-codes",
+            "category": "two-factor",
+            "displayName": "recovery-authn-codes-display-name",
+            "helptext": "recovery-authn-codes-help-text",
+            "iconCssClass": "kcAuthenticatorRecoveryAuthnCodesClass",
+            "createAction": "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          },
+          {
+            "type": "webauthn-passwordless",
+            "category": "passwordless",
+            "displayName": "webauthn-passwordless-display-name",
+            "helptext": "webauthn-passwordless-help-text",
+            "iconCssClass": "kcAuthenticatorWebAuthnPasswordlessClass",
+            "createAction": "webauthn-register-passwordless",
+            "removeable": true,
+            "userCredentialMetadatas": [ ]
+          }
+        ]
+      }
+    }
+  ]
+}

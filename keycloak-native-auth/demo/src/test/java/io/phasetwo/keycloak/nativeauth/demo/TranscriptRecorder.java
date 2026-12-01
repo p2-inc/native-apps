@@ -49,8 +49,9 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * {@code DPoP} request headers are replaced by {@code ***}. Response bodies and JSON request bodies
  * are recorded verbatim (the realm keys and sessions behind the recorded {@code auth_session} and
  * token values die with the test container, so they are not usable secrets). Only requests to
- * {@code /realms/<realm>/native-auth/**} and {@code /realms/<realm>/protocol/openid-connect/**}
- * are recorded; admin API calls are not part of the contract.
+ * {@code /realms/<realm>/native-auth/**}, {@code /realms/<realm>/protocol/openid-connect/**}, the
+ * push device API and the account REST API (which the web SDK's account widgets call) are recorded;
+ * admin API calls are not part of the contract.
  */
 public final class TranscriptRecorder implements Filter, BeforeEachCallback, AfterEachCallback {
 
@@ -157,7 +158,7 @@ public final class TranscriptRecorder implements Filter, BeforeEachCallback, Aft
 
   private static boolean isRecordable(String path) {
     String prefix = "/realms/" + KeycloakContainerSupport.REALM + "/";
-    return path.startsWith(prefix + "native-auth/") || path.startsWith(prefix + "protocol/openid-connect/") || path.startsWith(prefix + "push-mfa/");
+    return path.startsWith(prefix + "native-auth/") || path.startsWith(prefix + "protocol/openid-connect/") || path.startsWith(prefix + "push-mfa/") || path.startsWith(prefix + "account/") || path.equals(prefix + "account");
   }
 
   private static Map<String, Object> request(FilterableRequestSpecification spec, String path) {

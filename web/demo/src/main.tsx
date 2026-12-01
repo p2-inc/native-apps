@@ -2,8 +2,12 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { KeycloakWeb, NativeAuthError } from '@p2-inc/keycloak-web';
 import {
+  Credentials,
   KeycloakProvider,
+  OrganizationSwitcher,
+  Profile,
   RequiredAction,
+  Sessions,
   SignIn,
   StepUp,
   StepUpBoundary,
@@ -123,6 +127,24 @@ function Home() {
   );
 }
 
+/** The account widgets (spec/22 phase 4); each renders nothing while signed out. */
+function Account() {
+  return (
+    <>
+      <section className="card">
+        <OrganizationSwitcher title="Organization" />
+        <Profile />
+      </section>
+      <section className="card">
+        <Credentials />
+      </section>
+      <section className="card">
+        <Sessions />
+      </section>
+    </>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <KeycloakProvider kc={kc}>
@@ -130,6 +152,7 @@ createRoot(document.getElementById('root')!).render(
         <main>
           <h1>Keycloak web SDK</h1>
           <Home />
+          <Account />
         </main>
       </StepUpBoundary>
     </KeycloakProvider>
