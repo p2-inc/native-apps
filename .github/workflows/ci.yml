@@ -340,7 +340,7 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install (npm workspaces: the packages and the demo app)
+      - name: Install (npm workspaces, the packages and the demo app)
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
