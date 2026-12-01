@@ -24,8 +24,7 @@ Format:
 }
 ```
 
-- Only requests to `/realms/demo/native-auth/**` and `/realms/demo/protocol/openid-connect/**` are
-  recorded; admin API calls the tests make are not part of the contract.
+- Only requests to `/realms/demo/native-auth/**`, `/realms/demo/protocol/openid-connect/**`, the push device API (`/realms/demo/push-mfa/**`) and the account REST API (`/realms/demo/account/**`, for the web SDK's account widgets) are recorded; admin API calls the tests make are not part of the contract.
 - `request.form` holds form fields; `request.json` a JSON body (passkey `finish`); `response.json` the
   parsed body, verbatim. Values in `masked_form_fields` and the `Authorization`/`DPoP` headers are
   replaced by `***`; `code` is masked on the challenge endpoint only (there it is the e-mail

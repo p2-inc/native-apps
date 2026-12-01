@@ -279,6 +279,9 @@
     {
       "username": "alice",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "alice@example.com",
       "emailVerified": true,
       "firstName": "Alice",
@@ -301,6 +304,9 @@
     {
       "username": "bob",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "bob@example.com",
       "emailVerified": true,
       "firstName": "Bob",
@@ -322,6 +328,9 @@
     {
       "username": "carol",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "carol@example.com",
       "emailVerified": true,
       "firstName": "Carol",
@@ -340,6 +349,9 @@
     {
       "username": "dave",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "dave@example.com",
       "emailVerified": true,
       "firstName": "Dave",
@@ -358,6 +370,9 @@
     {
       "username": "erin",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "erin@example.com",
       "emailVerified": true,
       "firstName": "Erin",
@@ -374,6 +389,9 @@
     {
       "username": "frank",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "frank@example.com",
       "emailVerified": true,
       "firstName": "Frank",
@@ -392,6 +410,9 @@
     {
       "username": "grace",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "grace@example.com",
       "emailVerified": false,
       "firstName": "Grace",
@@ -410,6 +431,9 @@
     {
       "username": "hank",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "hank@example.com",
       "emailVerified": true,
       "firstName": "Hank",
@@ -428,6 +452,9 @@
     {
       "username": "ivy",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "ivy@example.com",
       "emailVerified": true,
       "firstName": "Ivy",
@@ -456,6 +483,9 @@
     {
       "username": "judy",
       "enabled": true,
+      "realmRoles": [
+        "default-roles-demo"
+      ],
       "email": "judy@example.com",
       "emailVerified": true,
       "firstName": "Judy",

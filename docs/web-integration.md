@@ -90,6 +90,30 @@ When the realm allows them (**Realm settings → Login → User registration / F
 
 Without React: `kc.authentication().startLogin({ flow: 'registration' })` or `{ flow: 'reset_credentials' }`; `(await kc.metadata()).flowsSupported` says what the realm allows.
 
+## Account widgets
+
+Drop-in screens for the signed-in user, on Keycloak's account REST API (the API of Keycloak's own account console). Each renders nothing while nobody is signed in, and is unstyled like `<SignIn>` (each root carries `data-kc-widget`, every element a `data-kc-part`).
+
+```tsx
+import { Credentials, OrganizationSwitcher, Profile, Sessions } from '@p2-inc/keycloak-web-react';
+
+<OrganizationSwitcher />
+<Profile />
+<Credentials />
+<Sessions />
+```
+
+- **`<Profile>`** shows the realm's user profile (labels, required and read-only attributes, select options) and saves it; Keycloak validates it, and its errors appear under their fields.
+- **`<Credentials>`** lists how the user signs in (password, authenticator app, passkeys, recovery codes, and the PIN and phone approval of Phase Two's extensions) with add, change, rename and remove. A passkey is added with the browser's passkey dialog; other types run their required action in place (`<RequiredAction>`), with the browser fallback for actions without a native screen. Removing a credential asks to confirm and, when the sign-in is older than `maxAuthAge` seconds (default 300), asks the user to confirm it's them first.
+- **`<Sessions>`** lists where the user is signed in, with sign-out per session and "Sign out everywhere else".
+- **`<OrganizationSwitcher>`** lists the user's organizations ([keycloak-orgs](https://github.com/p2-inc/keycloak-orgs)) and switches the active one; the tokens are refreshed so the `active_organization` claim follows. It renders nothing without the extension or without organizations.
+
+Keycloak sends message keys instead of text for profile labels, credential types and validation errors (`${firstName}`, `otp-display-name`, `error-invalid-email`). The widgets resolve them through `strings.messages` (English defaults for Keycloak's common keys; an unknown key reads as words). Add your realm's custom attributes there, or translate the whole catalog.
+
+Without React: `kc.account()` (`profile`, `updateProfile`, `credentials`, `renameCredential`, `removeCredential`, `devices`, `signOutSession`, `signOutOtherSessions`, `linkedAccounts`, `unlinkAccount`) and `kc.organizations()` (`mine`, `activeId`, `switchTo`).
+
+Requirements: the access token needs the `account` audience, which Keycloak adds when the user has the `manage-account` role of the `account` client (part of the realm's default roles) and the client has the `roles` scope (a default scope). The account API answers CORS for the token's `allowed-origins`, so the app's origin must be one of the client's Web Origins, as for sign-in.
+
 ## Step-up and app-initiated actions
 
 - `<StepUp acrValues="2" />` asks only for what the requested level still needs; `<StepUp maxAge={0} />` asks for every factor again ("Confirm it's you").

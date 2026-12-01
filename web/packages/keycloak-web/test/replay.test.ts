@@ -259,7 +259,7 @@ describe('passkeys', () => {
       DEMO,
       { range: [1, 7] }
     );
-    const recorded = attestationFrom(exchange(transcripts[0]!, 7).request.json!);
+    const recorded = attestationFrom(exchange(transcripts[0]!, 7).request.json as Record<string, unknown>);
     passkeys.attestations.push(recorded);
     const flow = await kc.authentication().startLogin(IT_PARAMETERS);
     let step = await usernamePassword(flow, 'alice', 'alice-password');

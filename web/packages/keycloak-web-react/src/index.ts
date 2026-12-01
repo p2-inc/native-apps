@@ -14,3 +14,14 @@ export {
   type StepUpBoundaryProps,
 } from './SignIn';
 export * from './challenges';
+export {
+  Profile,
+  Credentials,
+  Sessions,
+  OrganizationSwitcher,
+  type AccountWidgetProps,
+  type ProfileProps,
+  type CredentialsProps,
+  type SessionsProps,
+  type OrganizationSwitcherProps,
+} from './account';
