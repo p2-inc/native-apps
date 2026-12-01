@@ -349,6 +349,12 @@ const MODELED_PARAMS: Record<string, string[]> = {
     'exclude_credentials',
     'timeout',
   ],
+  registration: [
+    'attributes',
+    'password_policy',
+    'email_as_username',
+    'field_errors',
+  ],
 };
 const MODELED_DESCRIPTOR = [
   'type',

@@ -260,6 +260,12 @@ void _readEveryGetter(Challenge challenge) {
       [c.length, c.isLocked];
     case PinSetupChallenge c:
       [c.length, c.isWellFormed('0000')];
+    case RegistrationChallenge c:
+      [c.passwordPolicy, c.emailAsUsername, c.fieldErrors];
+      for (final a in c.attributes) {
+        [a.name, a.displayName, a.required, a.multivalued, a.group, a.defaultValue, a.inputType, a.options, a.validators, a.annotations];
+      }
+      expect(c.attributes.map((a) => a.name), contains('email'));
     case UnknownChallenge():
       break;
   }

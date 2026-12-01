@@ -30,7 +30,8 @@ class DefaultChallengeScreen extends StatelessWidget {
     PushEnrollmentChallenge() => PushEnrollmentScreen(presentation: presentation),
     PinChallenge() => PinScreen(presentation: presentation),
     PinSetupChallenge() => PinSetupScreen(presentation: presentation),
-    UnknownChallenge() => UnsupportedScreen(presentation: presentation),
+    // Modeled, not answerable from Flutter yet (no registration answer): the browser takes over.
+    RegistrationChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
   };
 }
 

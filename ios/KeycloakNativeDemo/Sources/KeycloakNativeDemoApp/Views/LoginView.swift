@@ -181,7 +181,8 @@ struct LoginView: View {
       SecureField("Confirm PIN", text: $model.pinConfirm).accessibilityIdentifier("newPinConfirm")
       Button("Set PIN") { Task { await model.answer(.pinSetup(pin: model.pin, confirm: model.pinConfirm), to: challenge) } }
         .disabled(model.isBusy || model.pin.isEmpty)
-    case .select, .unknown:
+    default:
+      // .select, .unknown, and types newer than this screen (e.g. .registration): finish on the web.
       Text("Unsupported challenge type '\(challenge.type.wire)' in this app version: update the app or use the web.")
         .foregroundStyle(.orange)
     }
