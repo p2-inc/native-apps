@@ -69,6 +69,13 @@ native-pin                                  client demo-native-pin
     R(20) native-pin                      config: native-pin - attempts
 ```
 
+```text
+native-org                                  client demo-native-org
+  R(10) native-username
+  R(20) native-password
+  R(30) native-select-org
+```
+
 All subflows use `basic-flow`. Per-client selections use client attribute `native-auth.flow-alias`; the realm selects `native` by default. Config aliases and exact string-valued maps:
 
 | Alias | Config |
@@ -340,6 +347,21 @@ Use `demo-native-pin` / `native-pin` (spec/03 §4.17, §4.18; the PIN extension,
 | Reset | An administrator deletes the PIN on the user's Credentials tab (the conditional sub-flow then skips it) or assigns **Configure PIN** (the next native login asks for `pin_setup`); the user can also use the realm's reset credentials flow with keycloak-pin's **Reset PIN** in the browser. A new PIN starts unlocked. |
 
 Evidence: [PinIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/PinIT.java) and its recorded transcripts. `PinIT` creates and deletes its own lockout users; locking pia in the compose stack lasts until a reset (`docker compose down -v` restores the export).
+
+## Organizations
+
+Use `demo-native-org` / `native-org` (spec/03 §4.20; keycloak-orgs). `OrganizationIT` creates the organizations Acme (`acme`, "Acme Inc.") and Globex (`globex`, "Globex Corporation") and the users olga (both), omar (Acme) and otto (none), all with the password `org-password`.
+
+| After the username/password prefix | Challenge params → SDK/UI → continuation → result |
+| --- | --- |
+| olga with `prompt=select_account` | 403 `type:organization_select,required:true`, `params:{organizations:[{id,name,display_name}…],active_id?}`. Show the organizations (display name, else name) with the active one preselected. `.organizationSelect(id)` sends `organization_id=<id>`; an empty or foreign id re-issues the challenge with `missing_credential` / `invalid_organization`. The tokens' `active_organization` names the choice. |
+| olga with `account_hint=<Acme's id>` | No challenge: 200 with the code, `active_organization` is Acme. |
+| omar with `account_hint=<Globex's id>` | 403 `access_denied`, `error_description: "account_hint does not name one of the user's organizations"`. |
+| omar with `prompt=select_account` | No challenge (one organization): 200, Acme. |
+| otto with `prompt=select_account` | 403 `access_denied`, `error_description: "The user is not a member of any organization"`. |
+| olga without prompt or hint | No challenge; the active organization stays. |
+
+Evidence: [OrganizationIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/OrganizationIT.java) and its recorded transcripts, which also record keycloak-orgs' `orgs/me`, `users/active-organization` and `users/switch-organization` calls the web SDK's organization switcher makes.
 
 ## Push enrollment and approval
 
