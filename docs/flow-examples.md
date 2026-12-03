@@ -350,7 +350,7 @@ Evidence: [PinIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloa
 
 ## Organizations
 
-Use `demo-native-org` / `native-org` (spec/03 §4.20; keycloak-orgs). `OrganizationIT` creates the organizations Acme (`acme`, "Acme Inc.") and Globex (`globex`, "Globex Corporation") and the users olga (both), omar (Acme) and otto (none), all with the password `org-password`.
+Use `demo-native-org` / `native-org` (spec/03 §4.20; keycloak-orgs). `OrganizationIT` creates the organizations Acme (`acme`, "Acme Inc.") and Globex (`globex`, "Globex Corporation") and the users olga (both), omar (Acme) and otto (none), all with the password `org-password`. For the compose demo, `./scripts/seed-organizations.sh` in `keycloak-native-auth/demo` creates the same organizations and users (the realm export cannot hold organizations).
 
 | After the username/password prefix | Challenge params → SDK/UI → continuation → result |
 | --- | --- |
