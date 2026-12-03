@@ -227,6 +227,56 @@ void main() {
     });
   }
 
+  // MagicLinkIT's recordings on demo-native-magic-link: bob's password set also offers magic_link. The
+  // default screen polls on poll_interval; here the polls are sent directly. theLinkWorksOnlyOnce is not
+  // replayed: it ends at the authorization code, without the token exchange.
+  Future<(NativeLoginFlow, MagicLinkChallenge)> bobsSet(String name) async {
+    final (_, flow, _) = await _begin('MagicLinkIT.$name');
+    var step = await flow.start() as ChallengesStep;
+    step = await flow.respond(const ChallengeAnswer.username('bob'), step.challenges.single) as ChallengesStep;
+    expect(step.challenges.map((c) => c.type), [ChallengeType.password, ChallengeType.magicLink]);
+    final link = step.challenges.last as MagicLinkChallenge;
+    expect(link.label, 'Email me a sign-in link');
+    expect(link.type.isSupported, isTrue);
+    expect(link.type.isRequiredAction, isFalse);
+    expect((link.sent, link.isPending, link.emailMasked, link.pollInterval), (false, false, 'b***@example.com', 2));
+    expect((link.status, link.expiresAt, link.resendAllowedAt), (null, null, null));
+    return (flow, link);
+  }
+
+  MagicLinkChallenge magicLinkOf(FlowStep step) => (step as ChallengesStep).challenges.whereType<MagicLinkChallenge>().single;
+
+  test('magic_link: bob sends the link, polls while it is unopened, and is signed in once it was opened', () async {
+    final (flow, offered) = await bobsSet('bobSignsInWithTheEmailedLink');
+    final pending = magicLinkOf(await flow.respond(const ChallengeAnswer.magicLinkSend(), offered));
+    expect((pending.sent, pending.status, pending.isPending, pending.error), (true, 'pending', true, null));
+    expect(pending.expiresAt, DateTime.fromMillisecondsSinceEpoch(1796274912000, isUtc: true));
+    expect(pending.resendAllowedAt, DateTime.fromMillisecondsSinceEpoch(1796274317000, isUtc: true));
+    expect(pending.isExpired(DateTime.fromMillisecondsSinceEpoch(1796274911000, isUtc: true)), isFalse);
+    expect(pending.isExpired(DateTime.fromMillisecondsSinceEpoch(1796274912000, isUtc: true)), isTrue);
+    final unopened = magicLinkOf(await flow.respond(const ChallengeAnswer.magicLinkPoll(), pending));
+    expect(unopened.isPending, isTrue);
+    final authorized = await flow.respond(const ChallengeAnswer.magicLinkPoll(), unopened) as AuthorizedStep;
+    expect(authorized.credentials.tokenType, isNotEmpty);
+  });
+
+  test('magic_link: polling before a link was sent is expired; the set stays', () async {
+    final (flow, offered) = await bobsSet('pollingBeforeALinkWasSentIsExpired');
+    final expired = magicLinkOf(await flow.respond(const ChallengeAnswer.magicLinkPoll(), offered));
+    expect(expired.error?.code, ChallengeError.expired);
+    expect((expired.sent, expired.isPending), (false, false));
+  });
+
+  test('magic_link: another link before resend_allowed_at is resend_too_soon; the first link stays pending', () async {
+    final (flow, offered) = await bobsSet('anotherLinkWaitsForTheCooldown');
+    final pending = magicLinkOf(await flow.respond(const ChallengeAnswer.magicLinkSend(), offered));
+    expect(pending.isPending, isTrue);
+    final tooSoon = magicLinkOf(await flow.respond(const ChallengeAnswer.magicLinkSend(), pending));
+    expect(tooSoon.error?.code, ChallengeError.resendTooSoon);
+    expect(tooSoon.isPending, isTrue);
+    expect(tooSoon.resendAllowedAt, DateTime.fromMillisecondsSinceEpoch(1796274317000, isUtc: true));
+  });
+
   test('a request the native SDK would not send fails the replay', () async {
     final (_, flow, _) = await _begin('NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri');
     final step = await flow.start() as ChallengesStep;
@@ -328,6 +378,9 @@ void _readEveryGetter(Challenge challenge) {
     case OrganizationSelectChallenge c:
       [c.activeId, for (final o in c.organizations) (o.id, o.name, o.displayName, o.title)];
       expect(c.organizations, isNotEmpty);
+    case MagicLinkChallenge c:
+      [c.sent, c.status, c.emailMasked, c.pollInterval, c.expiresAt, c.resendAllowedAt, c.isPending, c.isExpired()];
+      expect(c.emailMasked, isNotNull);
     case RegistrationChallenge c:
       [c.passwordPolicy, c.emailAsUsername, c.fieldErrors];
       for (final a in c.attributes) {

@@ -173,6 +173,8 @@ enum AnswerKind {
   pin,
   pinSetup,
   organizationSelect,
+  magicLinkSend,
+  magicLinkPoll,
   skip,
   custom,
 }

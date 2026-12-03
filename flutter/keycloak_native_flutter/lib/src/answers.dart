@@ -46,6 +46,14 @@ sealed class ChallengeAnswer {
   /// `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`.
   const factory ChallengeAnswer.organizationSelect(String organizationId) = OrganizationSelectAnswer;
 
+  /// `magic_link` (spec/03 §4.21): email a (new) sign-in link, sent as `action=resend`; also the first
+  /// send while `MagicLinkChallenge.sent` is `false`.
+  const factory ChallengeAnswer.magicLinkSend() = MagicLinkSendAnswer;
+
+  /// `magic_link`: ask whether the emailed link was opened, sent as `action=poll`; the server advances
+  /// once it was.
+  const factory ChallengeAnswer.magicLinkPoll() = MagicLinkPollAnswer;
+
   /// `action=skip` (spec/03 §4.11): decline a required action whose challenge `isSkippable`.
   const factory ChallengeAnswer.skip(ChallengeType type) = SkipAnswer;
 
@@ -180,6 +188,18 @@ final class OrganizationSelectAnswer extends ChallengeAnswer {
   final String organizationId;
   @override
   ChallengeType get challengeType => ChallengeType.organizationSelect;
+}
+
+final class MagicLinkSendAnswer extends ChallengeAnswer {
+  const MagicLinkSendAnswer();
+  @override
+  ChallengeType get challengeType => ChallengeType.magicLink;
+}
+
+final class MagicLinkPollAnswer extends ChallengeAnswer {
+  const MagicLinkPollAnswer();
+  @override
+  ChallengeType get challengeType => ChallengeType.magicLink;
 }
 
 final class SkipAnswer extends ChallengeAnswer {

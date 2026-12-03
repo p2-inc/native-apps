@@ -463,6 +463,8 @@ extension AnswerMessage {
     case .pin: return .pin(try required("value", value))
     case .pinSetup: return .pinSetup(pin: try required("value", value), confirm: try required("confirm", confirm))
     case .organizationSelect: return .organizationSelect(organizationId: try required("value", value))
+    case .magicLinkSend: return .magicLinkSend
+    case .magicLinkPoll: return .magicLinkPoll
     case .skip: return .skip(ChallengeType(wire: try required("type", type)))
     case .custom:
       return .custom(type: ChallengeType(wire: try required("type", type)), fields: (fields ?? []).map { FormField($0.name, $0.value) })

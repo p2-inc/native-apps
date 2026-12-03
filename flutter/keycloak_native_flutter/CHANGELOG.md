@@ -2,6 +2,7 @@
 
 - Application-initiated actions (spec/21): `Authentication.requiredAction(alias, maxAge:)` (a step-up with `kc_action`, e.g. `UPDATE_PASSWORD` for a "Change password" button), `LoginParameters.kcAction`, `KcActionStatus` on `AuthorizedStep` and `NativeLoginAuthorized`.
 - Organizations (spec/03 §4.20): the `organization_select` challenge type (`OrganizationSelectChallenge` with `organizations` and `activeId`, `OrganizationOption`), the answer `ChallengeAnswer.organizationSelect`, the error code `invalid_organization`, `LoginParameters.accountHint` (sent as `account_hint`), and the default `OrganizationSelectScreen` in English and German. The example app lists `demo-native-org`.
+- Magic link (spec/03 §4.21): the `magic_link` challenge type (`MagicLinkChallenge` with `sent`, `status`, `emailMasked`, `pollInterval`, `expiresAt`, `resendAllowedAt`, `isPending` and `isExpired`), the answers `ChallengeAnswer.magicLinkSend` (`action=resend`) and `ChallengeAnswer.magicLinkPoll` (`action=poll`), the `expired` and `resend_too_soon` codes documented for it, and the default `MagicLinkScreen` (send, then one poll per round trip on `poll_interval`, Check now, Send another link with the resend countdown) with "Email me a sign-in link" in "Try another way", in English and German. The example app lists `demo-native-magic-link`.
 - `update_password`: `UpdatePasswordChallenge.logoutOtherSessions` and the answer's `logoutOtherSessions`; the default screen offers "Sign out of other devices" and, when the app asked for the change, Cancel (English and German).
 
 ## 0.4.0

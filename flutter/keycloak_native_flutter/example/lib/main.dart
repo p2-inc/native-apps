@@ -28,6 +28,7 @@ const Map<String, String> clients = {
   'demo-native-stepup': 'Step-up (S6)',
   'demo-native-pin': 'PIN (pia has one, pete sets one)',
   'demo-native-org': 'Organizations (olga chooses one)',
+  'demo-native-magic-link': 'Magic link (bob emails himself a sign-in link)',
 };
 
 /// Clients whose login asks the user to choose (spec/03 §4.20): the organization step only asks with

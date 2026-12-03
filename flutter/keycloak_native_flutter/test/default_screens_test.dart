@@ -397,6 +397,106 @@ void main() {
     );
   });
 
+  // MagicLinkIT's recordings on demo-native-magic-link: bob's password set also offers magic_link.
+  /// The magic_link descriptor of the response to [seq].
+  Map<String, Object?> magicLinkParams(Map<String, Object?> transcript, int seq) {
+    final challenges = (((exchange(transcript, seq)['response'] as Map)['json'] as Map)['challenges'] as List).cast<Map>();
+    return challenges.singleWhere((c) => c['type'] == 'magic_link')['params'] as Map<String, Object?>;
+  }
+
+  Future<void> pumpFrames(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+  }
+
+  testWidgets('magic_link: sent from "Try another way", polled on poll_interval, Check now once the link was opened', (tester) async {
+    final login = await _pump(tester, 'MagicLinkIT.bobSignsInWithTheEmailedLink', clientId: 'demo-native-magic-link');
+    await login.type('username', 'bob');
+    await login.tapText('Continue');
+    expect(find.text('Email me a sign-in link'), findsOneWidget);
+    await login.tapKey('switchTo-magic_link');
+    expect(find.text('Sign in with a link'), findsOneWidget);
+    expect(find.text('We can email a sign-in link to b***@example.com.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('magicLinkPoll')), findsNothing);
+    // Nothing is sent or polled before the user asks.
+    await tester.pump(const Duration(seconds: 5));
+    expect(login.host.consumed, 2);
+    // The waiting indicator spins and the screen polls, so this pumps instead of settling.
+    await tester.tap(find.widgetWithText(FilledButton, 'Email me a link'));
+    await pumpFrames(tester);
+    expect(login.host.consumed, 3);
+    expect(find.text('We emailed a sign-in link to b***@example.com. Open it on any device to continue here.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('magicLinkWaiting')), findsOneWidget);
+    expect(find.text('Send another link'), findsOneWidget);
+    // The screen polls after poll_interval (2 s) and finds the link unopened; Check now polls at once
+    // and signs in.
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(login.host.consumed, 3);
+    await tester.pump(const Duration(milliseconds: 100));
+    await pumpFrames(tester);
+    expect(login.host.consumed, 4);
+    expect(login.results, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('magicLinkPoll')));
+    await pumpFrames(tester);
+    expect(login.results.single, isA<NativeLoginAuthorized>());
+  });
+
+  testWidgets('magic_link: another link before resend_allowed_at is resend_too_soon, localized; the link stays pending', (tester) async {
+    final login = await _pump(tester, 'MagicLinkIT.anotherLinkWaitsForTheCooldown', clientId: 'demo-native-magic-link');
+    await login.type('username', 'bob');
+    await login.tapText('Continue');
+    await login.tapKey('switchTo-magic_link');
+    await tester.tap(find.byKey(const ValueKey('magicLinkSend')));
+    await pumpFrames(tester);
+    expect(find.byKey(const ValueKey('magicLinkWaiting')), findsOneWidget);
+    // A second send before the poll is due: the recording answers resend_too_soon.
+    await tester.tap(find.byKey(const ValueKey('magicLinkSend')));
+    await pumpFrames(tester);
+    expect(login.host.consumed, 4);
+    expect(find.text('Wait a moment before asking for another link.'), findsOneWidget);
+    expect(find.text('Wait before requesting another link'), findsNothing);
+    expect(find.byKey(const ValueKey('magicLinkWaiting')), findsOneWidget);
+    // Leave the screen before the next poll: the recording ends here.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('magic_link: the resend countdown; expired stops the polling and offers a new link, in German', (tester) async {
+    final login = await _pump(
+      tester,
+      'MagicLinkIT.pollingBeforeALinkWasSentIsExpired',
+      clientId: 'demo-native-magic-link',
+      strings: const NativeLoginStringsDe(),
+      // The recording polls before any send, which the screen never does: present the offered link as
+      // sent, with a cooldown, so the screen's own poll gets the recorded `expired`.
+      edit: (t) => magicLinkParams(t, 2)
+        ..['sent'] = true
+        ..['status'] = 'pending'
+        ..['resend_allowed_at'] = DateTime.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000,
+    );
+    await login.type('username', 'bob');
+    await login.tapText('Weiter');
+    expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('switchTo-magic_link')));
+    await pumpFrames(tester);
+    expect(find.text('Mit einem Link anmelden'), findsOneWidget);
+    expect(find.text('Warten, bis Sie den Link öffnen …'), findsOneWidget);
+    expect(find.textContaining('Neuen Link senden in '), findsOneWidget);
+    expect(tester.widget<TextButton>(find.byKey(const ValueKey('magicLinkSend'))).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 2));
+    await pumpFrames(tester);
+    expect(login.host.consumed, 3);
+    expect(find.text('Der Link ist abgelaufen. Fordern Sie einen neuen an.'), findsOneWidget);
+    expect(find.text('Wir können einen Anmeldelink an b***@example.com senden.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('magicLinkWaiting')), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Link per E-Mail senden'), findsOneWidget);
+    // No link is pending any more: no further poll.
+    await tester.pump(const Duration(seconds: 6));
+    expect(login.host.consumed, 3);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('German texts for a German locale', (tester) async {
     expect(NativeLoginStrings.forLocale(const Locale('de', 'AT')), isA<NativeLoginStringsDe>());
     expect(NativeLoginStrings.forLocale(const Locale('fr')).runtimeType, NativeLoginStrings);

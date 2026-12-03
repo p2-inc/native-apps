@@ -31,6 +31,7 @@ class DefaultChallengeScreen extends StatelessWidget {
     PinChallenge() => PinScreen(presentation: presentation),
     PinSetupChallenge() => PinSetupScreen(presentation: presentation),
     OrganizationSelectChallenge() => OrganizationSelectScreen(presentation: presentation),
+    MagicLinkChallenge() => MagicLinkScreen(presentation: presentation),
     // Modeled, not answerable from Flutter yet (no registration answer): the browser takes over.
     RegistrationChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
   };
@@ -1169,6 +1170,107 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
           key: const ValueKey('selectOrganization'),
           onPressed: selected == null || p.isSubmitting ? null : () => p.submit(ChallengeAnswer.organizationSelect(selected)),
           child: Text(s.continueLabel),
+        ),
+      ],
+    );
+  }
+}
+
+/// `magic_link` (spec/03 §4.21): sends the link when the user asks (or shows the one already sent),
+/// then waits while it polls every `poll_interval` seconds, one poll per round trip; opening the link
+/// on any device signs the user in here. "Send another link" follows the server's
+/// `resend_allowed_at`; `expired` and `resend_too_soon` are shown in the screen's own words.
+class MagicLinkScreen extends StatefulWidget {
+  const MagicLinkScreen({super.key, required this.presentation});
+
+  final ChallengePresentation presentation;
+
+  @override
+  State<MagicLinkScreen> createState() => _MagicLinkScreenState();
+}
+
+class _MagicLinkScreenState extends State<MagicLinkScreen> {
+  Timer? _poll;
+
+  MagicLinkChallenge get _challenge => widget.presentation.challenge as MagicLinkChallenge;
+
+  static String? _errorText(String? code, NativeLoginStrings strings) => switch (code) {
+    ChallengeError.expired => strings.magicLinkExpired,
+    ChallengeError.resendTooSoon => strings.magicLinkTooSoon,
+    _ => null,
+  };
+
+  // One poll per round trip while the link is pending: each wait starts from the latest challenge and
+  // its interval, and none runs while an answer is in flight. The server advances once the link was
+  // opened and answers `expired` (sent: false) after expires_at, which ends the polling.
+  void _schedule() {
+    _poll?.cancel();
+    _poll = null;
+    final p = widget.presentation;
+    final c = _challenge;
+    if (p.isSubmitting || !c.isPending) return;
+    _poll = Timer(Duration(seconds: c.pollInterval), () {
+      if (mounted && !widget.presentation.isSubmitting) widget.presentation.submit(const ChallengeAnswer.magicLinkPoll());
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(MagicLinkScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.presentation;
+    final after = widget.presentation;
+    if (!identical(before.challenge, after.challenge) || before.isSubmitting != after.isSubmitting) _schedule();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.presentation;
+    final s = p.strings;
+    final c = _challenge;
+    final theme = Theme.of(context);
+    final destination = c.emailMasked ?? s.yourEmail;
+    return ChallengeFrame(
+      presentation: p,
+      title: s.magicLinkTitle,
+      subtitle: c.isPending ? s.magicLinkSent(destination) : s.magicLinkCanSend(destination),
+      errorText: _errorText(c.error?.code, s),
+      children: [
+        if (c.isPending) ...[
+          Row(
+            spacing: 8,
+            children: [
+              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              Flexible(child: Text(s.magicLinkWaiting, key: const ValueKey('magicLinkWaiting'), style: theme.textTheme.bodySmall)),
+            ],
+          ),
+          OutlinedButton(
+            key: const ValueKey('magicLinkPoll'),
+            onPressed: p.isSubmitting ? null : () => p.submit(const ChallengeAnswer.magicLinkPoll()),
+            child: Text(s.checkNow),
+          ),
+        ],
+        Countdown(
+          until: c.resendAllowedAt,
+          builder: (context, wait) {
+            final title = wait > 0 ? s.sendAnotherLinkIn(wait) : (c.isPending ? s.sendAnotherLink : s.sendLink);
+            final onPressed = wait > 0 || p.isSubmitting ? null : () => p.submit(const ChallengeAnswer.magicLinkSend());
+            const key = ValueKey('magicLinkSend');
+            return c.isPending
+                ? TextButton(key: key, onPressed: onPressed, child: Text(title))
+                : FilledButton(key: key, onPressed: onPressed, child: Text(title));
+          },
         ),
       ],
     );

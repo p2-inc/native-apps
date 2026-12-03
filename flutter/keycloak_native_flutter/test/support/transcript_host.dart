@@ -33,7 +33,7 @@ List<(String, String)> nativeFormFields(AnswerMessage answer) => switch (answer.
   AnswerKind.password => [('password', answer.value!)],
   AnswerKind.totp => [('totp', answer.value!), if (answer.credentialId case final id? when id.isNotEmpty) ('credential_id', id)],
   AnswerKind.otp => [('otp', answer.value!)],
-  AnswerKind.otpResend || AnswerKind.verifyEmailResend || AnswerKind.pushResend => [('action', 'resend')],
+  AnswerKind.otpResend || AnswerKind.verifyEmailResend || AnswerKind.pushResend || AnswerKind.magicLinkSend => [('action', 'resend')],
   AnswerKind.updatePassword => [
     ('password', answer.value!),
     ('password_confirm', answer.confirm!),
@@ -42,7 +42,7 @@ List<(String, String)> nativeFormFields(AnswerMessage answer) => switch (answer.
   AnswerKind.verifyEmail => [('code', answer.value!)],
   AnswerKind.terms => [('accepted', '${answer.accepted ?? false}')],
   AnswerKind.recoveryCode => [('recovery_code', answer.value!)],
-  AnswerKind.pushPoll => [('action', 'poll')],
+  AnswerKind.pushPoll || AnswerKind.magicLinkPoll => [('action', 'poll')],
   AnswerKind.pushEnrollmentCheck => [('action', 'check')],
   AnswerKind.pin => [('pin', answer.value!)],
   AnswerKind.pinSetup => [('pin', answer.value!), ('pin_confirm', answer.confirm!)],

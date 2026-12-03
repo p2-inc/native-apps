@@ -36,6 +36,7 @@ void main() {
         'pin': PinChallenge,
         'pin_setup': PinSetupChallenge,
         'organization_select': OrganizationSelectChallenge,
+        'magic_link': MagicLinkChallenge,
         'select': UnknownChallenge,
         'x_face_scan': UnknownChallenge,
       };
@@ -58,6 +59,8 @@ void main() {
       expect(ChallengeType.pin.isSupported, isTrue);
       expect(ChallengeType.organizationSelect.isSupported, isTrue);
       expect(ChallengeType.organizationSelect.isRequiredAction, isFalse);
+      expect(ChallengeType.magicLink.isSupported, isTrue);
+      expect(ChallengeType.magicLink.isRequiredAction, isFalse);
     });
 
     test('organization_select params: titles, entries without an id dropped, activeId only when listed', () {
@@ -81,6 +84,29 @@ void main() {
       expect(empty.activeId, isNull);
       final invalid = challengeFromMessage(_message('organization_select', '{}', errorCode: 'invalid_organization'));
       expect(invalid.error?.code, ChallengeError.invalidOrganization);
+    });
+
+    test('magic_link params: defaults, instants, the pending state and local expiry', () {
+      final fresh = challengeFromMessage(_message('magic_link', '{"email_masked":"b***@example.com","sent":false}')) as MagicLinkChallenge;
+      expect((fresh.sent, fresh.isPending, fresh.pollInterval, fresh.status), (false, false, 3, null));
+      expect((fresh.expiresAt, fresh.resendAllowedAt, fresh.isExpired()), (null, null, false));
+      final pending =
+          challengeFromMessage(
+                _message(
+                  'magic_link',
+                  '{"poll_interval":0,"email_masked":"b***@example.com","sent":true,"status":"pending",'
+                      '"expires_at":1796274912,"resend_allowed_at":1796274317}',
+                ),
+              )
+              as MagicLinkChallenge;
+      expect((pending.sent, pending.isPending, pending.status, pending.emailMasked), (true, true, 'pending', 'b***@example.com'));
+      expect(pending.pollInterval, 1);
+      expect(pending.expiresAt, DateTime.utc(2026, 12, 3, 5, 15, 12));
+      expect(pending.resendAllowedAt, DateTime.utc(2026, 12, 3, 5, 5, 17));
+      expect(pending.isExpired(DateTime.utc(2026, 12, 3, 5, 15, 11)), isFalse);
+      expect(pending.isExpired(DateTime.utc(2026, 12, 3, 5, 15, 12)), isTrue);
+      final expired = challengeFromMessage(_message('magic_link', '{"sent":false}', errorCode: 'expired')) as MagicLinkChallenge;
+      expect((expired.error?.code, expired.isPending), (ChallengeError.expired, false));
     });
 
     test('pin and pin_setup params, the locked state and the PIN shape', () {
@@ -154,6 +180,10 @@ void main() {
       expect((pinSetup.kind, pinSetup.value, pinSetup.confirm), (AnswerKind.pinSetup, '2580', '2580'));
       final organization = answerToMessage(const ChallengeAnswer.organizationSelect('g'));
       expect((organization.kind, organization.value), (AnswerKind.organizationSelect, 'g'));
+      expect(answerToMessage(const ChallengeAnswer.magicLinkSend()).kind, AnswerKind.magicLinkSend);
+      expect(answerToMessage(const ChallengeAnswer.magicLinkPoll()).kind, AnswerKind.magicLinkPoll);
+      expect(const ChallengeAnswer.magicLinkSend().challengeType, ChallengeType.magicLink);
+      expect(const ChallengeAnswer.magicLinkPoll().challengeType, ChallengeType.magicLink);
       final skip = answerToMessage(const ChallengeAnswer.skip(ChallengeType.passkeyRegistration));
       expect((skip.kind, skip.type), (AnswerKind.skip, 'passkey_registration'));
       final custom = answerToMessage(const ChallengeAnswer.custom(ChallengeType.unknown('x_face_scan'), [('x_score', '0.9'), ('x_id', '7')]));

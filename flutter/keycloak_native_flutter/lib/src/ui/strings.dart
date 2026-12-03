@@ -133,6 +133,16 @@ class NativeLoginStrings {
   String get organizationSubtitle => 'Select the organization to sign in to.';
   String get organizationChooseOne => 'Choose an organization to continue.';
   String get organizationInvalid => 'You are not a member of that organization. Choose another one.';
+  String get emailMeLink => 'Email me a sign-in link';
+  String get magicLinkTitle => 'Sign in with a link';
+  String magicLinkCanSend(String destination) => 'We can email a sign-in link to $destination.';
+  String magicLinkSent(String destination) => 'We emailed a sign-in link to $destination. Open it on any device to continue here.';
+  String get magicLinkWaiting => 'Waiting for you to open the link…';
+  String get sendLink => 'Email me a link';
+  String get sendAnotherLink => 'Send another link';
+  String sendAnotherLinkIn(int seconds) => 'Send another link in $seconds s';
+  String get magicLinkExpired => 'The link expired. Send a new one.';
+  String get magicLinkTooSoon => 'Wait a moment before asking for another link.';
 
   /// The label of an alternative in the "Try another way" list.
   String chooserTitle(String type, {String? otpChannel}) => switch (type) {
@@ -143,6 +153,7 @@ class NativeLoginStrings {
     'recovery_code' => useRecoveryCode,
     'push' => approveOnPhone,
     'pin' => usePin,
+    'magic_link' => emailMeLink,
     _ => type,
   };
 
@@ -401,6 +412,27 @@ class NativeLoginStringsDe extends NativeLoginStrings {
   String get organizationChooseOne => 'Wählen Sie eine Organisation, um fortzufahren.';
   @override
   String get organizationInvalid => 'Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.';
+  @override
+  String get emailMeLink => 'Anmeldelink per E-Mail senden';
+  @override
+  String get magicLinkTitle => 'Mit einem Link anmelden';
+  @override
+  String magicLinkCanSend(String destination) => 'Wir können einen Anmeldelink an $destination senden.';
+  @override
+  String magicLinkSent(String destination) =>
+      'Wir haben einen Anmeldelink an $destination gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren.';
+  @override
+  String get magicLinkWaiting => 'Warten, bis Sie den Link öffnen …';
+  @override
+  String get sendLink => 'Link per E-Mail senden';
+  @override
+  String get sendAnotherLink => 'Neuen Link senden';
+  @override
+  String sendAnotherLinkIn(int seconds) => 'Neuen Link senden in $seconds s';
+  @override
+  String get magicLinkExpired => 'Der Link ist abgelaufen. Fordern Sie einen neuen an.';
+  @override
+  String get magicLinkTooSoon => 'Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.';
 
   @override
   List<String> passwordPolicyHints(Map<String, Object?> policy) => [

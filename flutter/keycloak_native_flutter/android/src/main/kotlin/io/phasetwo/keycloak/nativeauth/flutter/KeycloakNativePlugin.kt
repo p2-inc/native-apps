@@ -455,6 +455,8 @@ internal fun AnswerMessage.toSdk(): ChallengeAnswer {
     AnswerKind.PIN -> ChallengeAnswer.Pin(required("value", value))
     AnswerKind.PIN_SETUP -> ChallengeAnswer.PinSetup(required("value", value), required("confirm", confirm))
     AnswerKind.ORGANIZATION_SELECT -> ChallengeAnswer.OrganizationSelect(required("value", value))
+    AnswerKind.MAGIC_LINK_SEND -> ChallengeAnswer.MagicLinkSend
+    AnswerKind.MAGIC_LINK_POLL -> ChallengeAnswer.MagicLinkPoll
     AnswerKind.SKIP -> ChallengeAnswer.Skip(ChallengeType.fromWire(required("type", type)))
     AnswerKind.CUSTOM -> ChallengeAnswer.Custom(ChallengeType.fromWire(required("type", type)), fields.orEmpty().map { FormField(it.name, it.value) })
   }
