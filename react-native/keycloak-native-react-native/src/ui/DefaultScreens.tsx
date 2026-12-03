@@ -15,6 +15,7 @@ import {
   ChallengeErrorCode,
   isChallengeLocked,
   millisUntil,
+  organizationLabel,
   type Challenge,
   type ChallengeAnswer,
   type ChallengeOf,
@@ -105,6 +106,8 @@ export function DefaultChallengeScreen(props: ChallengePresentationProps) {
       return <PinScreen {...p} />;
     case 'pin_setup':
       return <PinSetupScreen {...p} />;
+    case 'organization_select':
+      return <OrganizationSelectScreen {...p} />;
     default:
       return <UnsupportedScreen {...props} />;
   }
@@ -1239,6 +1242,79 @@ export function PinKeypad({
   );
 }
 
+/**
+ * `organization_select` (spec/03 §4.20): the user's organizations (display name, falling back to the
+ * name), the active one preselected, and Continue to answer. The server's `invalid_organization` and
+ * `missing_credential` are shown above the list.
+ */
+export function OrganizationSelectScreen(
+  presentation: ChallengePresentationProps<'organization_select'>
+) {
+  const { challenge, isSubmitting, strings, submit } = presentation;
+  const { organizations, activeId } = challenge.params;
+  const [selection, setSelection] = useState<string | undefined>();
+  const selected = selection ?? activeId;
+  return (
+    <ChallengeFrame
+      presentation={presentation as ChallengePresentationProps}
+      title={strings.organizationTitle}
+      subtitle={strings.organizationSubtitle}
+      errorText={organizationErrorText(challenge.error?.code, strings)}
+    >
+      <View
+        style={styles.organizations}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={strings.organizationTitle}
+      >
+        {organizations.map((o) => (
+          <Pressable
+            key={o.id}
+            accessibilityRole="radio"
+            accessibilityState={{
+              selected: o.id === selected,
+              disabled: isSubmitting,
+            }}
+            disabled={isSubmitting}
+            onPress={() => setSelection(o.id)}
+            style={[
+              styles.organization,
+              o.id === selected && styles.chipSelected,
+            ]}
+            testID={`kc-organization-${o.id}`}
+          >
+            <Text style={styles.body}>{organizationLabel(o)}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <PrimaryButton
+        title={strings.continue}
+        onPress={() => {
+          if (selected !== undefined)
+            submit({ kind: 'organizationSelect', organizationId: selected });
+        }}
+        disabled={selected === undefined || isSubmitting}
+        busy={isSubmitting}
+        testID="kc-organization-submit"
+      />
+    </ChallengeFrame>
+  );
+}
+
+/** The localized text for an `organization_select` error code, else `undefined` (the server's message is shown). */
+function organizationErrorText(
+  code: string | undefined,
+  strings: NativeLoginStrings
+): string | undefined {
+  switch (code) {
+    case ChallengeErrorCode.invalidOrganization:
+      return strings.organizationNotMember;
+    case ChallengeErrorCode.missingCredential:
+      return strings.organizationChoose;
+    default:
+      return undefined;
+  }
+}
+
 /** Shown for `select` and unknown types: offer the alternatives or the web. */
 export function UnsupportedScreen(presentation: ChallengePresentationProps) {
   const { strings, challenge } = presentation;
@@ -1393,6 +1469,14 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   chipSelected: { borderColor: '#2563eb', backgroundColor: '#dbeafe' },
+  organizations: { gap: 8 },
+  organization: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   centered: { alignItems: 'center', gap: 4 },
   bigNumber: { fontSize: 44, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

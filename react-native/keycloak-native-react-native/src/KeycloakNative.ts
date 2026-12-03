@@ -30,6 +30,12 @@ export interface LoginParameters {
   scope?: string;
   acrValues?: string;
   loginHint?: string;
+  /**
+   * The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20,
+   * `account_hint`): its id, or its name when the server matches by name. Sent on the initial request
+   * only; a hint outside the user's organizations ends the login with `access_denied`.
+   */
+  accountHint?: string;
   prompt?: string;
   maxAge?: number;
   nonce?: string;

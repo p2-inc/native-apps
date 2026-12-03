@@ -56,6 +56,7 @@ enum BridgeJSON {
       scope: o.keys.contains("scope") ? o["scope"]?.stringValue : "openid",
       acrValues: o["acrValues"]?.stringValue,
       loginHint: o["loginHint"]?.stringValue,
+      accountHint: o["accountHint"]?.stringValue,
       prompt: o["prompt"]?.stringValue,
       maxAge: o["maxAge"]?.intValue,
       nonce: o["nonce"]?.stringValue,
@@ -102,6 +103,7 @@ enum BridgeJSON {
     case "pushEnrollmentCheck": return .pushEnrollmentCheck
     case "pin": return .pin(try field("pin"))
     case "pinSetup": return .pinSetup(pin: try field("pin"), confirm: try field("confirm"))
+    case "organizationSelect": return .organizationSelect(organizationId: try field("organizationId"))
     case "skip": return .skip(type)
     case "custom":
       let fields = try (o["fields"]?.arrayValue ?? []).map { entry -> FormField in
