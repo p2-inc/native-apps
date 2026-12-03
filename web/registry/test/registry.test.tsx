@@ -148,3 +148,30 @@ describe('registry organization_select', () => {
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('registry magic_link', () => {
+  it('offers the link next to the password, sends it and waits for it to be opened', async () => {
+    const { kc, transport } = replay(['MagicLinkIT.bobSignsInWithTheEmailedLink'], 'demo-native-magic-link', {
+      range: [1, 3],
+      metadataFrom: 'MagicLinkIT.metadataAdvertisesMagicLink',
+    });
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn links={false} parameters={{ scope: 'openid profile', deviceName: 'NativeAuthIT' }} />
+      </KeycloakProvider>
+    );
+    await screen.findByLabelText(/username/i);
+    type(/username/i, 'bob');
+    await act(async () => submit());
+    await screen.findByLabelText(/^password$/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }));
+    expect(await screen.findByText('We can email a sign-in link to b***@example.com.')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Email me a link' })));
+
+    expect(await screen.findByText(/We emailed a sign-in link to b\*\*\*@example\.com/)).toBeTruthy();
+    expect(screen.getByText('Waiting for you to open the link…')).toBeTruthy();
+    expect(document.querySelector('[data-kc-challenge="magic_link"]')?.getAttribute('data-kc-status')).toBe('pending');
+    expect(transport.remaining).toBe(0);
+  });
+});

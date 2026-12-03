@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
-import { Loader2Icon, SmartphoneIcon } from 'lucide-react';
+import { Loader2Icon, MailIcon, SmartphoneIcon } from 'lucide-react';
 import {
   attributeAutocomplete,
   attributeInputType,
@@ -607,6 +607,31 @@ export function OrganizationSelectChallenge({ challenge, strings, isSubmitting, 
   );
 }
 
+/** Emailed sign-in link (keycloak-magic-link, spec/03 §4.21). The LoginController polls while it is pending. */
+export function MagicLinkChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps<'magic_link'>) {
+  const p = challenge.params;
+  const wait = useCountdown(p.resendAllowedAt);
+  const destination = p.emailMasked ?? strings.yourEmail;
+  return (
+    <div className="grid gap-4" data-kc-challenge="magic_link" data-kc-status={p.isPending ? 'pending' : 'idle'}>
+      <div className="flex items-start gap-3">
+        <MailIcon className="text-muted-foreground mt-0.5 size-5 shrink-0" />
+        <Description>{p.sent ? strings.magicLinkSent(destination) : strings.magicLinkCanSend(destination)}</Description>
+      </div>
+      {p.isPending && (
+        <p className="text-muted-foreground flex items-center gap-2 text-sm" aria-live="polite">
+          <Loader2Icon className="size-4 animate-spin" />
+          {strings.magicLinkWaiting}
+        </p>
+      )}
+      {challenge.error && <ErrorText>{challengeError(strings, challenge)}</ErrorText>}
+      <Button type="button" variant={p.isPending ? 'outline' : 'default'} className="w-full" disabled={isSubmitting || wait > 0} onClick={() => void submit({ kind: 'magicLinkSend' })}>
+        {wait > 0 ? strings.sendAnotherLinkIn(wait) : p.isPending ? strings.sendAnotherLink : strings.sendLink}
+      </Button>
+    </div>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -638,6 +663,7 @@ export const challengeComponents: ChallengeComponents = {
   pin_setup: PinSetupChallenge,
   registration: RegistrationChallenge,
   organization_select: OrganizationSelectChallenge,
+  magic_link: MagicLinkChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };
