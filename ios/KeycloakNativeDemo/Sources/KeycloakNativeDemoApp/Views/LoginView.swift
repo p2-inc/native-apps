@@ -181,6 +181,16 @@ struct LoginView: View {
       SecureField("Confirm PIN", text: $model.pinConfirm).accessibilityIdentifier("newPinConfirm")
       Button("Set PIN") { Task { await model.answer(.pinSetup(pin: model.pin, confirm: model.pinConfirm), to: challenge) } }
         .disabled(model.isBusy || model.pin.isEmpty)
+    case .organizationSelect:
+      let params = challenge.organizationSelectParams
+      Text("Choose the active organization (spec/03 §4.20): it becomes keycloak-orgs' active organization and the active_organization claim.").font(.footnote).foregroundStyle(.secondary)
+      ForEach(params?.organizations ?? []) { organization in
+        Button(organization.id == params?.activeId ? "\(organization.label) (active)" : organization.label) {
+          Task { await model.answer(.organizationSelect(organizationId: organization.id), to: challenge) }
+        }
+        .disabled(model.isBusy)
+        .accessibilityIdentifier("organization-\(organization.name)")
+      }
     default:
       // .select, .unknown, and types newer than this screen (e.g. .registration): finish on the web.
       Text("Unsupported challenge type '\(challenge.type.wire)' in this app version: update the app or use the web.")

@@ -306,6 +306,42 @@ import Testing
     #expect(DefaultChallengeChooser.title(for: Challenge(id: "p", type: .pin), strings: l) == "Use your PIN")
   }
 
+  static func organizationSet(error: String? = nil, activeId: String? = "g") -> JSONValue {
+    var params: [String: JSONValue] = ["organizations": [["id": "a", "name": "acme", "display_name": "Acme Inc."], ["id": "g", "name": "globex"]]]
+    if let activeId { params["active_id"] = .string(activeId) }
+    var descriptor: [String: JSONValue] = ["type": "organization_select", "id": "org-exec", "required": true, "label": "Choose an organization", "params": .object(params)]
+    if let error { descriptor["error"] = ["code": .string(error), "message": "Not one of the user's organizations"] }
+    return set([.object(descriptor)])
+  }
+
+  @Test @MainActor func anInvalidOrganizationStaysOnTheListThenTheChoiceSignsIn() async throws {
+    let (model, transport, collector) = makeModel([
+      { _ in ScriptedTransport.json(200, Self.metadata) },
+      { _ in ScriptedTransport.json(403, Self.organizationSet()) },
+      { _ in ScriptedTransport.json(403, Self.organizationSet(error: "invalid_organization")) },
+      { _ in ScriptedTransport.json(200, ["authorization_code": "c", "auth_session": "post"]) },
+      { _ in ScriptedTransport.json(200, ["access_token": "at", "token_type": "Bearer", "expires_in": 300]) },
+    ])
+    await model.startIfNeeded()
+    let challenge = try #require(selected(model))
+    let params = try #require(challenge.organizationSelectParams)
+    #expect(challenge.type == .organizationSelect && params.activeId == "g")
+    #expect(params.organizations.map(\.label) == ["Acme Inc.", "globex"])
+    model.submit(.organizationSelect(organizationId: "x"), to: challenge)
+    await settle(model) { self.selected(model)?.error != nil }
+    let invalid = try #require(selected(model))
+    #expect(invalid.error?.code == ChallengeError.Code.invalidOrganization)
+    let l = NativeLoginStrings()
+    #expect(OrganizationSelectScreen.errorText(invalid.error, l) == "You are not a member of that organization. Choose another one.")
+    #expect(OrganizationSelectScreen.errorText(ChallengeError(code: "missing_credential", message: nil), l) == "Choose an organization.")
+    #expect(OrganizationSelectScreen.errorText(ChallengeError(code: "x-other", message: "m"), l) == nil, "unknown codes keep the server's message")
+    model.submit(.organizationSelect(organizationId: "a"), to: invalid)
+    await settle(model) { !collector.results.isEmpty }
+    guard case .authorized? = collector.results.first else { Issue.record("expected .authorized, got \(collector.results)"); return }
+    let chosen = transport.sent.compactMap(\.formFields).flatMap { $0 }.filter { $0.name == "organization_id" }.map(\.value)
+    #expect(chosen == ["x", "a"])
+  }
+
   @Test @MainActor func redirectToWebBecomesItsOwnPhase() async throws {
     let (model, _, _) = makeModel([
       { _ in ScriptedTransport.json(200, Self.metadata) },
@@ -342,6 +378,14 @@ import Testing
     #expect(german("The PIN must be exactly %lld digits.", 6) == "Die PIN muss genau 6 Ziffern haben.")
     #expect(german("%lld of %lld digits entered", 2, 4) == "2 von 4 Ziffern eingegeben")
     #expect(PinSetupScreen.errorText(ChallengeError(code: "weak_pin", message: nil), length: 4, german) == "Diese PIN ist zu leicht zu erraten. Wählen Sie eine andere.")
+  }
+
+  @Test func organizationStringsAreTranslated() throws {
+    let german = NativeLoginStrings(preferredLanguages: ["de"])
+    #expect(german("Choose an organization") == "Organisation auswählen")
+    #expect(german("Select the organization to sign in to.") == "Wählen Sie die Organisation, bei der Sie sich anmelden möchten.")
+    #expect(OrganizationSelectScreen.errorText(ChallengeError(code: "invalid_organization", message: nil), german) == "Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.")
+    #expect(OrganizationSelectScreen.errorText(ChallengeError(code: "missing_credential", message: nil), german) == "Wählen Sie eine Organisation.")
   }
 
   @Test func overrideBundleWinsAndMissingKeysFallBack() throws {
