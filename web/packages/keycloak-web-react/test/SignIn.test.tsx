@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LoginResult } from '@p2-inc/keycloak-web';
-import { KeycloakProvider, SignIn, useKeycloak, type ChallengeProps } from '../src';
-import { DEMO, DEMO_ALT, IT_PARAMETERS, replay } from '../../keycloak-web/test/support';
+import { defaultLoginStrings, parseChallenge, type ChallengeAnswer, type ChallengeOf, type JsonValue, type LoginResult } from '@p2-inc/keycloak-web';
+import { KeycloakProvider, OrganizationSelectChallenge, SignIn, useKeycloak, type ChallengeProps } from '../src';
+import { DEMO, DEMO_ALT, IT_PARAMETERS, exchange, loadTranscript, replay } from '../../keycloak-web/test/support';
 
 afterEach(cleanup);
 
@@ -99,5 +99,50 @@ describe('<SignIn>', () => {
     } else {
       expect(screen.getByTestId('custom')).toBeTruthy();
     }
+  });
+});
+
+describe('organization_select', () => {
+  it('<SignIn> shows olga’s organizations with the first one chosen', async () => {
+    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3] });
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn links={false} parameters={{ scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' }} />
+      </KeycloakProvider>
+    );
+    await screen.findByLabelText(/username/i);
+    type(/username/i, 'olga');
+    await act(async () => submitForm());
+    await screen.findByLabelText(/^password$/i);
+    type(/^password$/i, 'org-password');
+    await act(async () => submitForm());
+    await screen.findByText('Choose an organization');
+    const radios = [...document.querySelectorAll<HTMLInputElement>('form[data-kc-challenge="organization_select"] input[type=radio]')];
+    expect(radios.map((r) => r.parentElement!.textContent).sort()).toEqual(['Acme Inc.', 'Globex Corporation']);
+    expect(radios.filter((r) => r.checked)).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('the screen shows the server’s refusal and answers with the chosen id', async () => {
+    const t = loadTranscript('OrganizationIT.olgaPicksAnOrganization');
+    const challenge = parseChallenge((exchange(t, 5).response.json as { challenges: JsonValue[] }).challenges[0]!) as ChallengeOf<'organization_select'>;
+    const answers: ChallengeAnswer[] = [];
+    render(
+      <OrganizationSelectChallenge
+        challenge={challenge}
+        challenges={[challenge]}
+        context={{}}
+        controller={undefined as never}
+        strings={defaultLoginStrings}
+        isSubmitting={false}
+        submit={async (a) => void answers.push(a)}
+      />
+    );
+    // The server's message wins over the default string, as for every challenge error.
+    expect(screen.getByRole('alert').textContent).toBe("Not one of the user's organizations");
+    const globex = challenge.params.organizations.find((o) => o.name === 'globex')!;
+    fireEvent.click(screen.getByLabelText('Globex Corporation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(answers).toEqual([{ kind: 'organizationSelect', organizationId: globex.id }]);
   });
 });

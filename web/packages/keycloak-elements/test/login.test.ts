@@ -151,3 +151,26 @@ describe('<kc-sign-up>', () => {
     expect(transport.remaining).toBe(0);
   });
 });
+
+describe('<kc-sign-in> organization_select', () => {
+  it('lists olga’s organizations as radios with one chosen', async () => {
+    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3] });
+    useInstance(kc);
+    const el = mount<KcSignIn>('<kc-sign-in no-links></kc-sign-in>');
+    el.parameters = { scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' };
+    await findByLabelText(el, /username/i);
+    type('username', 'olga');
+    submitForm(el);
+    await findByLabelText(el, /^password$/i);
+    type('password', 'org-password');
+    submitForm(el);
+    const globex = (await findByLabelText(el, 'Globex Corporation')) as HTMLInputElement;
+    const acme = getByLabelText(el, 'Acme Inc.') as HTMLInputElement;
+    expect([acme.checked, globex.checked].filter(Boolean)).toHaveLength(1);
+    fireEvent.click(globex);
+    fireEvent.change(globex);
+    await waitFor(() => expect(globex.checked).toBe(true));
+    expect(acme.checked).toBe(false);
+    expect(button('Continue', el).disabled).toBe(false);
+  });
+});

@@ -30,6 +30,9 @@ export interface LoginParameters {
   scope?: string;
   acrValues?: string;
   loginHint?: string;
+  /** The organization to sign in to, with keycloak-orgs (spec/03 §4.20): its id (or name, by configuration). */
+  accountHint?: string;
+  /** `select_account` asks which organization to use when the user has several (spec/03 §4.20). */
   prompt?: string;
   maxAge?: number;
   nonce?: string;
@@ -91,6 +94,7 @@ const RESERVED_FIELD_NAMES = new Set([
   'code_challenge_method',
   'acr_values',
   'login_hint',
+  'account_hint',
   'prompt',
   'max_age',
   'nonce',
@@ -265,6 +269,7 @@ export class NativeLoginFlow {
     fields.push(['code_challenge', this.pkce.challenge], ['code_challenge_method', 'S256']);
     if (p.acrValues !== undefined) fields.push(['acr_values', p.acrValues]);
     if (p.loginHint !== undefined) fields.push(['login_hint', p.loginHint]);
+    if (p.accountHint !== undefined) fields.push(['account_hint', p.accountHint]);
     if (p.prompt !== undefined) fields.push(['prompt', p.prompt]);
     if (p.maxAge !== undefined) fields.push(['max_age', String(p.maxAge)]);
     if (p.nonce !== undefined) fields.push(['nonce', p.nonce]);

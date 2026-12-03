@@ -535,6 +535,33 @@ export function RegistrationChallenge({ challenge, strings, isSubmitting, submit
   );
 }
 
+/** Choose the active organization (spec/03 §4.20): one radio per organization, the active one preselected. */
+export function OrganizationSelectChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps<'organization_select'>) {
+  const p = challenge.params;
+  const [selected, setSelected] = useState(p.activeId ?? p.organizations[0]?.id ?? '');
+  const name = `kc${useId().replace(/:/g, '')}-organization`;
+  return (
+    <Form type="organization_select" onSubmit={() => submit({ kind: 'organizationSelect', organizationId: selected })}>
+      <Description>{strings.chooseOrganizationSubtitle}</Description>
+      <fieldset data-kc-part="options" disabled={isSubmitting}>
+        <legend data-kc-part="label">{challenge.label ?? strings.chooseOrganization}</legend>
+        {p.organizations.map((o) => (
+          <label key={o.id} data-kc-part="option" data-kc-organization={o.id}>
+            <input type="radio" name={name} value={o.id} checked={selected === o.id} onChange={() => setSelected(o.id)} />
+            {o.displayName ?? o.name}
+          </label>
+        ))}
+      </fieldset>
+      {challenge.error && (
+        <p data-kc-part="error" role="alert">
+          {challengeError(strings, challenge)}
+        </p>
+      )}
+      <Submit label={strings.continue} disabled={isSubmitting || selected === ''} />
+    </Form>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -561,6 +588,7 @@ export const defaultChallengeComponents: ChallengeComponents = {
   pin: PinChallenge,
   pin_setup: PinSetupChallenge,
   registration: RegistrationChallenge,
+  organization_select: OrganizationSelectChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };

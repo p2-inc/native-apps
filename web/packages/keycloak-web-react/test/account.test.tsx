@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { keycloakMessage, defaultLoginStrings, LoginController, type KeycloakWeb } from '@p2-inc/keycloak-web';
-import { Credentials, KeycloakProvider, Profile, Sessions } from '../src';
+import { accessTokenClaims, keycloakMessage, defaultLoginStrings, LoginController, type KeycloakWeb } from '@p2-inc/keycloak-web';
+import { Credentials, KeycloakProvider, OrganizationSwitcher, Profile, Sessions } from '../src';
 import { DEMO, IT_PARAMETERS, replay } from '../../keycloak-web/test/support';
 
 afterEach(cleanup);
@@ -126,5 +126,37 @@ describe('keycloakMessage', () => {
     expect(keycloakMessage(s, 'error-invalid-length', ['${username}', '3', '255'])).toBe('Length must be between 3 and 255.');
     expect(keycloakMessage(s, '${phoneNumber}')).toBe('Phone number');
     expect(keycloakMessage(s, 'Already written by the server.')).toBe('Already written by the server.');
+  });
+});
+
+describe('<OrganizationSwitcher>', () => {
+  it('lists olga’s organizations, switches the active one and refreshes the tokens', async () => {
+    const { kc, transport, transcripts } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], 'demo-native-org');
+    const hint = transcripts[0]!.exchanges[0]!.request.form?.account_hint as string;
+    const flow = await kc.authentication().startLogin({ scope: 'openid profile', deviceName: 'OrganizationIT', accountHint: hint });
+    let step = await flow.start();
+    if (step.kind !== 'challenges') throw new Error('expected username');
+    step = await flow.respond({ kind: 'username', username: 'olga' }, step.challenges[0]!);
+    if (step.kind !== 'challenges') throw new Error('expected password');
+    step = await flow.respond({ kind: 'password', password: 'org-password' }, step.challenges[0]!);
+    if (step.kind !== 'authorized') throw new Error(`expected authorized, got ${step.kind}`);
+    await kc.credentialsManager().store(step.credentials);
+
+    const switched: string[] = [];
+    render(
+      <KeycloakProvider kc={kc}>
+        <OrganizationSwitcher onSwitched={(o) => switched.push(o.name)} />
+      </KeycloakProvider>
+    );
+    const select = (await screen.findByLabelText('Active organization')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe(hint));
+    expect([...select.options].map((o) => o.textContent).sort()).toEqual(['Acme Inc.', 'Globex Corporation']);
+    const globex = [...select.options].find((o) => o.textContent === 'Globex Corporation')!.value;
+
+    await act(async () => fireEvent.change(select, { target: { value: globex } }));
+    await waitFor(() => expect(switched).toEqual(['globex']));
+    await waitFor(() => expect(transport.remaining).toBe(0));
+    await waitFor(() => expect(select.value).toBe(globex));
+    expect((accessTokenClaims(kc.credentialsManager().snapshot!)?.active_organization as { name?: string }).name).toBe('globex');
   });
 });
