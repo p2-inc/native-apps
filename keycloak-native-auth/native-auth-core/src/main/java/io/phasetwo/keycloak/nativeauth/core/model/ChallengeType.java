@@ -28,6 +28,11 @@ public enum ChallengeType {
   PIN_SETUP("pin_setup"),
   /** New-user registration from the declarative user profile (spec/22 phase 3). */
   REGISTRATION("registration"),
+  /**
+   * Organization extension (spec/03 §4.20): pick the active organization among the user's
+   * memberships. Advertised only when {@code native-auth-orgs} and keycloak-orgs are installed.
+   */
+  ORGANIZATION_SELECT("organization_select"),
   REDIRECT_TO_WEB("redirect_to_web");
 
   private final String wire;

@@ -30,6 +30,7 @@
     <module>native-auth-push</module>
     <module>native-auth-push-apns</module>
     <module>native-auth-pin</module>
+    <module>native-auth-orgs</module>
     <module>demo</module>
     <!-- Later: native-auth-events, conformance (see spec/04 §1). -->
   </modules>
@@ -44,6 +45,10 @@
     <!-- Phase Two's PIN extension (spec/20 D1): the dependency behind native-auth-pin, shipped in the providers
          zip. -->
     <keycloak-pin.version>0.2</keycloak-pin.version>
+    <!-- Phase Two's organizations extension (spec/03 §4.20): compiled against by native-auth-orgs; the demo and the
+         integration tests deploy it (with dnsjava, its one runtime library), the providers zip does not. -->
+    <keycloak-orgs.version>0.201</keycloak-orgs.version>
+    <dnsjava.version>3.6.5</dnsjava.version>
     <keycloak.image>quay.io/keycloak/keycloak:${keycloak.version}</keycloak.image>
 
     <maven.compiler.release>21</maven.compiler.release>
@@ -160,6 +165,22 @@
         <artifactId>keycloak-pin</artifactId>
         <version>${keycloak-pin.version}</version>
         <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>native-auth-orgs</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>keycloak-orgs</artifactId>
+        <version>${keycloak-orgs.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>dnsjava</groupId>
+        <artifactId>dnsjava</artifactId>
+        <version>${dnsjava.version}</version>
       </dependency>
       <!-- ba-itsys push MFA: our modules compile against the Java 21 rebuild (push-mfa-extension-java21). -->
       <dependency>

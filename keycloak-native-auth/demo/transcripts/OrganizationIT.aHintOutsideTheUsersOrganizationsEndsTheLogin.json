@@ -1,0 +1,148 @@
+{
+  "test": "OrganizationIT.aHintOutsideTheUsersOrganizationsEndsTheLogin",
+  "recorded_at": "2026-12-03T04:51:21.334624Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:63192",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-org",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "N8-U27tRqw-T62bFMNO1ShZLv4aE2Gxu9ORJUio8aLI",
+          "code_challenge_method": "S256",
+          "device_name": "OrganizationIT",
+          "account_hint": "43ee9a11-94ec-450c-8a51-629285d56206"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..ull8yOb5xX5_kpSk.CHylX7diR06zmUly3Qy7znXxRc_tYRpjFv_epiH1Hcvu_WqnNKJ8B5Og8ACoys1cGLX1P6LG7Y0E9MC8qch21HYKXhBoNT7lnKc8JT7FwtJ2wugwNueCQxGBCjXg3-urb5_3B7xBxfR8qfojKMnIpxS84mf8V9ZjZ20BLeWJhVQTSL6A7HvmUNXiYb4wLpsSfVDO0rxDHV8.3a8AEsgUD5zfKo_ly2LrYw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "76924d07-fa56-4739-8d9a-5aac043b01df",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..ull8yOb5xX5_kpSk.CHylX7diR06zmUly3Qy7znXxRc_tYRpjFv_epiH1Hcvu_WqnNKJ8B5Og8ACoys1cGLX1P6LG7Y0E9MC8qch21HYKXhBoNT7lnKc8JT7FwtJ2wugwNueCQxGBCjXg3-urb5_3B7xBxfR8qfojKMnIpxS84mf8V9ZjZ20BLeWJhVQTSL6A7HvmUNXiYb4wLpsSfVDO0rxDHV8.3a8AEsgUD5zfKo_ly2LrYw",
+          "challenge_type": "username",
+          "challenge_id": "76924d07-fa56-4739-8d9a-5aac043b01df",
+          "username": "omar"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..8pvJbRjlvx0aVgEF.va89miZK6fmtepz4RsAOSghaP_1r_Cq2B9-pajGN66Cl0oJw1V7piDvPIxpLNTMOokQhY_qLhbpAmOngBARsHFRZpMUtSJmYrS-a-3DHdRrAHPGkxQZppklWUsBYRO6SUSlPIOQYoIlpnWfhAWJDkNb3oWCGzchNtzRj6Nedbcb5eThgoPpnkw6cYMTdviSKzdbvVAv8WV8.doe1hfVFCtfmyxwBTynzrA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "d216925b-8ba1-4a7a-9b43-d26805192779",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "omar",
+            "display_name": "Omar Example",
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..8pvJbRjlvx0aVgEF.va89miZK6fmtepz4RsAOSghaP_1r_Cq2B9-pajGN66Cl0oJw1V7piDvPIxpLNTMOokQhY_qLhbpAmOngBARsHFRZpMUtSJmYrS-a-3DHdRrAHPGkxQZppklWUsBYRO6SUSlPIOQYoIlpnWfhAWJDkNb3oWCGzchNtzRj6Nedbcb5eThgoPpnkw6cYMTdviSKzdbvVAv8WV8.doe1hfVFCtfmyxwBTynzrA",
+          "challenge_type": "password",
+          "challenge_id": "d216925b-8ba1-4a7a-9b43-d26805192779",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "account_hint does not name one of the user's organizations",
+          "protocol_version": "1"
+        }
+      }
+    }
+  ]
+}

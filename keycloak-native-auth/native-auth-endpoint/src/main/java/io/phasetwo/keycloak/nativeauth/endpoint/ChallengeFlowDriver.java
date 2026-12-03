@@ -165,6 +165,8 @@ final class ChallengeFlowDriver {
     copyNote(form, Protocol.SCOPE, authSession, OAuth2Constants.SCOPE);
     copyNote(form, Protocol.NONCE, authSession, OIDCLoginProtocol.NONCE_PARAM);
     copyNote(form, Protocol.LOGIN_HINT, authSession, OIDCLoginProtocol.LOGIN_HINT_PARAM);
+    // keycloak-orgs reads the browser's account_hint from this client note (spec/03 §4.20).
+    copyNote(form, Protocol.ACCOUNT_HINT, authSession, "client_request_param_" + Protocol.ACCOUNT_HINT);
     String prompt = form.getFirst(Protocol.PROMPT);
     if (prompt != null && !prompt.isBlank() && !Protocol.PROMPT_CREATE.equals(prompt.trim())) {
       // prompt=create selects the registration flow (nativeFlow) and is not a login prompt.
@@ -636,6 +638,15 @@ final class ChallengeFlowDriver {
             Response.Status.FORBIDDEN,
             Protocol.ERR_ACCESS_DENIED,
             "A required credential is not set up for this account");
+      }
+      case ACCESS_DENIED -> {
+        // An authenticator refused the login for a reason of its own (spec/03 §4.20), which it may describe.
+        event.error(Errors.ACCESS_DENIED);
+        Object description = session.getAttribute(NativeRequestContext.SESSION_ATTR_FAILURE_DESCRIPTION);
+        yield Responses.error(
+            Response.Status.FORBIDDEN,
+            Protocol.ERR_ACCESS_DENIED,
+            description instanceof String d ? d : "Access denied");
       }
       case INTERNAL_ERROR -> {
         event.error(Errors.INVALID_REQUEST);

@@ -24,6 +24,8 @@ public final class Protocol {
   public static final String ACR_VALUES = "acr_values";
   public static final String MAX_AGE = "max_age";
   public static final String LOGIN_HINT = "login_hint";
+  /** The organization to sign in to (keycloak-orgs, spec/03 §4.20), its id or (by configuration) its name. */
+  public static final String ACCOUNT_HINT = "account_hint";
   public static final String PROMPT = "prompt";
   /** OIDC "prompt=create" (Initiating User Registration via OpenID Connect): same as {@code native_flow=registration}. */
   public static final String PROMPT_CREATE = "create";
@@ -147,6 +149,8 @@ public final class Protocol {
   public static final String DESC_ERR_WEAK_PIN = "weak_pin";
   /** {@code registration}: one or more fields were refused; {@code params.field_errors} names them (spec/22). */
   public static final String DESC_ERR_INVALID_PROFILE = "invalid_profile";
+  /** {@code organization_select}: the answer is not one of the user's organizations (spec/03 §4.20). */
+  public static final String DESC_ERR_INVALID_ORGANIZATION = "invalid_organization";
 
   // ---- Keycloak client / realm attributes ----
   public static final String CLIENT_ATTR_ENABLED = "native-auth.enabled";
@@ -183,4 +187,7 @@ public final class Protocol {
 
   /** Sentinel redirect URI stored with the code when {@code code-redirect-uri-mode=sentinel}. */
   public static final String SENTINEL_REDIRECT_URI = "urn:keycloak:native-auth";
+
+  /** {@code organization_select} answer (spec/03 §4.20). */
+  public static final String ORGANIZATION_ID = "organization_id";
 }
