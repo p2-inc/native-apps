@@ -262,14 +262,14 @@ The Keycloak extensions are integration-tested against Keycloak 26.4, 26.6 and 2
 
 ## 📄 License
 
-The SDKs, the React Native and Flutter wrappers and the demo setup are [Apache 2.0](LICENSE). The Keycloak extensions are under the [Elastic License 2.0](keycloak-native-auth/COPYING), like Phase Two's other extensions: free to use and self-host, but not to offer as a hosted service.
+The SDKs (iOS, Android and web), the React Native and Flutter wrappers, the web components, the shadcn registry and the demo setup are [Apache 2.0](LICENSE). The Keycloak extensions are under the [Elastic License 2.0](keycloak-native-auth/COPYING), like Phase Two's other extensions: free to use and self-host, but not to offer as a hosted service.
 
 <details>
 <summary>Which license covers which files</summary>
 
 | Path | License |
 |---|---|
-| `Package.swift`, `ios/`, `android/`, `flutter/`, `react-native/`, `spec/`, `docs/` | Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) |
+| `Package.swift`, `ios/`, `android/`, `flutter/`, `react-native/`, `web/` (the packages, the shadcn registry and the demo app), `spec/`, `docs/` | Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) |
 | `keycloak-native-auth/demo/` except `src/`: compose files, realm export, resource server, scripts and recorded transcripts | Apache-2.0 ([LICENSE](keycloak-native-auth/demo/LICENSE)) |
 | `keycloak-native-auth/push-mfa-extension-java21/`: ba-itsys' push MFA extension, rebuilt for Java 21 | Apache-2.0 ([LICENSE](keycloak-native-auth/push-mfa-extension-java21/LICENSE), [NOTICE](keycloak-native-auth/push-mfa-extension-java21/NOTICE)) |
 | Everything else in `keycloak-native-auth/`, including the integration tests in `demo/src/` | ELv2 ([COPYING](keycloak-native-auth/COPYING)) |
