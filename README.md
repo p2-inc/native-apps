@@ -6,9 +6,10 @@
 ![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84?logo=android&logoColor=white)
 ![React Native 0.84+](https://img.shields.io/badge/React%20Native-0.84%2B-61dafb?logo=react&logoColor=black)
 ![Flutter 3.35+](https://img.shields.io/badge/Flutter-3.35%2B-02569b?logo=flutter)
+![Web: React and web components](https://img.shields.io/badge/Web-React%20%C2%B7%20web%20components-5a0fc8?logo=webcomponentsdotorg&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache%202.0%20%2B%20ELv2-blue)](#-license)
 
-Sign users in to Keycloak with your app's own screens. Keycloak keeps running the login flow, with its passwords, passkeys, one-time codes, push approvals, required actions and brute-force protection. These extensions hand each step to your app as JSON, and the SDKs for iOS, Android, React Native and Flutter turn it into native screens.
+Sign users in to Keycloak with your app's own screens. Keycloak keeps running the login flow, with its passwords, passkeys, one-time codes, push approvals, required actions and brute-force protection. These extensions hand each step to your app as JSON, and the SDKs for iOS, Android, React Native, Flutter and the web turn it into your app's own screens.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.png">
@@ -19,11 +20,11 @@ Sign users in to Keycloak with your app's own screens. Keycloak keeps running th
 
 ## ✨ Why
 
-- **No browser sheet.** Browser-based login (AppAuth) shows a "wants to use … to sign in" prompt and Keycloak's web pages. Here every step is a screen in your app.
+- **No browser sheet, no redirect.** Browser-based login (AppAuth) shows a "wants to use … to sign in" prompt and Keycloak's web pages, and a single-page app redirects away to Keycloak. Here every step is a screen in your app.
 - **The flow lives in Keycloak.** Change the flow, add a second factor or require an action in the admin console, and every app follows without a release.
 - **Unlike the password grant,** it supports MFA, passkeys, required actions and brute-force rules, and tokens can be bound to the device with DPoP.
 
-Some things stay on Keycloak's own pages: registration, password reset, TOTP enrollment, and social or enterprise identity providers. When a login reaches one of those, the SDK finishes it in the system browser and the user comes back signed in.
+Some things stay on Keycloak's own pages: TOTP enrollment, social and enterprise identity providers, and registration and password reset in React Native and Flutter for now. When a login reaches one of those, the SDK finishes it in the system browser (a popup on the web) and the user comes back signed in.
 
 ## 🧭 How it works
 
@@ -52,13 +53,16 @@ The protocol follows the IETF draft [OAuth 2.0 for First-Party Applications](htt
 | 📲 Push approval | number matching, through APNs or Firebase Cloud Messaging |
 | ⬆️ Step-up | ask for a stronger factor before a sensitive action |
 | 📋 Required actions | update password, verify email, accept terms, set a PIN, register a passkey or push device |
+| 🆕 Sign-up and forgot password | registration from the realm's user profile, and a password reset with an emailed code (web, iOS and Android) |
 | ⚙️ Actions from your app | "Change password", "Change PIN", "Verify email" or "Add a passkey" buttons in your settings: the user proves who they are first, can sign out other devices, and your app learns the outcome (Keycloak's `kc_action`) |
+
+| 👤 Account self-service | on the web, ready-made profile, sign-in methods, devices and organization switcher widgets |
 
 Every SDK has default screens for all of these. Use them as they are, or replace them one at a time.
 
 ## 🚀 Try it locally
 
-You need Docker, Java 21 and Maven, plus the toolchain for the platform you pick (Xcode, Android Studio, Node with Yarn, or Flutter). Start Keycloak with the demo realm:
+You need Docker, Java 21 and Maven, plus the toolchain for the platform you pick (Xcode, Android Studio, Node with Yarn or npm, or Flutter). Start Keycloak with the demo realm:
 
 ```bash
 git clone https://github.com/p2-inc/native-apps && cd native-apps/keycloak-native-auth
@@ -76,6 +80,7 @@ Then run a demo app from the repository root and sign in as `alice` / `alice-pas
 | 🤖 Android | `cd android && ./gradlew :demo:installDebug` with an emulator running ([details](android/demo/README.md)) |
 | ⚛️ React Native | `cd react-native/keycloak-native-react-native && yarn && yarn example ios` (or `android`) |
 | 🐦 Flutter | `cd flutter/keycloak_native_flutter/example && flutter run` |
+| 🌐 Web | `cd web && npm install && npm run dev --workspace keycloak-web-demo`, then open http://localhost:5173 (React) or http://localhost:5173/elements.html (web components) |
 
 Every demo app has a **Server** screen to point it at another Keycloak: the server URL, realm and client IDs, saved on the device, with "Reset to defaults". Anything other than a local development host must use `https`. See [Server settings](docs/sample-app.md#server-settings).
 
@@ -170,7 +175,13 @@ const flow = await kc.authentication.startLogin({ scope: 'openid profile' });
 
 ## 🌐 Web
 
-For single-page apps: the same challenge protocol in the browser, with DPoP, passkeys, step-up and unstyled React components. No redirect to Keycloak unless a step has no native variant; then a popup carries it.
+For single-page apps: the same challenge protocol in the browser, with DPoP, passkeys with autofill, step-up for your API calls and account self-service. No redirect to Keycloak unless a step has no native variant; then a popup carries it. Pick the layer that fits your stack:
+
+| Package | For |
+| --- | --- |
+| `@p2-inc/keycloak-web-react` | React: hooks and unstyled components (`<SignIn>`, `<SignUp>`, `<StepUp>`, `<Profile>`, `<Credentials>`, `<Sessions>`…) to style with your own CSS |
+| `@p2-inc/keycloak-elements` | Any framework or none (Vue, Angular, Svelte, server-rendered pages): web components with a styled default you theme with CSS variables, also as a single script-tag bundle |
+| `@p2-inc/keycloak-web` | The framework-free core, with `LoginController` to build your own UI in any framework |
 
 ```bash
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-react
@@ -187,7 +198,17 @@ const kc = KeycloakWeb.configure({ issuer: 'https://idp.example.com/realms/demo'
 </KeycloakProvider>
 ```
 
-📖 [Web guide](docs/web-integration.md): client settings (Web Origins, passkey origins), styling and replacing screens, step-up with `kc.fetch`, tokens and sessions.
+Or, without React:
+
+```html
+<kc-sign-in heading="Sign in to Acme"></kc-sign-in>
+<script type="module">
+  import { configure } from '@p2-inc/keycloak-elements';
+  configure({ issuer: 'https://idp.example.com/realms/demo', clientId: 'my-spa' });
+</script>
+```
+
+📖 [Web guide](docs/web-integration.md): client settings (Web Origins, passkey origins), styling and replacing screens, the account widgets, web components, step-up with `kc.fetch`, tokens and sessions.
 
 ## 🐦 Flutter
 
@@ -221,15 +242,16 @@ NativeLoginView(
 
 - **PKCE** on every login. **DPoP** binds the code, access token and refresh token to a key in the Secure Enclave or Android Keystore. We recommend DPoP for every app; your APIs then need to accept `Authorization: DPoP` and check the proof ([details](docs/security.md#recommended-dpop-for-every-client-refresh-tokens-stay-native)).
 - Tokens are stored in the Keychain or Keystore. In React Native and Flutter, the refresh token never reaches JavaScript or Dart.
+- On the web, the DPoP key is a non-extractable WebCrypto key: script on the page can use it but not copy it, so a stolen refresh token is useless elsewhere. Access tokens stay in memory ([details](docs/web-integration.md#tokens-and-sessions)).
 - Keycloak enforces the flow, MFA, brute-force rules and required actions, not the app.
 
 Read the [security model](docs/security.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## 📊 Status
 
-Pre-1.0: any release can change the protocol or the API, so pin exact versions. The Maven Central, npm and pub.dev packages above start with 0.3.0.
+Pre-1.0: any release can change the protocol or the API, so pin exact versions. The Maven Central, npm and pub.dev packages above start with 0.3.0; the web packages are not on npm yet and first ship with 0.5.0.
 
-The Keycloak extensions are integration-tested against Keycloak 26.4, 26.6 and 26.8. Each SDK is tested in CI by replaying recorded server exchanges, and the demo apps run on simulators and emulators. Passkeys and push delivery on real devices are being verified now. See the [roadmap](ROADMAP.md).
+The Keycloak extensions are integration-tested against Keycloak 26.4, 26.6 and 26.8. Each SDK is tested in CI by replaying recorded server exchanges, and the demo apps run on simulators, emulators and in the browser. Passkeys and push delivery on real devices are being verified now. See the [roadmap](ROADMAP.md).
 
 ## 📚 Learn more
 
