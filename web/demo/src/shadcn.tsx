@@ -6,6 +6,7 @@ import { KeycloakProvider, useKeycloak } from '@p2-inc/keycloak-web-react';
 import { Credentials, OrganizationSwitcher, Profile, Sessions } from '@/components/keycloak-account';
 import { SignIn, StepUpDialog } from '@/components/keycloak-sign-in';
 import { Button } from '@/components/ui/button';
+import { urlLoginParameters } from './parameters';
 import './shadcn.css';
 
 const kc = KeycloakWeb.configure({
@@ -21,7 +22,7 @@ function Home() {
   if (!isAuthenticated) {
     return (
       <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
-        <SignIn title="Sign in to the demo" />
+        <SignIn title="Sign in to the demo" parameters={urlLoginParameters()} />
         <p className="text-muted-foreground max-w-sm text-center text-xs">
           Try <code>alice</code> / <code>alice-password</code> (TOTP), <code>bob</code> / <code>bob-password</code>, or <code>carol</code>, who must update her password.
         </p>
