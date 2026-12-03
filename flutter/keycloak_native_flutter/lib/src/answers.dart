@@ -43,6 +43,9 @@ sealed class ChallengeAnswer {
   /// `pin_setup` (spec/03 §4.18): the new PIN, sent as `pin` + `pin_confirm`.
   const factory ChallengeAnswer.pinSetup(String pin, {required String confirm}) = PinSetupAnswer;
 
+  /// `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`.
+  const factory ChallengeAnswer.organizationSelect(String organizationId) = OrganizationSelectAnswer;
+
   /// `action=skip` (spec/03 §4.11): decline a required action whose challenge `isSkippable`.
   const factory ChallengeAnswer.skip(ChallengeType type) = SkipAnswer;
 
@@ -170,6 +173,13 @@ final class PinSetupAnswer extends ChallengeAnswer {
 
   @override
   String toString() => 'PinSetupAnswer(***)';
+}
+
+final class OrganizationSelectAnswer extends ChallengeAnswer {
+  const OrganizationSelectAnswer(this.organizationId);
+  final String organizationId;
+  @override
+  ChallengeType get challengeType => ChallengeType.organizationSelect;
 }
 
 final class SkipAnswer extends ChallengeAnswer {

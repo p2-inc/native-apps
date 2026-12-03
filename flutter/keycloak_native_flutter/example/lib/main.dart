@@ -27,7 +27,12 @@ const Map<String, String> clients = {
   'demo-native-otp': 'Email code (S4, S5)',
   'demo-native-stepup': 'Step-up (S6)',
   'demo-native-pin': 'PIN (pia has one, pete sets one)',
+  'demo-native-org': 'Organizations (olga chooses one)',
 };
+
+/// Clients whose login asks the user to choose (spec/03 §4.20): the organization step only asks with
+/// prompt=select_account.
+const Set<String> selectAccountClients = {'demo-native-org'};
 
 void main() => runApp(const ExampleApp());
 
@@ -202,7 +207,11 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _signIn({bool stepUp = false}) => _run(() async {
     final kc = _kc!;
-    const parameters = LoginParameters(scope: 'openid profile', deviceName: 'Flutter example');
+    final parameters = LoginParameters(
+      scope: 'openid profile',
+      deviceName: 'Flutter example',
+      prompt: selectAccountClients.contains(_clientId) ? 'select_account' : null,
+    );
     final flow = stepUp
         ? await kc.authentication.stepUp(const LoginParameters(scope: 'openid profile', acrValues: '2'))
         : await kc.authentication.startLogin(parameters);

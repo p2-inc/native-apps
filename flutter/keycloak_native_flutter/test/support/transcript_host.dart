@@ -46,6 +46,7 @@ List<(String, String)> nativeFormFields(AnswerMessage answer) => switch (answer.
   AnswerKind.pushEnrollmentCheck => [('action', 'check')],
   AnswerKind.pin => [('pin', answer.value!)],
   AnswerKind.pinSetup => [('pin', answer.value!), ('pin_confirm', answer.confirm!)],
+  AnswerKind.organizationSelect => [('organization_id', answer.value!)],
   AnswerKind.skip => [('action', 'skip')],
   AnswerKind.custom => [for (final f in answer.fields ?? <FormFieldMessage>[]) (f.name, f.value)],
 };
@@ -107,6 +108,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
       ('code_challenge_method', 'S256'),
       if (p.acrValues case final v?) ('acr_values', v),
       if (p.loginHint case final v?) ('login_hint', v),
+      if (p.accountHint case final v?) ('account_hint', v),
       if (p.prompt case final v?) ('prompt', v),
       if (p.maxAge case final v?) ('max_age', '$v'),
       if (p.nonce case final v?) ('nonce', v),

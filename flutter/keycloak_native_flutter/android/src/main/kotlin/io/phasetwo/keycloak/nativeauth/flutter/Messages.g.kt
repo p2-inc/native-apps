@@ -247,8 +247,9 @@ enum class AnswerKind(val raw: Int) {
   PUSH_ENROLLMENT_CHECK(12),
   PIN(13),
   PIN_SETUP(14),
-  SKIP(15),
-  CUSTOM(16);
+  ORGANIZATION_SELECT(15),
+  SKIP(16),
+  CUSTOM(17);
 
   companion object {
     fun ofRaw(raw: Int): AnswerKind? {
@@ -333,6 +334,8 @@ data class LoginParametersMessage (
   val scope: String? = null,
   val acrValues: String? = null,
   val loginHint: String? = null,
+  /** The organization to sign in to (spec/03 §2.1, §4.20, `account_hint`). */
+  val accountHint: String? = null,
   val prompt: String? = null,
   val maxAge: Long? = null,
   val nonce: String? = null,
@@ -350,16 +353,17 @@ data class LoginParametersMessage (
       val scope = pigeonVar_list[0] as String?
       val acrValues = pigeonVar_list[1] as String?
       val loginHint = pigeonVar_list[2] as String?
-      val prompt = pigeonVar_list[3] as String?
-      val maxAge = pigeonVar_list[4] as Long?
-      val nonce = pigeonVar_list[5] as String?
-      val uiLocales = pigeonVar_list[6] as String?
-      val deviceName = pigeonVar_list[7] as String?
-      val deviceId = pigeonVar_list[8] as String?
-      val kcAction = pigeonVar_list[9] as String?
-      val additionalParameters = pigeonVar_list[10] as Map<String, String>
-      val continuationParameters = pigeonVar_list[11] as Map<String, String>
-      return LoginParametersMessage(scope, acrValues, loginHint, prompt, maxAge, nonce, uiLocales, deviceName, deviceId, kcAction, additionalParameters, continuationParameters)
+      val accountHint = pigeonVar_list[3] as String?
+      val prompt = pigeonVar_list[4] as String?
+      val maxAge = pigeonVar_list[5] as Long?
+      val nonce = pigeonVar_list[6] as String?
+      val uiLocales = pigeonVar_list[7] as String?
+      val deviceName = pigeonVar_list[8] as String?
+      val deviceId = pigeonVar_list[9] as String?
+      val kcAction = pigeonVar_list[10] as String?
+      val additionalParameters = pigeonVar_list[11] as Map<String, String>
+      val continuationParameters = pigeonVar_list[12] as Map<String, String>
+      return LoginParametersMessage(scope, acrValues, loginHint, accountHint, prompt, maxAge, nonce, uiLocales, deviceName, deviceId, kcAction, additionalParameters, continuationParameters)
     }
   }
   fun toList(): List<Any?> {
@@ -367,6 +371,7 @@ data class LoginParametersMessage (
       scope,
       acrValues,
       loginHint,
+      accountHint,
       prompt,
       maxAge,
       nonce,
@@ -386,7 +391,7 @@ data class LoginParametersMessage (
       return true
     }
     val other = other as LoginParametersMessage
-    return MessagesPigeonUtils.deepEquals(this.scope, other.scope) && MessagesPigeonUtils.deepEquals(this.acrValues, other.acrValues) && MessagesPigeonUtils.deepEquals(this.loginHint, other.loginHint) && MessagesPigeonUtils.deepEquals(this.prompt, other.prompt) && MessagesPigeonUtils.deepEquals(this.maxAge, other.maxAge) && MessagesPigeonUtils.deepEquals(this.nonce, other.nonce) && MessagesPigeonUtils.deepEquals(this.uiLocales, other.uiLocales) && MessagesPigeonUtils.deepEquals(this.deviceName, other.deviceName) && MessagesPigeonUtils.deepEquals(this.deviceId, other.deviceId) && MessagesPigeonUtils.deepEquals(this.kcAction, other.kcAction) && MessagesPigeonUtils.deepEquals(this.additionalParameters, other.additionalParameters) && MessagesPigeonUtils.deepEquals(this.continuationParameters, other.continuationParameters)
+    return MessagesPigeonUtils.deepEquals(this.scope, other.scope) && MessagesPigeonUtils.deepEquals(this.acrValues, other.acrValues) && MessagesPigeonUtils.deepEquals(this.loginHint, other.loginHint) && MessagesPigeonUtils.deepEquals(this.accountHint, other.accountHint) && MessagesPigeonUtils.deepEquals(this.prompt, other.prompt) && MessagesPigeonUtils.deepEquals(this.maxAge, other.maxAge) && MessagesPigeonUtils.deepEquals(this.nonce, other.nonce) && MessagesPigeonUtils.deepEquals(this.uiLocales, other.uiLocales) && MessagesPigeonUtils.deepEquals(this.deviceName, other.deviceName) && MessagesPigeonUtils.deepEquals(this.deviceId, other.deviceId) && MessagesPigeonUtils.deepEquals(this.kcAction, other.kcAction) && MessagesPigeonUtils.deepEquals(this.additionalParameters, other.additionalParameters) && MessagesPigeonUtils.deepEquals(this.continuationParameters, other.continuationParameters)
   }
 
   override fun hashCode(): Int {
@@ -394,6 +399,7 @@ data class LoginParametersMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.scope)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.acrValues)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.loginHint)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.accountHint)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.prompt)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.maxAge)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.nonce)
@@ -406,7 +412,7 @@ data class LoginParametersMessage (
     return result
   }
   override fun toString(): String {
-    return "LoginParametersMessage(scope=$scope, acrValues=$acrValues, loginHint=$loginHint, prompt=$prompt, maxAge=$maxAge, nonce=$nonce, uiLocales=$uiLocales, deviceName=$deviceName, deviceId=$deviceId, kcAction=$kcAction, additionalParameters=$additionalParameters, continuationParameters=$continuationParameters)"
+    return "LoginParametersMessage(scope=$scope, acrValues=$acrValues, loginHint=$loginHint, accountHint=$accountHint, prompt=$prompt, maxAge=$maxAge, nonce=$nonce, uiLocales=$uiLocales, deviceName=$deviceName, deviceId=$deviceId, kcAction=$kcAction, additionalParameters=$additionalParameters, continuationParameters=$continuationParameters)"
   }
 }
 
@@ -735,7 +741,8 @@ data class AnswerMessage (
   val kind: AnswerKind,
   /**
    * The single value of `username`, `password`, `totp`, `otp`, `verifyEmail` (code),
-   * `recoveryCode`, `pin`, and the new password of `updatePassword` or PIN of `pinSetup`.
+   * `recoveryCode`, `pin`, the organization id of `organizationSelect`, and the new password of
+   * `updatePassword` or PIN of `pinSetup`.
    */
   val value: String? = null,
   /** `updatePassword` and `pinSetup`: the confirmation. */

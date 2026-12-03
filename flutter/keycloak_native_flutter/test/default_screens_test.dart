@@ -63,14 +63,18 @@ Future<_Login> _pump(
   NativeLoginStrings? strings,
   bool autoSelectPasskey = false,
   SavedPasswordMessageFactory? saved,
+  LoginParameters parameters = const LoginParameters(scope: 'openid profile', deviceName: 'NativeAuthIT'),
+  void Function(Map<String, Object?> transcript)? edit,
 }) async {
-  final host = TranscriptHostApi(loadTranscript(transcript));
+  final recording = loadTranscript(transcript);
+  edit?.call(recording);
+  final host = TranscriptHostApi(recording);
   if (saved != null) host.savedPassword = saved();
   late KeycloakNative kc;
   late NativeLoginFlow flow;
   await tester.runAsync(() async {
     kc = await KeycloakNative.configure(issuer: Uri.parse('http://localhost/realms/demo'), clientId: clientId, hostApi: host);
-    flow = await kc.authentication.startLogin(const LoginParameters(scope: 'openid profile', deviceName: 'NativeAuthIT'));
+    flow = await kc.authentication.startLogin(parameters);
   });
   final results = <NativeLoginResult>[];
   await tester.binding.setSurfaceSize(const Size(800, 1400));
@@ -309,6 +313,88 @@ void main() {
     expect(find.text('The PIN must be exactly 4 digits.'), findsOneWidget);
     await login.pin('25802580', last: true);
     expect(login.results.single, isA<NativeLoginAuthorized>());
+  });
+
+  // OrganizationIT's recordings on demo-native-org, started like the test app with prompt=select_account.
+  const orgLogin = LoginParameters(scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account');
+  const acme = '35e240f1-be7a-4076-823d-48dad9ad681a';
+  const globex = '43ee9a11-94ec-450c-8a51-629285d56206';
+
+  /// The exchange with [seq] of a recording, its request form and its response JSON.
+  Map<String, Object?> exchange(Map<String, Object?> transcript, int seq) =>
+      ((transcript['exchanges'] as List).firstWhere((e) => (e as Map)['seq'] == seq) as Map).cast<String, Object?>();
+  Map<String, Object?> form(Map<String, Object?> e) => ((e['request'] as Map)['form'] as Map).cast<String, Object?>();
+  Map<String, Object?> firstParams(Map<String, Object?> e) =>
+      ((((e['response'] as Map)['json'] as Map)['challenges'] as List).first as Map)['params'] as Map<String, Object?>;
+
+  testWidgets('organization_select: a choice is needed, server errors are localized, then the chosen one signs in', (tester) async {
+    final login = await _pump(
+      tester,
+      'OrganizationIT.olgaPicksAnOrganization',
+      clientId: 'demo-native-org',
+      parameters: orgLogin,
+      // The recording answers an empty organization_id, then an unknown one, which the screen cannot
+      // send: those two values are masked, so the recorded errors come back for the screen's answers.
+      edit: (t) {
+        for (final seq in [4, 5]) {
+          form(exchange(t, seq))['organization_id'] = '***';
+        }
+      },
+    );
+    await login.signIn('olga');
+    expect(find.text('Choose an organization'), findsOneWidget);
+    expect(find.text('Select the organization to sign in to.'), findsOneWidget);
+    expect(find.text('Acme Inc.'), findsOneWidget);
+    expect(find.text('Globex Corporation'), findsOneWidget);
+    // No active organization: nothing is preselected and Continue waits for a choice.
+    final button = find.byKey(const ValueKey('selectOrganization'));
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await login.tapKey('organization-$acme');
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await login.tap(button);
+    expect(find.text('Choose an organization to continue.'), findsOneWidget);
+    expect(find.text('organization_id is required'), findsNothing);
+    await login.tap(button);
+    expect(find.text('You are not a member of that organization. Choose another one.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('retryRemaining')), findsNothing);
+    await login.tapKey('organization-$globex');
+    await login.tapLast(button);
+    expect(login.results.single, isA<NativeLoginAuthorized>());
+  });
+
+  testWidgets('organization_select: the active organization is preselected; German texts', (tester) async {
+    final login = await _pump(
+      tester,
+      'OrganizationIT.olgaPicksAnOrganization',
+      clientId: 'demo-native-org',
+      parameters: orgLogin,
+      strings: const NativeLoginStringsDe(),
+      // The recording has no active organization yet; give it one.
+      edit: (t) => firstParams(exchange(t, 3))['active_id'] = globex,
+    );
+    await login.type('username', 'olga');
+    await login.tapText('Weiter');
+    await login.type('password', 'secret');
+    await login.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+    expect(find.text('Organisation auswählen'), findsOneWidget);
+    expect(find.text('Wählen Sie die Organisation, bei der Sie sich anmelden möchten.'), findsOneWidget);
+    expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, globex);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('selectOrganization'))).onPressed, isNotNull);
+    expect(find.widgetWithText(FilledButton, 'Weiter'), findsOneWidget);
+  });
+
+  testWidgets('organization_select: a user without an organization ends with access_denied', (tester) async {
+    final login = await _pump(tester, 'OrganizationIT.ottoHasNoOrganization', clientId: 'demo-native-org', parameters: orgLogin);
+    await login.type('username', 'otto');
+    await login.tapText('Continue');
+    await login.type('password', 'secret');
+    await login.tapLast(find.widgetWithText(FilledButton, 'Sign in'));
+    expect(
+      login.results.single,
+      isA<NativeLoginFailed>()
+          .having((r) => r.error.code, 'code', NativeAuthErrorCode.accessDenied)
+          .having((r) => r.error.description, 'description', 'The user is not a member of any organization'),
+    );
   });
 
   testWidgets('German texts for a German locale', (tester) async {

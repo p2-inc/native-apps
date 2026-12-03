@@ -14,7 +14,14 @@ import 'support/transcript_host.dart';
   final form = ((((transcript['exchanges'] as List)[exchange] as Map)['request'] as Map)['form'] as Map).cast<String, String>();
   return (
     form['client_id']!,
-    LoginParameters(scope: form['scope'], deviceName: form['device_name'], acrValues: form['acr_values'], maxAge: int.tryParse(form['max_age'] ?? '')),
+    LoginParameters(
+      scope: form['scope'],
+      deviceName: form['device_name'],
+      acrValues: form['acr_values'],
+      maxAge: int.tryParse(form['max_age'] ?? ''),
+      prompt: form['prompt'],
+      accountHint: form['account_hint'],
+    ),
   );
 }
 
@@ -162,6 +169,64 @@ void main() {
     expect(locked.retryRemaining, 0);
   });
 
+  // OrganizationIT's recordings on demo-native-org: olga is in Acme and Globex, omar only in Globex,
+  // otto in none. The step asks with prompt=select_account; account_hint picks without asking.
+  test('organization_select: missing_credential and invalid_organization, then the chosen organization', () async {
+    final (_, flow, _) = await _begin('OrganizationIT.olgaPicksAnOrganization');
+    var step = await flow.start() as ChallengesStep;
+    step = await flow.respond(const ChallengeAnswer.username('olga'), step.challenges.single) as ChallengesStep;
+    step = await flow.respond(const ChallengeAnswer.password('org-password'), step.challenges.single) as ChallengesStep;
+    var select = step.challenges.single as OrganizationSelectChallenge;
+    expect(select.type.isRequiredAction, isFalse);
+    expect(select.organizations.map((o) => (o.name, o.title)), [('acme', 'Acme Inc.'), ('globex', 'Globex Corporation')]);
+    expect(select.activeId, isNull);
+    final errors = <String?>[];
+    for (final id in ['', 'not-an-organization']) {
+      step = await flow.respond(ChallengeAnswer.organizationSelect(id), select) as ChallengesStep;
+      select = step.challenges.single as OrganizationSelectChallenge;
+      errors.add(select.error?.code);
+      expect(select.retryRemaining, isNull);
+    }
+    expect(errors, [ChallengeError.missingCredential, ChallengeError.invalidOrganization]);
+    final globex = select.organizations.singleWhere((o) => o.name == 'globex');
+    final authorized = await flow.respond(ChallengeAnswer.organizationSelect(globex.id), select) as AuthorizedStep;
+    expect(authorized.credentials.tokenType, isNotEmpty);
+  });
+
+  test('organization_select: account_hint signs in to the hinted organization without a challenge', () async {
+    final (_, flow, _) = await _begin('OrganizationIT.olgaSignsInToTheHintedOrganizationWithoutBeingAsked');
+    var step = await flow.start() as ChallengesStep;
+    step = await flow.respond(const ChallengeAnswer.username('olga'), step.challenges.single) as ChallengesStep;
+    expect(await flow.respond(const ChallengeAnswer.password('org-password'), step.challenges.single), isA<AuthorizedStep>());
+  });
+
+  test('organization_select: a single organization is chosen without asking', () async {
+    final (_, flow, _) = await _begin('OrganizationIT.omarHasOneOrganizationAndIsNotAsked');
+    var step = await flow.start() as ChallengesStep;
+    step = await flow.respond(const ChallengeAnswer.username('omar'), step.challenges.single) as ChallengesStep;
+    expect(await flow.respond(const ChallengeAnswer.password('org-password'), step.challenges.single), isA<AuthorizedStep>());
+  });
+
+  for (final (name, user, description) in [
+    ('aHintOutsideTheUsersOrganizationsEndsTheLogin', 'omar', "account_hint does not name one of the user's organizations"),
+    ('ottoHasNoOrganization', 'otto', 'The user is not a member of any organization'),
+  ]) {
+    test('organization_select: $name ends with access_denied', () async {
+      final (_, flow, _) = await _begin('OrganizationIT.$name');
+      var step = await flow.start() as ChallengesStep;
+      step = await flow.respond(ChallengeAnswer.username(user), step.challenges.single) as ChallengesStep;
+      await expectLater(
+        flow.respond(const ChallengeAnswer.password('org-password'), step.challenges.single),
+        throwsA(
+          isA<NativeAuthException>()
+              .having((e) => e.code, 'code', NativeAuthErrorCode.accessDenied)
+              .having((e) => e.statusCode, 'status', 403)
+              .having((e) => e.description, 'description', description),
+        ),
+      );
+    });
+  }
+
   test('a request the native SDK would not send fails the replay', () async {
     final (_, flow, _) = await _begin('NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri');
     final step = await flow.start() as ChallengesStep;
@@ -260,6 +325,9 @@ void _readEveryGetter(Challenge challenge) {
       [c.length, c.isLocked];
     case PinSetupChallenge c:
       [c.length, c.isWellFormed('0000')];
+    case OrganizationSelectChallenge c:
+      [c.activeId, for (final o in c.organizations) (o.id, o.name, o.displayName, o.title)];
+      expect(c.organizations, isNotEmpty);
     case RegistrationChallenge c:
       [c.passwordPolicy, c.emailAsUsername, c.fieldErrors];
       for (final a in c.attributes) {

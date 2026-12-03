@@ -30,6 +30,7 @@ class DefaultChallengeScreen extends StatelessWidget {
     PushEnrollmentChallenge() => PushEnrollmentScreen(presentation: presentation),
     PinChallenge() => PinScreen(presentation: presentation),
     PinSetupChallenge() => PinSetupScreen(presentation: presentation),
+    OrganizationSelectChallenge() => OrganizationSelectScreen(presentation: presentation),
     // Modeled, not answerable from Flutter yet (no registration answer): the browser takes over.
     RegistrationChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
   };
@@ -1106,6 +1107,69 @@ class PinKeypad extends StatelessWidget {
                 },
             ],
           ),
+      ],
+    );
+  }
+}
+
+/// `organization_select` (spec/03 §4.20): the user's organizations by display name (else name), the
+/// active one preselected, and Continue to answer. The server's `invalid_organization` and
+/// `missing_credential` are shown in the screen's own words.
+class OrganizationSelectScreen extends StatefulWidget {
+  const OrganizationSelectScreen({super.key, required this.presentation});
+
+  final ChallengePresentation presentation;
+
+  @override
+  State<OrganizationSelectScreen> createState() => _OrganizationSelectScreenState();
+}
+
+class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
+  String? _selection;
+
+  static String? _errorText(String? code, NativeLoginStrings strings) => switch (code) {
+    ChallengeError.invalidOrganization => strings.organizationInvalid,
+    ChallengeError.missingCredential => strings.organizationChooseOne,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.presentation;
+    final c = p.challenge as OrganizationSelectChallenge;
+    final s = p.strings;
+    final organizations = c.organizations;
+    final selected = organizations.any((o) => o.id == _selection) ? _selection : c.activeId;
+    return ChallengeFrame(
+      presentation: p,
+      title: s.organizationTitle,
+      subtitle: s.organizationSubtitle,
+      errorText: _errorText(c.error?.code, s),
+      children: [
+        RadioGroup<String>(
+          groupValue: selected,
+          onChanged: (id) {
+            if (!p.isSubmitting && id != null) setState(() => _selection = id);
+          },
+          child: Column(
+            key: const ValueKey('organizations'),
+            children: [
+              for (final organization in organizations)
+                RadioListTile<String>(
+                  key: ValueKey('organization-${organization.id}'),
+                  value: organization.id,
+                  enabled: !p.isSubmitting,
+                  title: Text(organization.title),
+                  contentPadding: EdgeInsets.zero,
+                ),
+            ],
+          ),
+        ),
+        FilledButton(
+          key: const ValueKey('selectOrganization'),
+          onPressed: selected == null || p.isSubmitting ? null : () => p.submit(ChallengeAnswer.organizationSelect(selected)),
+          child: Text(s.continueLabel),
+        ),
       ],
     );
   }
