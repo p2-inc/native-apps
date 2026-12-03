@@ -423,6 +423,7 @@ internal fun LoginParametersMessage.toSdk(): LoginParameters = LoginParameters(
   scope = scope,
   acrValues = acrValues,
   loginHint = loginHint,
+  accountHint = accountHint,
   prompt = prompt,
   maxAge = maxAge?.toInt(),
   nonce = nonce,
@@ -453,6 +454,7 @@ internal fun AnswerMessage.toSdk(): ChallengeAnswer {
     AnswerKind.PUSH_ENROLLMENT_CHECK -> ChallengeAnswer.PushEnrollmentCheck
     AnswerKind.PIN -> ChallengeAnswer.Pin(required("value", value))
     AnswerKind.PIN_SETUP -> ChallengeAnswer.PinSetup(required("value", value), required("confirm", confirm))
+    AnswerKind.ORGANIZATION_SELECT -> ChallengeAnswer.OrganizationSelect(required("value", value))
     AnswerKind.SKIP -> ChallengeAnswer.Skip(ChallengeType.fromWire(required("type", type)))
     AnswerKind.CUSTOM -> ChallengeAnswer.Custom(ChallengeType.fromWire(required("type", type)), fields.orEmpty().map { FormField(it.name, it.value) })
   }

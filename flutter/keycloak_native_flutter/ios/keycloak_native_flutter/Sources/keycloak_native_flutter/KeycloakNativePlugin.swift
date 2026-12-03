@@ -435,7 +435,7 @@ extension NativeAuthError {
 extension LoginParametersMessage {
   var sdk: LoginParameters {
     LoginParameters(
-      scope: scope, acrValues: acrValues, loginHint: loginHint, prompt: prompt, maxAge: maxAge.map(Int.init), nonce: nonce, uiLocales: uiLocales,
+      scope: scope, acrValues: acrValues, loginHint: loginHint, accountHint: accountHint, prompt: prompt, maxAge: maxAge.map(Int.init), nonce: nonce, uiLocales: uiLocales,
       deviceName: deviceName, deviceId: deviceId, kcAction: kcAction, additionalParameters: additionalParameters, continuationParameters: continuationParameters)
   }
 }
@@ -462,6 +462,7 @@ extension AnswerMessage {
     case .pushEnrollmentCheck: return .pushEnrollmentCheck
     case .pin: return .pin(try required("value", value))
     case .pinSetup: return .pinSetup(pin: try required("value", value), confirm: try required("confirm", confirm))
+    case .organizationSelect: return .organizationSelect(organizationId: try required("value", value))
     case .skip: return .skip(ChallengeType(wire: try required("type", type)))
     case .custom:
       return .custom(type: ChallengeType(wire: try required("type", type)), fields: (fields ?? []).map { FormField($0.name, $0.value) })

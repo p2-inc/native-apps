@@ -410,6 +410,28 @@ function pinSetup(ctx: ChallengeContext<'pin_setup'>): TemplateResult {
   ]);
 }
 
+/** Choose the active organization (spec/03 §4.20): one radio per organization, the active one preselected. */
+function organizationSelect(ctx: ChallengeContext<'organization_select'>): TemplateResult {
+  const { challenge, strings, isSubmitting } = ctx;
+  const p = challenge.params;
+  const selected = ctx.value('organization_id', p.activeId ?? p.organizations[0]?.id ?? '');
+  const name = ctx.id('organization');
+  return form('organization_select', () => void ctx.submit({ kind: 'organizationSelect', organizationId: ctx.value('organization_id', p.activeId ?? p.organizations[0]?.id ?? '') }), [
+    description(strings.chooseOrganizationSubtitle),
+    html`<fieldset data-kc-part="options" ?disabled=${isSubmitting}>
+      <legend data-kc-part="label">${challenge.label ?? strings.chooseOrganization}</legend>
+      ${p.organizations.map(
+        (o) => html`<label data-kc-part="option" data-kc-organization=${o.id}>
+          <input type="radio" name=${name} .value=${o.id} .checked=${selected === o.id} @change=${() => ctx.setValue('organization_id', o.id)} />
+          ${o.displayName ?? o.name}
+        </label>`
+      )}
+    </fieldset>`,
+    errorLine(challengeError(strings, challenge)),
+    submitButton(strings.continue, isSubmitting || selected === ''),
+  ]);
+}
+
 /** New-user registration (spec/22 phase 3): the realm's user-profile fields, then the password. */
 function registration(ctx: ChallengeContext<'registration'>): TemplateResult {
   const { challenge, strings, isSubmitting } = ctx;
@@ -507,6 +529,7 @@ export const defaultChallengeRenderers: ChallengeRenderers = {
   pin,
   pin_setup: pinSetup,
   registration,
+  organization_select: organizationSelect,
   select: unsupported,
   unknown: unsupported,
 };

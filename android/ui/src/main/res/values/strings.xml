@@ -119,4 +119,8 @@
   <string name="nl_create_your_account">Create your account</string>
   <string name="nl_create_account">Create account</string>
   <string name="nl_confirm_password">Confirm password</string>
+  <string name="nl_org_title">Choose an organization</string>
+  <string name="nl_org_subtitle">Select the organization to sign in to.</string>
+  <string name="nl_org_choose_one">Choose an organization to continue.</string>
+  <string name="nl_org_invalid">You are not a member of that organization. Choose another one.</string>
 </resources>

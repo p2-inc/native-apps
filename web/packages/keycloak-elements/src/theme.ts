@@ -275,6 +275,43 @@ export const themeCss = String.raw`
     accent-color: var(--kc-color-accent);
   }
 
+  /* A choice among a few entries (organization_select): one bordered row per option. */
+  :where([data-kc-theme]) :where([data-kc-part="options"]) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  :where([data-kc-theme]) :where([data-kc-part="options"] > legend) {
+    padding: 0;
+    margin-bottom: 4px;
+  }
+
+  :where([data-kc-theme]) :where([data-kc-part="option"]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--kc-control-height);
+    padding: 0 12px;
+    border: 1px solid var(--kc-color-border);
+    border-radius: var(--kc-radius);
+    background: var(--kc-color-surface);
+    cursor: pointer;
+  }
+
+  :where([data-kc-theme]) :where([data-kc-part="option"]:has(input:checked)) {
+    border-color: var(--kc-color-accent);
+  }
+
+  :where([data-kc-theme]) :where([data-kc-part="option"] input) {
+    margin: 0;
+    accent-color: var(--kc-color-accent);
+  }
+
   :where([data-kc-theme]) :where([data-kc-part="number"]) {
     font-size: 2.4em;
     font-weight: 600;

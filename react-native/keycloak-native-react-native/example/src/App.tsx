@@ -33,7 +33,13 @@ const CLIENTS = [
   'demo-native-passkey',
   'demo-native-otp',
   'demo-native-pin',
+  'demo-native-org',
 ];
+// demo-native-org (the organizations extension, spec/03 §4.20) asks which organization to sign in to
+// only with prompt=select_account; accountHint would pick one without asking.
+const CLIENT_PARAMETERS: Record<string, { prompt?: string }> = {
+  'demo-native-org': { prompt: 'select_account' },
+};
 
 type ServerSettings = { serverUrl: string; realm: string; clientId: string };
 
@@ -361,6 +367,7 @@ export default function App() {
       const parameters = {
         scope: 'openid profile',
         deviceName: `React Native example (${Platform.OS})`,
+        ...CLIENT_PARAMETERS[clientId],
       };
       setFlow(
         stepUp

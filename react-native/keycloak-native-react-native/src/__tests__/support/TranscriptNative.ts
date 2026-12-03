@@ -97,6 +97,7 @@ export class TranscriptNative implements Spec {
       code_challenge_method: 'S256',
       acr_values: p.acrValues,
       login_hint: p.loginHint,
+      account_hint: p.accountHint,
       prompt: p.prompt,
       max_age: p.maxAge === undefined ? undefined : String(p.maxAge),
       nonce: p.nonce,
@@ -596,6 +597,8 @@ export function answerFields(answer: ChallengeAnswer): Record<string, string> {
       return { pin: answer.pin };
     case 'pinSetup':
       return { pin: answer.pin, pin_confirm: answer.confirm };
+    case 'organizationSelect':
+      return { organization_id: answer.organizationId };
     case 'otpResend':
     case 'verifyEmailResend':
     case 'pushResend':

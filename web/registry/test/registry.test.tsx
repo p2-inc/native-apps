@@ -126,3 +126,25 @@ describe('registry <Credentials>', () => {
     expect(transport.remaining).toBe(0);
   });
 });
+
+describe('registry organization_select', () => {
+  it('lists olga’s organizations as radios, one chosen, after username and password', async () => {
+    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3] });
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn links={false} parameters={{ scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' }} />
+      </KeycloakProvider>
+    );
+    await screen.findByLabelText(/username/i);
+    type(/username/i, 'olga');
+    await act(async () => submit());
+    await screen.findByLabelText(/^password$/i);
+    type(/^password$/i, 'org-password');
+    await act(async () => submit());
+    await screen.findByText('Choose an organization');
+    const radios = [...document.querySelectorAll<HTMLInputElement>('form[data-kc-challenge="organization_select"] input[type=radio]')];
+    expect(radios.map((r) => r.parentElement!.textContent).sort()).toEqual(['Acme Inc.', 'Globex Corporation']);
+    expect(radios.filter((r) => r.checked)).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

@@ -1,0 +1,368 @@
+{
+  "test": "OrganizationIT.olgaPicksAnOrganization",
+  "recorded_at": "2026-12-03T04:51:20.458065Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:63192",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-org",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "96Npa-_IbDgTu-Bvp5RvBEMhTsvuQ5YORNWC9lW83qc",
+          "code_challenge_method": "S256",
+          "device_name": "OrganizationIT",
+          "prompt": "select_account"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..naW3EEG97_Uoh5I4.LMdrq-0GO7AdN6o44R5KpUmbn8wB1NIKbJIzM4gPw1ewmd8ZzKmfcuMaPOHe_DDeZB1DJj1ADyhUCY6Kqz1GvhAN0nrJtFMY5ksgROp4kOVvbt2H5wijS2msUNmiySn5-ic2JlBA6XcvJgMTnelJFLv17j3T5dFjis01A0-fHqXLBQ5Y9qDH4Dvns78SWcaFryy0jlh-VyI.OZWcP2AI8RhR3iPt76dlOw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "76924d07-fa56-4739-8d9a-5aac043b01df",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..naW3EEG97_Uoh5I4.LMdrq-0GO7AdN6o44R5KpUmbn8wB1NIKbJIzM4gPw1ewmd8ZzKmfcuMaPOHe_DDeZB1DJj1ADyhUCY6Kqz1GvhAN0nrJtFMY5ksgROp4kOVvbt2H5wijS2msUNmiySn5-ic2JlBA6XcvJgMTnelJFLv17j3T5dFjis01A0-fHqXLBQ5Y9qDH4Dvns78SWcaFryy0jlh-VyI.OZWcP2AI8RhR3iPt76dlOw",
+          "challenge_type": "username",
+          "challenge_id": "76924d07-fa56-4739-8d9a-5aac043b01df",
+          "username": "olga"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..F3K2nNsWGchH_Zol.z5e9vQdq7QdZP4-Wofny1_pedRN-yr3vMmN6GY8sJIMQhECrWM1jeF7127mJf-jVSgeAMJMtssVnOtkpVnWhO4FMyQ_zpTobBFa-BPJLdlAf8yIDckSczvf97nDXPCx2Th2pW-QGWYqSdYzTdX-jfqirHuETlaRegngO1MA9mKDtBu2BwEhROZxPM6n7C-OAEwfIOUo-sMc.TQKL-vJ1jVkcegu4jH4utA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "d216925b-8ba1-4a7a-9b43-d26805192779",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "olga",
+            "display_name": "Olga Example",
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..F3K2nNsWGchH_Zol.z5e9vQdq7QdZP4-Wofny1_pedRN-yr3vMmN6GY8sJIMQhECrWM1jeF7127mJf-jVSgeAMJMtssVnOtkpVnWhO4FMyQ_zpTobBFa-BPJLdlAf8yIDckSczvf97nDXPCx2Th2pW-QGWYqSdYzTdX-jfqirHuETlaRegngO1MA9mKDtBu2BwEhROZxPM6n7C-OAEwfIOUo-sMc.TQKL-vJ1jVkcegu4jH4utA",
+          "challenge_type": "password",
+          "challenge_id": "d216925b-8ba1-4a7a-9b43-d26805192779",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..iQmJkCdMdCuTfi7v.es8LHHV_p_FtSDKfW2x10T-jDJsdBRCXi7YQ93AQrDYMnDmwi35oQKYABRWLJmf9XOFR9N6STs-P0-pPudtsCfFsPW2eek-AXEkVQV0Sog6b-_BMMEsn2LhAXhIEhzXGY4d_0iZrD5uOYjX9Fn88WYevRyoW10YTWBuB99_6RiNcJVPKm87EiQwKrwtIO5tReVJYu46-1m0.rt0Jk08-PbGzov1SGmXDHw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "organization_select",
+              "id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+              "label": "Choose an organization",
+              "required": true,
+              "params": {
+                "organizations": [
+                  {
+                    "id": "35e240f1-be7a-4076-823d-48dad9ad681a",
+                    "name": "acme",
+                    "display_name": "Acme Inc."
+                  },
+                  {
+                    "id": "43ee9a11-94ec-450c-8a51-629285d56206",
+                    "name": "globex",
+                    "display_name": "Globex Corporation"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "olga",
+            "display_name": "Olga Example",
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..iQmJkCdMdCuTfi7v.es8LHHV_p_FtSDKfW2x10T-jDJsdBRCXi7YQ93AQrDYMnDmwi35oQKYABRWLJmf9XOFR9N6STs-P0-pPudtsCfFsPW2eek-AXEkVQV0Sog6b-_BMMEsn2LhAXhIEhzXGY4d_0iZrD5uOYjX9Fn88WYevRyoW10YTWBuB99_6RiNcJVPKm87EiQwKrwtIO5tReVJYu46-1m0.rt0Jk08-PbGzov1SGmXDHw",
+          "challenge_type": "organization_select",
+          "challenge_id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+          "organization_id": ""
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..omw91X59Kv6-tbRd.1DqmRXaGj4l1bgs-nuMx26mvwrViXEv7DJRnyBgVGWiICzPpeCyrunN34LJymgp6QxO4nVz1GZb6D7DsljlzsgjttjTPi5iE1EnbsfiRm3MI_5UucjyEw_SKg5xBBIF_JfXNvloMJIPN9spFvY3G3HF2i_IzTbxgEmZyRtQXcwDBeVTfdZXQEnt3VrtKaaWtPqgfIZdhg5U.mBfacJ-ImiP-_qm4haXdpA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "organization_select",
+              "id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+              "label": "Choose an organization",
+              "required": true,
+              "error": {
+                "code": "missing_credential",
+                "message": "organization_id is required"
+              },
+              "params": {
+                "organizations": [
+                  {
+                    "id": "35e240f1-be7a-4076-823d-48dad9ad681a",
+                    "name": "acme",
+                    "display_name": "Acme Inc."
+                  },
+                  {
+                    "id": "43ee9a11-94ec-450c-8a51-629285d56206",
+                    "name": "globex",
+                    "display_name": "Globex Corporation"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "olga",
+            "display_name": "Olga Example",
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..omw91X59Kv6-tbRd.1DqmRXaGj4l1bgs-nuMx26mvwrViXEv7DJRnyBgVGWiICzPpeCyrunN34LJymgp6QxO4nVz1GZb6D7DsljlzsgjttjTPi5iE1EnbsfiRm3MI_5UucjyEw_SKg5xBBIF_JfXNvloMJIPN9spFvY3G3HF2i_IzTbxgEmZyRtQXcwDBeVTfdZXQEnt3VrtKaaWtPqgfIZdhg5U.mBfacJ-ImiP-_qm4haXdpA",
+          "challenge_type": "organization_select",
+          "challenge_id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+          "organization_id": "not-an-organization"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..G-bgtLHKiusBZ2Dn.VsaDwWNNB6JbfvjQrZv4enJHmHls9WyT7eVjNkc8ijgjkUU51TDEtzb1dgZXGC9EoXs1ZZvdB08PE5HOpckVp0AZI91eT_QxSCqEyHo7ZYPnm-XQYmejHOD96CPyfDn5dmA8q1enlNrS8fXefvSL62f1rTXDZsI3jH3ohCjgRSLVmZoSMcXWW0ryL7gwHRazKT_ocK7NpHk.EtR5v59-kibBnuzc0cWfuA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "organization_select",
+              "id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+              "label": "Choose an organization",
+              "required": true,
+              "error": {
+                "code": "invalid_organization",
+                "message": "Not one of the user's organizations"
+              },
+              "params": {
+                "organizations": [
+                  {
+                    "id": "35e240f1-be7a-4076-823d-48dad9ad681a",
+                    "name": "acme",
+                    "display_name": "Acme Inc."
+                  },
+                  {
+                    "id": "43ee9a11-94ec-450c-8a51-629285d56206",
+                    "name": "globex",
+                    "display_name": "Globex Corporation"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "olga",
+            "display_name": "Olga Example",
+            "client_name": "Demo app (organizations)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..G-bgtLHKiusBZ2Dn.VsaDwWNNB6JbfvjQrZv4enJHmHls9WyT7eVjNkc8ijgjkUU51TDEtzb1dgZXGC9EoXs1ZZvdB08PE5HOpckVp0AZI91eT_QxSCqEyHo7ZYPnm-XQYmejHOD96CPyfDn5dmA8q1enlNrS8fXefvSL62f1rTXDZsI3jH3ohCjgRSLVmZoSMcXWW0ryL7gwHRazKT_ocK7NpHk.EtR5v59-kibBnuzc0cWfuA",
+          "challenge_type": "organization_select",
+          "challenge_id": "549ef723-6d19-4832-b325-b39db0efa2c5",
+          "organization_id": "43ee9a11-94ec-450c-8a51-629285d56206"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "931dae55-7af5-d793-9cfa-febeafe27bf7.WcIrJAEHK1qjWaPmwaVbKoJw.5d9a394b-587c-49c4-866b-5a7899bbdb93",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYTQ1ZTQ2MDgtMWZiNi00YzBjLThkNzYtYzU2ZGZmZWUwYWZiIn0..0WnVrmyraBExf8jx.N2ttJbGFQ2eG7TiU8iff0pJPYNN-RAxm15GUC36ZSNQoyvGffGtNJqk2cJK4MSNiG7GE6rkm_SDbefJKhlO5NzKlEWOBuB9Aw7HAiGO2_6449SM0Zt3klhhWrhN_oGtoD4DKXvMfnfN2IHheOw-AT1v3WYuWUCu72Gyoy_TgO-jyZuTmNCUWfsYqqBd1BpGQcxI.g6z280JiJ5-dZwHZjA30Hg"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1",
+          "Accept": "*/*"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-native-org",
+          "code": "931dae55-7af5-d793-9cfa-febeafe27bf7.WcIrJAEHK1qjWaPmwaVbKoJw.5d9a394b-587c-49c4-866b-5a7899bbdb93",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJGYVFhcGlQZXRWQjdlN3ZXMVlJLWpOem8yQnl6ckN5MG1ZUm83eEJMMmtnIn0.eyJleHAiOjE3OTYyNzM3ODAsImlhdCI6MTc5NjI3MzQ4MCwiYXV0aF90aW1lIjoxNzk2MjczNDgwLCJqdGkiOiJvbnJ0YWM6YTg5ZWUwNjctZjRhMC04ZTNmLTk4NzAtNjY0NWM4ZmIxNzM1IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo2MzE5Mi9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiIzZTBlN2ZjNC01NWYyLTRhMWUtOWU3My0yOTM2MmY1OTZiZTEiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJkZW1vLW5hdGl2ZS1vcmciLCJzaWQiOiJXY0lySkFFSEsxcWpXYVBtd2FWYktvSnciLCJhY3IiOiIxIiwiYWxsb3dlZC1vcmlnaW5zIjpbImh0dHA6Ly9sb2NhbGhvc3Q6NTE3MyJdLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsib2ZmbGluZV9hY2Nlc3MiLCJkZWZhdWx0LXJvbGVzLWRlbW8iLCJ1bWFfYXV0aG9yaXphdGlvbiJdfSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUiLCJhY3RpdmVfb3JnYW5pemF0aW9uIjp7InJvbGUiOltdLCJuYW1lIjoiZ2xvYmV4IiwiaWQiOiI0M2VlOWExMS05NGVjLTQ1MGMtOGE1MS02MjkyODVkNTYyMDYifSwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJPbGdhIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJvbGdhIiwiZ2l2ZW5fbmFtZSI6Ik9sZ2EiLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6Im9sZ2FAZXhhbXBsZS5jb20ifQ.O478jwOQPnUFDXpw2BmphW_7XAOsaDnqsGl1gyFzrnHnQcwrV6_cQpzjuBNBN1v8Y1FAPj0RgntDr5qBZEWiC8uwM_fpIdUCtdsU34IsUDuFjRRRL_UO2vYTDt9yuuODtzKr5khQVQqgO4ac_zRNvvP5_v3RZ2TDfg-gQDfKBK7nP6apzP_7omR6o9ecOyPMfZDugiWrXKcxYZOZyJGxqgrh_p8WYuBYpVhB2NXu5a-ELe3GzWvIcn8VbxEI80LoKiB_uOBg9UG_FQQf4ieSunobAbmAd-Q9UxbXdmeotrT-Vn8dekscTU4layxZe3j3HiaFKqIjGvhkxKvzXOga-A",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJlYTdjOTYyMC1iNmY1LTRkMzUtYWE2ZC0yYTE1MDIyNTVhOTEifQ.eyJleHAiOjE3OTYyNzUyODAsImlhdCI6MTc5NjI3MzQ4MCwianRpIjoiOGY5NDBjNzQtNTQ2ZC1mYTBhLWRhYzMtYjIwM2JmYTMyZTc4IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo2MzE5Mi9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjMxOTIvcmVhbG1zL2RlbW8iLCJzdWIiOiIzZTBlN2ZjNC01NWYyLTRhMWUtOWU3My0yOTM2MmY1OTZiZTEiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby1uYXRpdmUtb3JnIiwic2lkIjoiV2NJckpBRUhLMXFqV2FQbXdhVmJLb0p3Iiwic2NvcGUiOiJvcGVuaWQgZW1haWwgYmFzaWMgcHJvZmlsZSByb2xlcyB3ZWItb3JpZ2lucyBhY3IiLCJhdWRfeCI6ImFjY291bnQiLCJwcm92IjoiZGVmYXVsdCJ9.CiBdsgCK10LeJW8euf-BrvqSwjhYqEveuFxhCcAmoft4aGerShfT0Bs586u1yTinSsRR8ngWSZTI_ZfzCb72wQ",
+          "token_type": "Bearer",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJGYVFhcGlQZXRWQjdlN3ZXMVlJLWpOem8yQnl6ckN5MG1ZUm83eEJMMmtnIn0.eyJleHAiOjE3OTYyNzM3ODAsImlhdCI6MTc5NjI3MzQ4MCwiYXV0aF90aW1lIjoxNzk2MjczNDgwLCJqdGkiOiIzYWFiNWIwZC1hYWM4LTgzYjAtZjQxZS0zN2RhM2MzMThiZGUiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjYzMTkyL3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby1uYXRpdmUtb3JnIiwic3ViIjoiM2UwZTdmYzQtNTVmMi00YTFlLTllNzMtMjkzNjJmNTk2YmUxIiwidHlwIjoiSUQiLCJhenAiOiJkZW1vLW5hdGl2ZS1vcmciLCJzaWQiOiJXY0lySkFFSEsxcWpXYVBtd2FWYktvSnciLCJhdF9oYXNoIjoiWWRYTU1hbERWaGh1SXVQMG90ZjdGZyIsImFjciI6IjEiLCJhY3RpdmVfb3JnYW5pemF0aW9uIjp7InJvbGUiOltdLCJuYW1lIjoiZ2xvYmV4IiwiaWQiOiI0M2VlOWExMS05NGVjLTQ1MGMtOGE1MS02MjkyODVkNTYyMDYifSwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJPbGdhIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJvbGdhIiwiZ2l2ZW5fbmFtZSI6Ik9sZ2EiLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6Im9sZ2FAZXhhbXBsZS5jb20ifQ.TkyZHnxs0bDaw_87aYsJWk1d9WClE5RTcfb5QWN1EJbyEgQu6cv_gyf2O0vMBd-tCJ9Z7KKPzwI5WF3YDY-rBV0HsKPMBGiwy6Q4KiK7pTjVFH5FHc9GIqXHlnkQYUfwN-CNMJpwhvQb78Z0UYNr5wo9LV01_rVXXd8rem-wdo0pS4p2kbF6xrEfiyrqIj6c9VtaNBMl83I0n4cuW60NEl-nrN-AUAT15pDX-_wH2bKycT24D8x_FVMU282FzXdFaumbDUF15ERjb5kjkjhVOiDbY_cJz0mNJYsThXCG9D3A2rE1VJFZH7VTfGoVrZseY2skOJpVE_s7-9PWjEc6-A",
+          "not-before-policy": 0,
+          "session_state": "WcIrJAEHK1qjWaPmwaVbKoJw",
+          "scope": "openid email profile"
+        }
+      }
+    }
+  ]
+}

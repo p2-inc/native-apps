@@ -13,6 +13,7 @@ struct SettingsView: View {
   @State private var stepUpClientId = ""
   @State private var otpClientId = ""
   @State private var pinClientId = ""
+  @State private var orgClientId = ""
   @State private var resourceServer = ""
   @State private var loaded = false
   @State private var confirmSave = false
@@ -37,6 +38,7 @@ struct SettingsView: View {
         field("Step-up", $stepUpClientId, prompt: "demo-native-stepup", id: "settingsStepUpClientId")
         field("Email code", $otpClientId, prompt: "demo-native-otp", id: "settingsOtpClientId")
         field("PIN", $pinClientId, prompt: "demo-native-pin", id: "settingsPinClientId")
+        field("Organizations", $orgClientId, prompt: "demo-native-org", id: "settingsOrgClientId")
         field("Step-up API", $resourceServer, prompt: "http://localhost:8091", id: "settingsResourceServer")
       } header: {
         Text("Other demo clients")
@@ -85,7 +87,7 @@ struct SettingsView: View {
   private var serverProblem: String? {
     if let problem = DemoConfig.problem(withServerURL: serverURL.trimmingCharacters(in: .whitespaces)) { return problem }
     if realm.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter the realm." }
-    if [clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+    if [clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId, orgClientId].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
       return "Every client ID needs a value."
     }
     if let problem = DemoConfig.problem(withServerURL: resourceServer.trimmingCharacters(in: .whitespaces)) { return "Step-up demo API: \(problem)" }
@@ -104,6 +106,7 @@ struct SettingsView: View {
     config.stepUpClientId = stepUpClientId.trimmingCharacters(in: .whitespaces)
     config.otpClientId = otpClientId.trimmingCharacters(in: .whitespaces)
     config.pinClientId = pinClientId.trimmingCharacters(in: .whitespaces)
+    config.orgClientId = orgClientId.trimmingCharacters(in: .whitespaces)
     config.resourceServer = resource
     return config
   }
@@ -124,6 +127,7 @@ struct SettingsView: View {
     stepUpClientId = config.stepUpClientId
     otpClientId = config.otpClientId
     pinClientId = config.pinClientId
+    orgClientId = config.orgClientId
     resourceServer = config.resourceServer.absoluteString
   }
 }

@@ -39,7 +39,7 @@ The defaults are Gradle properties, read at build time (`-Pdemo.<name>=…` or `
 | Property | Default |
 |---|---|
 | `demo.issuer` | `http://10.0.2.2:8080/realms/demo` (use `…:8089/…` if compose runs with `KC_PORT=8089`) |
-| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin` (the realm's native clients; they register `demoapp://auth/callback`) |
+| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId`, `demo.orgClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin`, `demo-native-org` (the realm's native clients; they register `demoapp://auth/callback`) |
 | `demo.resourceServer` | `http://10.0.2.2:8091` |
 | `demo.allowRpIdMismatch` | `false` |
 | `demo.deviceName` | `KeycloakNativeDemo Android` |

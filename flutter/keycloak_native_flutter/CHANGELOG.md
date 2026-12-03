@@ -1,6 +1,7 @@
 ## 0.5.0-dev
 
 - Application-initiated actions (spec/21): `Authentication.requiredAction(alias, maxAge:)` (a step-up with `kc_action`, e.g. `UPDATE_PASSWORD` for a "Change password" button), `LoginParameters.kcAction`, `KcActionStatus` on `AuthorizedStep` and `NativeLoginAuthorized`.
+- Organizations (spec/03 §4.20): the `organization_select` challenge type (`OrganizationSelectChallenge` with `organizations` and `activeId`, `OrganizationOption`), the answer `ChallengeAnswer.organizationSelect`, the error code `invalid_organization`, `LoginParameters.accountHint` (sent as `account_hint`), and the default `OrganizationSelectScreen` in English and German. The example app lists `demo-native-org`.
 - `update_password`: `UpdatePasswordChallenge.logoutOtherSessions` and the answer's `logoutOtherSessions`; the default screen offers "Sign out of other devices" and, when the app asked for the change, Cancel (English and German).
 
 ## 0.4.0

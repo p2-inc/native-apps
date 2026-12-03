@@ -25,6 +25,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
   case judyPushEnrol
   case piaPin
   case petePinSetup
+  case olgaOrganization
 
   public var id: String { rawValue }
 
@@ -52,6 +53,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .judyPushEnrol: "Enrol for push mid-flow (judy)"
     case .piaPin: "PIN as the second factor (pia)"
     case .petePinSetup: "Set a PIN on first login (pete)"
+    case .olgaOrganization: "Choose an organization (olga)"
     }
   }
 
@@ -101,11 +103,13 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
       "Client demo-native-pin (flow native-pin, spec/03 §4.17). pia / pia-password, then her PIN 2580. The PIN allows 3 wrong attempts; the third locks it (credential_locked) until it is reset: delete it on pia's Credentials tab in the admin console, or docker compose down -v."
     case .petePinSetup:
       "Client demo-native-pin. pete / pete-password carries keycloak-pin's Configure PIN action; native-configure-pin serves it in-band (spec/03 §4.18): choose a 4-digit PIN and confirm it (1111 or 1234 are refused as weak). His next login asks for the PIN. Reset with docker compose down -v."
+    case .olgaOrganization:
+      "Client demo-native-org (flow native-org, spec/03 §4.20, keycloak-orgs), started with prompt=select_account. The demo realm seeds no organizations: as OrganizationIT does, create Acme and Globex with keycloak-orgs, a user olga / org-password who belongs to both, and sign in as olga. After the password the server asks organization_select with both; the choice becomes the active organization (the active_organization claim). A user with one organization is not asked; one with none ends with access_denied."
     }
   }
 
   /// Which SDK client the scenario uses.
-  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin }
+  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin, org }
 
   public var client: ClientRole {
     switch self {
@@ -113,8 +117,14 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .s4EmailOtp, .s5DefaultUI, .s13CustomPresenter: .otp
     case .s6StepUp: .stepUp
     case .piaPin, .petePinSetup: .pin
+    case .olgaOrganization: .org
     default: .standard
     }
+  }
+
+  /// `prompt` of the initial request: `select_account` makes the organization step ask (spec/03 §4.20).
+  public var prompt: String? {
+    self == .olgaOrganization ? "select_account" : nil
   }
 
   /// Kept for the Phase 1b call sites.
@@ -137,6 +147,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .judyPushEnrol: "judy"
     case .piaPin: "pia"
     case .petePinSetup: "pete"
+    case .olgaOrganization: "olga"
     case .s2DiscoverablePasskey: nil
     }
   }

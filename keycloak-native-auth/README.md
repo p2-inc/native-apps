@@ -29,6 +29,7 @@ Decisions are recorded in `../spec/09-phase0-decisions.md` (Phase 0), `../spec/1
 | `push-mfa-extension-java21` | yes | ba-itsys [`keycloak-push-mfa-extension`](https://github.com/ba-itsys/keycloak-push-mfa-extension) (`push-mfa.version` in `pom.xml`) recompiled for Java 21 from its published sources jar: the published jars target Java 25 and the Keycloak 26.8.1 image runs Java 21 (spec/14 D9). Credential type `push-mfa`, `push-mfa-authenticator` (browser), `push-mfa-register`, the device API `/realms/{realm}/push-mfa/*` |
 | `native-auth-push` | yes | `native-push` authenticator (spec/03 §4.7), `native-push-enroll` required action (§4.15, substitutes for `push-mfa-register`), `PushEnrolment` (programmatic enrolment start/complete) and the `native-auth-push-enrolment` SPI behind `/push/enroll/start` and the metadata `push` block (spec/14 D9) |
 | `native-auth-pin` | yes | `native-pin` authenticator (spec/03 §4.17) and `native-configure-pin` required action (§4.18, substitutes for keycloak-pin's `phasetwo-configure-pin`); every PIN check and change goes through keycloak-pin's `PinCredentialProvider` (spec/20 D7). Requires `keycloak-pin` in `providers/`; the demo module copies it next to the other jars, so the providers zip carries it. Its version is the `keycloak-pin.version` property in `pom.xml` |
+| `native-auth-orgs` | yes | `native-select-org` authenticator (spec/03 §4.20) on Phase Two's keycloak-orgs: the `organization_select` challenge and `account_hint`, with the rules of keycloak-orgs' `ext-select-org`. Needs keycloak-orgs in `providers/`, which the zip does not include; without it the authenticator is not registered |
 | `native-auth-push-apns` | yes | `apns` push notification sender for ba-itsys' `push-notification-sender` SPI: HTTP/2, token-based provider auth, no third-party client (spec/14 D10) |
 | `demo` | no | `docker-compose.yml` (Keycloak, Postgres, mailpit, a Node resource server for the step-up demo), `realm-export/demo-realm.json`, `scripts/walkthrough.sh`, `scripts/passkey-walkthrough.md`, Testcontainers integration tests |
 
@@ -146,6 +147,7 @@ Demo realm contents:
   `~/.config/native-apps/fcm-service-account.json`) as `GOOGLE_APPLICATION_CREDENTIALS`
   (`android/demo/README.md` §2).
 - Flow `native-pin` (client `demo-native-pin`, spec/03 §4.17): `native-username` → `native-password` → CONDITIONAL *second factor* (*Condition - user configured* + `native-pin` REQUIRED, config `native-pin - attempts`: `max-attempts=3`). Users with a PIN are asked for it, users without one sign in with the password. Required actions `phasetwo-configure-pin` (keycloak-pin's *Configure PIN*, default config: 4 digits, weak PINs rejected) and `native-configure-pin` (its native substitute) are enabled. No browser flow uses keycloak-pin's own `phasetwo-pin`; the account console still lists the PIN because `native-pin`'s reference category is the PIN credential type. Setup, lockout and resets: [PIN codes](../docs/protocol-and-flows.md#pin-codes).
+- Flow `native-org` (client `demo-native-org`, spec/03 §4.20): `native-username` → `native-password` → `native-select-org` REQUIRED. The client has keycloak-orgs' Active Organization mapper (claim `active_organization`) and allows `http://localhost:5173` for the web demo. The export has no organizations (keycloak-orgs keeps them in its own tables): `OrganizationIT` creates Acme and Globex and its users, and deletes them afterwards. The demo and the ITs deploy keycloak-orgs and dnsjava from `demo/pom.xml`.
 - WebAuthn **Passwordless** policy: RP ID `localhost`, ES256/RS256, user verification `required`,
   resident key `required`, attestation `none`, no extra origins. Required actions
   `native-passkey-register`, `native-update-password`, `native-verify-email` and `native-terms` are
@@ -214,7 +216,7 @@ Demo realm contents:
 `code_exchange`, the passkey RP ID and registration endpoints under `passkey`, the installed
 `challenge_types_supported` (native authenticators and native required actions), the `push` block
 (`enroll_start_endpoint`, `device_api_base`, `device_token: "native"`, `push_provider_types`) when
-`native-auth-push` is installed, `pin` and `pin_setup` in `challenge_types_supported` when `native-auth-pin` (with keycloak-pin) is installed, the realm's
+`native-auth-push` is installed, `pin` and `pin_setup` in `challenge_types_supported` when `native-auth-pin` (with keycloak-pin) is installed, `organization_select` when `native-auth-orgs` (with keycloak-orgs) is, the realm's
 `authorization_endpoint` (for `redirect_to_web`) and `dpop_signing_alg_values_supported` (the proof
 algorithms the challenge endpoint verifies).
 

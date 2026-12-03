@@ -81,6 +81,7 @@ AnswerMessage answerToMessage(ChallengeAnswer answer) => switch (answer) {
   PushEnrollmentCheckAnswer() => AnswerMessage(kind: AnswerKind.pushEnrollmentCheck),
   PinAnswer(:final pin) => AnswerMessage(kind: AnswerKind.pin, value: pin),
   PinSetupAnswer(:final pin, :final confirm) => AnswerMessage(kind: AnswerKind.pinSetup, value: pin, confirm: confirm),
+  OrganizationSelectAnswer(:final organizationId) => AnswerMessage(kind: AnswerKind.organizationSelect, value: organizationId),
   SkipAnswer(:final type) => AnswerMessage(kind: AnswerKind.skip, type: type.wire),
   CustomAnswer(:final type, :final fields) => AnswerMessage(
     kind: AnswerKind.custom,
@@ -93,6 +94,7 @@ LoginParametersMessage parametersToMessage(LoginParameters p) => LoginParameters
   scope: p.scope,
   acrValues: p.acrValues,
   loginHint: p.loginHint,
+  accountHint: p.accountHint,
   prompt: p.prompt,
   maxAge: p.maxAge,
   nonce: p.nonce,

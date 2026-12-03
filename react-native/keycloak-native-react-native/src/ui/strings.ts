@@ -120,6 +120,10 @@ export interface NativeLoginStrings {
   pinInvalidFormat(length: number): string;
   pinDigitsEntered(filled: number, length: number): string;
   delete: string;
+  organizationTitle: string;
+  organizationSubtitle: string;
+  organizationChoose: string;
+  organizationNotMember: string;
 }
 
 export const englishStrings: NativeLoginStrings = {
@@ -251,6 +255,11 @@ export const englishStrings: NativeLoginStrings = {
   pinInvalidFormat: (length) => `The PIN must be exactly ${length} digits.`,
   pinDigitsEntered: (filled, length) => `${filled} of ${length} digits entered`,
   delete: 'Delete',
+  organizationTitle: 'Choose an organization',
+  organizationSubtitle: 'Select the organization to sign in to.',
+  organizationChoose: 'Choose an organization.',
+  organizationNotMember:
+    'You are not a member of that organization. Choose another one.',
 };
 
 export const germanStrings: NativeLoginStrings = {
@@ -389,6 +398,12 @@ export const germanStrings: NativeLoginStrings = {
   pinDigitsEntered: (filled, length) =>
     `${filled} von ${length} Ziffern eingegeben`,
   delete: 'Löschen',
+  organizationTitle: 'Organisation auswählen',
+  organizationSubtitle:
+    'Wählen Sie die Organisation, bei der Sie sich anmelden möchten.',
+  organizationChoose: 'Wählen Sie eine Organisation.',
+  organizationNotMember:
+    'Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.',
 };
 
 /** The catalogue for a BCP 47 locale (`de-AT` → German); English for every other language. */

@@ -85,6 +85,9 @@ export const ChallengeTypes = [
   'pin_setup',
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
   'registration',
+  // Organizations extension (spec/03 §4.20); servers advertise it only when native-auth-orgs and
+  // keycloak-orgs are installed.
+  'organization_select',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
 
@@ -130,6 +133,11 @@ export const ChallengeErrorCode = {
   invalidFormat: 'invalid_format',
   /** `pin_setup`: rejected as easy to guess (all the same digit, a simple run). */
   weakPin: 'weak_pin',
+  /**
+   * `organization_select`: `organization_id` is not one of the user's organizations (spec/03 §4.20);
+   * not a failed attempt. An empty `organization_id` is `missing_credential`.
+   */
+  invalidOrganization: 'invalid_organization',
 } as const;
 
 // MARK: - Typed params (spec/03 §4.1–§4.15)
@@ -267,6 +275,27 @@ export interface PinSetupParams {
   length: number;
 }
 
+/** One of the user's organizations in `organization_select` (spec/03 §4.20). */
+export interface Organization {
+  id: string;
+  name: string;
+  /** The organization's display name, when it has one. */
+  displayName?: string;
+}
+
+/** spec/03 §4.20: choose the active organization (organizations extension). */
+export interface OrganizationSelectParams {
+  /** The user's memberships, in the server's order. */
+  organizations: Organization[];
+  /** The current active organization, when it is still one of `organizations`: preselect it. */
+  activeId?: string;
+}
+
+/** What to show for an organization: its display name, falling back to its name (then its id). */
+export function organizationLabel(organization: Organization): string {
+  return organization.displayName || organization.name || organization.id;
+}
+
 export interface PasskeyAssertionParams {
   challenge: string;
   rpId: string;
@@ -331,6 +360,7 @@ export type Challenge =
   | Typed<'pin', PinParams>
   | Typed<'pin_setup', PinSetupParams>
   | Typed<'registration', RegistrationParams>
+  | Typed<'organization_select', OrganizationSelectParams>
   | Typed<'select', JsonObject>
   | Typed<'unknown', JsonObject>;
 
@@ -484,6 +514,27 @@ function parsePush(p: JsonObject): PushParams {
   };
 }
 
+function parseOrganizationSelect(p: JsonObject): OrganizationSelectParams {
+  const organizations = arr(p.organizations).flatMap((entry) => {
+    const o = asObject(entry);
+    const id = str(o?.id);
+    if (id === undefined || id === '') return [];
+    const displayName = str(o?.display_name);
+    return [
+      {
+        id,
+        name: str(o?.name) ?? id,
+        ...(displayName ? { displayName } : {}),
+      } satisfies Organization,
+    ];
+  });
+  const active = str(p.active_id);
+  return {
+    organizations,
+    activeId: organizations.some((o) => o.id === active) ? active : undefined,
+  };
+}
+
 function parseRegistration(p: JsonObject): RegistrationParams {
   const policy = asObject(p.password_policy) ?? {};
   const fieldErrors: Record<string, string[]> = {};
@@ -602,6 +653,8 @@ function typedParams(type: string, p: JsonObject): unknown {
       return { length: int(p.length) ?? 4 } satisfies PinParams;
     case 'pin_setup':
       return { length: int(p.length) ?? 4 } satisfies PinSetupParams;
+    case 'organization_select':
+      return parseOrganizationSelect(p);
     case 'registration':
       return parseRegistration(p);
     case 'passkey':
@@ -840,6 +893,8 @@ export type ChallengeAnswer =
   | { kind: 'pin'; pin: string }
   /** `pin_setup` (spec/03 §4.18): the new PIN, sent as `pin` + `pin_confirm`. */
   | { kind: 'pinSetup'; pin: string; confirm: string }
+  /** `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`. */
+  | { kind: 'organizationSelect'; organizationId: string }
   /** Declines a skippable required action for this login ("Not now"). */
   | { kind: 'skip' }
   /**
@@ -868,6 +923,7 @@ export const answerChallengeType: Record<
   pushEnrollmentCheck: 'push_enrollment',
   pin: 'pin',
   pinSetup: 'pin_setup',
+  organizationSelect: 'organization_select',
 };
 
 // MARK: - Errors

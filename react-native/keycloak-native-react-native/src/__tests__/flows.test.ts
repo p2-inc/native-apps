@@ -1,4 +1,8 @@
-import { KeycloakNative, setNativeModuleForTesting } from '../KeycloakNative';
+import {
+  KeycloakNative,
+  setNativeModuleForTesting,
+  type LoginParameters,
+} from '../KeycloakNative';
 import {
   LoginController,
   type LoginControllerOptions,
@@ -18,7 +22,11 @@ import { loadTranscript } from './support/transcripts';
  * against the server's recordings: one-time codes, recovery codes, the native required actions,
  * passkeys, push with number match and push enrollment, saved passwords.
  */
-function setup(name: string, options: LoginControllerOptions = {}) {
+function setup(
+  name: string,
+  options: LoginControllerOptions = {},
+  parameters: LoginParameters = {}
+) {
   const transcript = loadTranscript(name);
   const native = new TranscriptNative(transcript);
   setNativeModuleForTesting(native);
@@ -33,6 +41,7 @@ function setup(name: string, options: LoginControllerOptions = {}) {
     const flow = await kc.authentication.startLogin({
       scope: 'openid profile',
       deviceName: 'NativeAuthIT',
+      ...parameters,
     });
     const controller = new LoginController(
       kc,
@@ -305,6 +314,104 @@ describe('PIN', () => {
     expect(locked.retry?.remaining).toBe(0);
     await c.cancel();
     expect(results.map((r) => r.kind)).toEqual(['cancelled']);
+  });
+});
+
+/**
+ * The organizations extension (spec/03 §4.20): `OrganizationIT`'s recordings on client
+ * `demo-native-org` (olga is in acme and globex, omar in one organization, otto in none).
+ */
+describe('organizations', () => {
+  const ACME = '35e240f1-be7a-4076-823d-48dad9ad681a';
+  const GLOBEX = '43ee9a11-94ec-450c-8a51-629285d56206';
+  const organizations = (
+    name: string,
+    parameters: LoginParameters = { prompt: 'select_account' }
+  ) => setup(name, {}, { deviceName: 'OrganizationIT', ...parameters });
+
+  it('olga picks an organization after missing_credential and invalid_organization', async () => {
+    const { start, results } = organizations(
+      'OrganizationIT.olgaPicksAnOrganization'
+    );
+    const c = await start();
+    await signInWithPassword(c, 'olga');
+    const select = shown(c);
+    if (select.type !== 'organization_select') throw new Error(select.type);
+    expect(select.supported).toBe(true);
+    expect(select.requiredAction).toBe(false);
+    expect(select.params.organizations).toEqual([
+      { id: ACME, name: 'acme', displayName: 'Acme Inc.' },
+      { id: GLOBEX, name: 'globex', displayName: 'Globex Corporation' },
+    ]);
+    expect(select.params.activeId).toBeUndefined();
+    const errors: (string | undefined)[] = [];
+    for (const organizationId of ['', 'not-an-organization']) {
+      await c.submit({ kind: 'organizationSelect', organizationId }, shown(c));
+      expect(shown(c).type).toBe('organization_select');
+      errors.push(shown(c).error?.code);
+    }
+    expect(errors).toEqual(['missing_credential', 'invalid_organization']);
+    await c.submit(
+      { kind: 'organizationSelect', organizationId: GLOBEX },
+      shown(c)
+    );
+    expect(results.map((r) => r.kind)).toEqual(['authorized']);
+  });
+
+  it('account_hint signs in to the hinted organization without a challenge', async () => {
+    const { start, results } = organizations(
+      'OrganizationIT.olgaSignsInToTheHintedOrganizationWithoutBeingAsked',
+      { accountHint: ACME }
+    );
+    const c = await start();
+    await signInWithPassword(c, 'olga');
+    expect(results.map((r) => r.kind)).toEqual(['authorized']);
+  });
+
+  it('a single organization is chosen without asking', async () => {
+    const { start, results } = organizations(
+      'OrganizationIT.omarHasOneOrganizationAndIsNotAsked'
+    );
+    const c = await start();
+    await signInWithPassword(c, 'omar');
+    expect(results.map((r) => r.kind)).toEqual(['authorized']);
+  });
+
+  it('a hint outside the user organizations ends the login with access_denied', async () => {
+    const { start, results } = organizations(
+      'OrganizationIT.aHintOutsideTheUsersOrganizationsEndsTheLogin',
+      { accountHint: GLOBEX }
+    );
+    const c = await start();
+    await signInWithPassword(c, 'omar');
+    expect(results).toEqual([
+      {
+        kind: 'failed',
+        error: expect.objectContaining({
+          code: 'access_denied',
+          errorDescription:
+            "account_hint does not name one of the user's organizations",
+        }),
+      },
+    ]);
+    expect(c.state.phase.kind).toBe('finished');
+  });
+
+  it('a user without an organization ends the login with access_denied', async () => {
+    const { start, results } = organizations(
+      'OrganizationIT.ottoHasNoOrganization'
+    );
+    const c = await start();
+    await signInWithPassword(c, 'otto');
+    expect(results).toEqual([
+      {
+        kind: 'failed',
+        error: expect.objectContaining({
+          code: 'access_denied',
+          errorDescription: 'The user is not a member of any organization',
+        }),
+      },
+    ]);
   });
 });
 
