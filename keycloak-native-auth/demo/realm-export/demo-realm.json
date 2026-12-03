@@ -273,6 +273,47 @@
         "native-auth.enabled": "true",
         "native-auth.flow-alias": "native-pin"
       }
+    },
+    {
+      "clientId": "demo-native-org",
+      "name": "Demo app (organizations)",
+      "description": "Bound to the native-org flow: the active organization (spec/03 \u00a74.20, keycloak-orgs), with the active_organization claim",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "demoapp://auth/callback",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "native-auth.enabled": "true",
+        "native-auth.flow-alias": "native-org"
+      },
+      "protocolMappers": [
+        {
+          "name": "active organization",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-active-organization-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.active.organization.properties": "id, name, role",
+            "claim.name": "active_organization",
+            "jsonType.label": "JSON",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -1334,6 +1375,36 @@
           "priority": 10,
           "userSetupAllowed": false,
           "authenticator": "native-reset-credentials"
+        }
+      ]
+    },
+    {
+      "alias": "native-org",
+      "description": "Native flow with organization selection (spec/03 \u00a74.20, keycloak-orgs): username -> password -> the active organization, asked with prompt=select_account or set by account_hint; client demo-native-org",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "native-username"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "native-password"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "authenticator": "native-select-org"
         }
       ]
     }

@@ -107,6 +107,12 @@ public final class NativeRequestContext {
   /** {@link KeycloakSession} attribute holding the envelope for the current request. */
   public static final String SESSION_ATTR_ENVELOPE = "native-auth.envelope";
 
+  /**
+   * Request attribute: the {@code error_description} of a flow an authenticator ended with {@code
+   * context.failure(ACCESS_DENIED)}, for a reason the client can show (no organization, spec/03 §4.20).
+   */
+  public static final String SESSION_ATTR_FAILURE_DESCRIPTION = "native-auth.failure-description";
+
   /** Entity of the marker response. Never reaches a client; the endpoint replaces it. */
   public static final String MARKER = "native-auth-challenge";
 

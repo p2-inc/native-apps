@@ -63,6 +63,7 @@ The server SHOULD also advertise `authorization_challenge_endpoint` in `/.well-k
 | `scope` | opt | e.g. `openid profile offline_access`. |
 | `code_challenge`, `code_challenge_method` | SHOULD | PKCE S256. Required if the client wants `redirect_to_web` to carry a `request_uri`. |
 | `acr_values`, `max_age`, `login_hint`, `prompt`, `nonce`, `ui_locales` | opt | Standard OIDC semantics. `acr_values` drives step-up. `login_hint` pre-fills the `username` challenge. |
+| `account_hint` | opt | The organization to sign in to, with keycloak-orgs (§4.20): its id, or its name when the execution is configured to match by name. Stored as the client note `client_request_param_account_hint`, like keycloak-orgs' browser `account_hint`. |
 | `kc_action` | opt | Application-initiated action (21): the alias of a required action to run once the user is authenticated, optionally `alias:parameter`, with Keycloak's `kc_action` semantics (re-authentication when the action's maximum authentication age has passed, cancel, status). Usually sent with a post-login `auth_session` (§5). The outcome is `kc_action_status` in the §3.1 body, or on the browser redirect when the action has no native variant and the login continues through §3.4. |
 | `native_flow` | opt | What the flow does (spec/22): `login` (the default), `registration` (a new user, §4.19) or `reset_credentials` (forgotten password: `username`, then an emailed code as `otp`, then `update_password`). `prompt=create` (OIDC user registration) means `registration`. The realm must allow registration / password reset (`403 access_denied` otherwise); an unknown value is `400 invalid_request`. The flow is the client's or realm's `native-auth.registration-flow-alias` / `native-auth.reset-credentials-flow-alias`, default `native-registration` / `native-reset-credentials`. Ignored on a step-up (§5). |
 | `auth_session` | opt | A **post-login** value (§3.1, §5) when the client wants to step up or re-authenticate inside an existing user session; the other §2.1 parameters are sent as for a fresh login (a new PKCE pair, `acr_values`, `max_age`, `prompt`, `scope`). Sending an **in-flow** value here is a §2.2 continuation instead. |
@@ -360,6 +361,22 @@ Served by `native-registration` (module `native-auth-registration`) in the flow 
 `attributes` is the realm's declarative user profile for registration (the fields Keycloak's registration page shows), in display order, without read-only attributes: `name`, `display_name` (resolved through the login theme in the request's locale), `required`, and when present `multivalued`, `group`, `default_value`, `input_type` (Keycloak's `inputType` annotation), `options` (for `select`), `validators` (Keycloak's validator configuration, for client-side hints), `annotations`. `password_policy` is as in §4.12. `field_errors` appears only after a refused answer.
 response: one form field per attribute (repeated for a multivalued one), `password`, `password_confirm`.
 Validation is Keycloak's: the user profile's validators (including duplicate username or email) and the password policy. A refused answer re-issues the challenge with `error.code = invalid_profile` and `params.field_errors` (attribute, `password` or `password_confirm` → messages in the request's locale); no brute-force failure is counted. On success the user is created with the password and the flow continues: required actions (email verification, terms) run as usual, then the code (§3.1). The `REGISTER` event is recorded.
+
+### 4.20 `organization_select` — choose the active organization (organizations extension)
+
+Served by `native-select-org` ("Native: select organization", module `native-auth-orgs`) on top of Phase Two's keycloak-orgs; advertised in `challenge_types_supported` only when both are installed (§1.1). It follows the rules of keycloak-orgs' browser step `ext-select-org`, so browser and native logins agree:
+- with `account_hint` (§2.1) the hinted organization becomes the active one without a challenge, or the login ends with `403 access_denied` when the user is not a member;
+- with `prompt=select_account` (or after an identity-provider login) the user chooses: one membership is chosen without asking, none ends the login with `403 access_denied`, several issue this challenge;
+- otherwise the step does nothing and the active organization stays as it was.
+
+params:
+```json
+{ "organizations": [ { "id": "2f1c…", "name": "acme", "display_name": "Acme Inc." }, { "id": "8b07…", "name": "globex", "display_name": "Globex Corporation" } ],
+  "active_id": "2f1c…" }
+```
+`organizations` are the user's memberships (`display_name` when the organization has one); `active_id` is the current active organization, when it is still one of them, for the client to preselect.
+response: `organization_id=<id>`.
+Error codes on the descriptor (none counts as a failed attempt): `missing_credential` (empty `organization_id`), `invalid_organization` (not one of the user's organizations). On success the choice is keycloak-orgs' active organization (the user attribute `org.ro.active`), which its `active_organization` token mapper and its `switch-organization` API read; the flow continues.
 
 ---
 

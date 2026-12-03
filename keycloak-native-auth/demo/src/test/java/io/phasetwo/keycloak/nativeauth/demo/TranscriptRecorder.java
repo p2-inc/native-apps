@@ -50,7 +50,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * are recorded verbatim (the realm keys and sessions behind the recorded {@code auth_session} and
  * token values die with the test container, so they are not usable secrets). Only requests to
  * {@code /realms/<realm>/native-auth/**}, {@code /realms/<realm>/protocol/openid-connect/**}, the
- * push device API and the account REST API (which the web SDK's account widgets call) are recorded;
+ * push device API, the account REST API and keycloak-orgs' user endpoints ({@code orgs/me}, {@code
+ * users/active-organization}, {@code users/switch-organization}; the web SDK's account widgets call them) are recorded;
  * admin API calls are not part of the contract.
  */
 public final class TranscriptRecorder implements Filter, BeforeEachCallback, AfterEachCallback {
@@ -158,7 +159,9 @@ public final class TranscriptRecorder implements Filter, BeforeEachCallback, Aft
 
   private static boolean isRecordable(String path) {
     String prefix = "/realms/" + KeycloakContainerSupport.REALM + "/";
-    return path.startsWith(prefix + "native-auth/") || path.startsWith(prefix + "protocol/openid-connect/") || path.startsWith(prefix + "push-mfa/") || path.startsWith(prefix + "account/") || path.equals(prefix + "account");
+    return path.startsWith(prefix + "native-auth/") || path.startsWith(prefix + "protocol/openid-connect/") || path.startsWith(prefix + "push-mfa/") || path.startsWith(prefix + "account/") || path.equals(prefix + "account")
+        // keycloak-orgs' user endpoints, which the web SDK's organization switcher calls.
+        || path.equals(prefix + "orgs/me") || path.equals(prefix + "users/active-organization") || path.equals(prefix + "users/switch-organization");
   }
 
   private static Map<String, Object> request(FilterableRequestSpecification spec, String path) {
