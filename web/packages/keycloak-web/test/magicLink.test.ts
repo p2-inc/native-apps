@@ -85,7 +85,8 @@ describe('magic_link', () => {
     expect(results.map((r) => r.kind)).toEqual(['authorized']);
     expect(transport.sent.filter((r) => r.body?.includes('action=poll'))).toHaveLength(2);
     expect(transport.remaining).toBe(0);
-  });
+    // Up to three wall-clock waits for real WebCrypto (5 s each) do not fit vitest's default 5 s on a slow CI runner.
+  }, 20_000);
 
   it('a poll before any link was sent is expired and does not poll on', async () => {
     const { kc, transport } = harness('pollingBeforeALinkWasSentIsExpired');
