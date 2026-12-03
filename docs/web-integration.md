@@ -129,6 +129,8 @@ Keycloak sends message keys instead of text for profile labels, credential types
 
 To choose the organization at sign-in, pass `parameters={{ prompt: 'select_account' }}` to `<SignIn>` (the user picks one when they have several) or `parameters={{ accountHint: orgId }}` (sign in to that one), with `native-select-org` in the flow ([Organizations](protocol-and-flows.md#organizations)). The picker is the `organization_select` challenge, replaceable through `components` like any other.
 
+With `native-magic-link` in the flow ([Magic link](protocol-and-flows.md#magic-link)), `<SignIn>` offers "Email me a sign-in link" next to the password. After the user sends it, the screen waits while the `LoginController` polls (its `pollMagicLink` option, default `true`), and signs the user in as soon as they open the link, on this device or another. The screen is the `magic_link` challenge (`MagicLinkChallenge`, or the `magic_link` renderer of the web components); without the components, answer with `{ kind: 'magicLinkSend' }` and `{ kind: 'magicLinkPoll' }`.
+
 Without React: `kc.account()` (`profile`, `updateProfile`, `credentials`, `renameCredential`, `removeCredential`, `devices`, `signOutSession`, `signOutOtherSessions`, `linkedAccounts`, `unlinkAccount`) and `kc.organizations()` (`mine`, `activeId`, `switchTo`).
 
 Requirements: the access token needs the `account` audience, which Keycloak adds when the user has the `manage-account` role of the `account` client (part of the realm's default roles) and the client has the `roles` scope (a default scope). The account API answers CORS for the token's `allowed-origins`, so the app's origin must be one of the client's Web Origins, as for sign-in.

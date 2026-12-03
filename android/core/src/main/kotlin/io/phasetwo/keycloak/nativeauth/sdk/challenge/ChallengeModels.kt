@@ -55,6 +55,11 @@ public sealed class ChallengeType(public val wire: String) {
   // Organizations (spec/03 §4.20): choose the active organization, with the native-auth-orgs module
   // on Phase Two's keycloak-orgs. Servers advertise it only when both are installed.
   public object OrganizationSelect : ChallengeType("organization_select")
+
+  // Magic link (spec/03 §4.21): approve the sign-in from a link emailed to the user, with the
+  // native-auth-magic-link module on Phase Two's keycloak-magic-link. Servers advertise it only when both
+  // are installed.
+  public object MagicLink : ChallengeType("magic_link")
   public class Unknown(wire: String) : ChallengeType(wire)
 
   /**
@@ -78,7 +83,7 @@ public sealed class ChallengeType(public val wire: String) {
 
   public companion object {
     private val known: Map<String, ChallengeType> by lazy {
-      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration, OrganizationSelect)
+      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration, OrganizationSelect, MagicLink)
         .associateBy { it.wire }
     }
 
@@ -97,7 +102,10 @@ public data class ChallengeError(public val code: String, public val message: St
     /** `otp`: the code expired or was consumed by too many attempts; `OtpResend` is needed (spec/03 §4.6). */
     public const val EXPIRED_CODE: String = "expired_code"
 
-    /** `otp`: `OtpResend` before `resend_allowed_at`; not a failure. */
+    /**
+     * `otp`, `magic_link`: another send before `resend_allowed_at`; not a failure. For `magic_link` the
+     * link already sent still works and polling goes on.
+     */
     public const val RESEND_TOO_SOON: String = "resend_too_soon"
 
     /** `update_password`: `password_confirm` differed (spec/03 §4.12). */
@@ -109,7 +117,11 @@ public data class ChallengeError(public val code: String, public val message: St
     /** `push`: the device user refused the sign-in (spec/03 §4.7); `PushResend` may ask again. */
     public const val DENIED: String = "denied"
 
-    /** `push`: the pending approval expired unanswered; `PushResend` may ask again. */
+    /**
+     * `push`: the pending approval expired unanswered; `PushResend` may ask again. `magic_link`: no link
+     * is pending or it expired ([MagicLinkParams.sent] is `false`); `MagicLinkSend` sends a new one
+     * (spec/03 §4.21).
+     */
     public const val EXPIRED: String = "expired"
 
     /**
@@ -174,6 +186,7 @@ public class Challenge(
   public val registrationParams: RegistrationParams? get() = if (type == ChallengeType.Registration) RegistrationParams(params) else null
   public val organizationSelectParams: OrganizationSelectParams?
     get() = if (type == ChallengeType.OrganizationSelect) OrganizationSelectParams(params) else null
+  public val magicLinkParams: MagicLinkParams? get() = if (type == ChallengeType.MagicLink) MagicLinkParams(params) else null
 
   /**
    * `pin` with `credential_locked` (spec/03 §4.17): the PIN cannot be used until it is reset; another
@@ -335,6 +348,46 @@ public class OrganizationSelectParams(json: JsonElement) {
 
   /** The current active organization when it is still one of [organizations]: preselect it. */
   public val activeId: String? = json["active_id"].stringValue?.takeIf { id -> organizations.any { it.id == id } }
+}
+
+/**
+ * spec/03 §4.21: approve the sign-in from a link emailed to the user (magic-link extension). Send the
+ * link with [ChallengeAnswer.MagicLinkSend], then poll with [ChallengeAnswer.MagicLinkPoll] every
+ * [pollInterval] seconds while [isPending] (or let `LoginFlow.pollMagicLink` do it) until the link is
+ * opened.
+ */
+public class MagicLinkParams(json: JsonElement) {
+  public enum class Status(public val wire: String) { PENDING("pending") }
+
+  /**
+   * `true` once a link was emailed; `false` while the server waits for `MagicLinkSend`, and again after
+   * `expired`.
+   */
+  public val sent: Boolean = json["sent"].boolValue ?: false
+
+  /** [Status.PENDING] while the emailed link has not been opened. */
+  public val status: Status? = json["status"].stringValue?.let { s -> Status.entries.firstOrNull { it.wire == s } }
+
+  /** Where the link goes, masked (`b***@example.com`); never the full address. */
+  public val emailMasked: String? = json["email_masked"].stringValue
+
+  /** Seconds between `MagicLinkPoll` answers (at least 1, default 3). */
+  public val pollInterval: Int = maxOf(1, json["poll_interval"].intValue ?: 3)
+
+  /** When the emailed link stops working. */
+  public val expiresAt: Instant? = json["expires_at"].epochInstant()
+
+  /** Earliest time another `MagicLinkSend` is accepted. */
+  public val resendAllowedAt: Instant? = json["resend_allowed_at"].epochInstant()
+
+  /** `true` while a poll is worthwhile: a link was sent (`expired` sets [sent] to `false`). */
+  public val isPending: Boolean get() = sent
+
+  /** Whether [expiresAt] has passed by the local clock; the server's `expired` is authoritative. */
+  public fun isExpired(now: Instant = Instant.now()): Boolean = expiresAt?.let { !it.isAfter(now) } ?: false
+
+  /** How long until another send is accepted ([Duration.ZERO] when allowed now). */
+  public fun resendWait(now: Instant = Instant.now()): Duration = waitUntil(resendAllowedAt, now)
 }
 
 /** spec/03 §4.8: how many single-use recovery codes are left before this attempt. */
@@ -694,6 +747,15 @@ public sealed class ChallengeAnswer {
   public data class OrganizationSelect(public val organizationId: String) : ChallengeAnswer()
 
   /**
+   * `magic_link` (spec/03 §4.21): `action=resend`, email a (new) sign-in link; also the first send when
+   * [MagicLinkParams.sent] is `false`.
+   */
+  public object MagicLinkSend : ChallengeAnswer()
+
+  /** `magic_link`: `action=poll`, ask whether the emailed link was opened; the server advances once it was. */
+  public object MagicLinkPoll : ChallengeAnswer()
+
+  /**
    * `action=skip` (spec/03 §4.11): decline a required action whose challenge [Challenge.isSkippable]
    * ("Not now"); pass the challenge's type. The flow continues like after any answer.
    */
@@ -727,6 +789,7 @@ public sealed class ChallengeAnswer {
       is PinSetup -> ChallengeType.PinSetup
       is Registration -> ChallengeType.Registration
       is OrganizationSelect -> ChallengeType.OrganizationSelect
+      MagicLinkSend, MagicLinkPoll -> ChallengeType.MagicLink
       is Skip -> type
       is Custom -> type
     }
@@ -757,6 +820,8 @@ public sealed class ChallengeAnswer {
       is Registration ->
         attributes.flatMap { (name, values) -> values.map { name to it } } + listOf("password" to password, "password_confirm" to confirm)
       is OrganizationSelect -> listOf("organization_id" to organizationId)
+      MagicLinkSend -> listOf("action" to "resend")
+      MagicLinkPoll -> listOf("action" to "poll")
       is Skip -> listOf("action" to "skip")
       is Custom -> fields.map { it.name to it.value }
     }

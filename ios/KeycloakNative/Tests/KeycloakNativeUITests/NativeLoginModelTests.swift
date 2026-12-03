@@ -342,6 +342,78 @@ import Testing
     #expect(chosen == ["x", "a"])
   }
 
+  static func magicLinkSet(sent: Bool, error: String? = nil) -> JSONValue {
+    var params: [String: JSONValue] = ["sent": .bool(sent), "email_masked": "b***@example.com", "poll_interval": 2]
+    if sent {
+      params["status"] = "pending"
+      params["expires_at"] = 1_900_000_600
+      params["resend_allowed_at"] = 1_900_000_030
+    }
+    var descriptor: [String: JSONValue] = ["type": "magic_link", "id": "ml", "required": false, "label": "Email me a sign-in link", "params": .object(params)]
+    if let error { descriptor["error"] = ["code": .string(error), "message": "m"] }
+    return set([["type": "password", "id": "p", "required": false, "params": ["username_known": true]], .object(descriptor)])
+  }
+
+  @Test @MainActor func aMagicLinkIsSentThenPolledUntilItIsOpened() async throws {
+    let (model, transport, collector) = makeModel([
+      { _ in ScriptedTransport.json(200, Self.metadata) },
+      { _ in ScriptedTransport.json(403, Self.magicLinkSet(sent: false)) },
+      { _ in ScriptedTransport.json(403, Self.magicLinkSet(sent: true)) },
+      { _ in ScriptedTransport.json(403, Self.magicLinkSet(sent: true)) },
+      { _ in ScriptedTransport.json(200, ["authorization_code": "c", "auth_session": "post"]) },
+      { _ in ScriptedTransport.json(200, Self.tokens()) },
+    ])
+    await model.startIfNeeded()
+    #expect(selected(model)?.type == .password, "the link is another way in")
+    guard case .challenge(let challenges, _, _) = model.phase, let link = challenges.first(where: { $0.type == .magicLink }) else {
+      Issue.record("no magic_link in the set"); return
+    }
+    let l = NativeLoginStrings(preferredLanguages: ["en"])
+    #expect(DefaultChallengeChooser.title(for: link, strings: l) == "Email me a sign-in link")
+    model.select(link)
+    #expect(MagicLinkScreen.subtitle(link.magicLinkParams, l) == "We can email a sign-in link to b***@example.com.")
+    #expect(MagicLinkScreen.sendTitle(pending: false, wait: 0, l) == "Email me a link")
+
+    model.submit(.magicLinkSend, to: link)
+    await settle(model) { self.selected(model)?.magicLinkParams?.isPending == true }
+    let sent = try #require(selected(model))
+    #expect(sent.type == .magicLink, "the link stays on screen while waiting")
+    #expect(MagicLinkScreen.subtitle(sent.magicLinkParams, l) == "We emailed a sign-in link to b***@example.com. Open it on any device to continue here.")
+    #expect(MagicLinkScreen.sendTitle(pending: true, wait: 0, l) == "Send another link")
+    #expect(MagicLinkScreen.sendTitle(pending: true, wait: 12, l) == "Send another link in 12 s")
+
+    model.submit(.magicLinkPoll, to: sent)
+    await settle(model) { transport.sent.count == 4 && !model.isSubmitting }
+    #expect(selected(model)?.type == .magicLink && collector.results.isEmpty)
+    model.submit(.magicLinkPoll, to: try #require(selected(model)))
+    await settle(model) { !collector.results.isEmpty }
+    guard case .authorized? = collector.results.first else { Issue.record("expected .authorized, got \(collector.results)"); return }
+    let actions = transport.sent.compactMap(\.formFields).flatMap { $0 }.filter { $0.name == "action" }.map(\.value)
+    #expect(actions == ["resend", "poll", "poll"])
+  }
+
+  @Test func magicLinkErrorsAreLocalized() {
+    let l = NativeLoginStrings(preferredLanguages: ["en"])
+    #expect(MagicLinkScreen.errorText(ChallengeError(code: "expired", message: "m"), l) == "The link expired. Send a new one.")
+    #expect(MagicLinkScreen.errorText(ChallengeError(code: "resend_too_soon", message: "m"), l) == "Wait a moment before asking for another link.")
+    #expect(MagicLinkScreen.errorText(ChallengeError(code: "x-other", message: "m"), l) == nil, "unknown codes keep the server's message")
+    #expect(MagicLinkScreen.subtitle(nil, l) == "We can email a sign-in link to your email address.")
+  }
+
+  @Test func magicLinkStringsAreTranslated() {
+    let german = NativeLoginStrings(preferredLanguages: ["de"])
+    #expect(german("Sign in with a link") == "Mit einem Link anmelden")
+    #expect(german("Waiting for you to open the link…") == "Warten, bis Sie den Link öffnen …")
+    #expect(DefaultChallengeChooser.title(for: Challenge(id: "m", type: .magicLink), strings: german) == "Anmeldelink per E-Mail senden")
+    #expect(MagicLinkScreen.sendTitle(pending: false, wait: 0, german) == "Link per E-Mail senden")
+    #expect(MagicLinkScreen.sendTitle(pending: true, wait: 0, german) == "Neuen Link senden")
+    #expect(MagicLinkScreen.sendTitle(pending: true, wait: 5, german) == "Neuen Link senden in 5 s")
+    #expect(MagicLinkScreen.errorText(ChallengeError(code: "expired", message: nil), german) == "Der Link ist abgelaufen. Fordern Sie einen neuen an.")
+    #expect(MagicLinkScreen.errorText(ChallengeError(code: "resend_too_soon", message: nil), german) == "Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.")
+    let params = MagicLinkParams(json: ["sent": true, "email_masked": "b***@example.com"])
+    #expect(MagicLinkScreen.subtitle(params, german) == "Wir haben einen Anmeldelink an b***@example.com gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren.")
+  }
+
   @Test @MainActor func redirectToWebBecomesItsOwnPhase() async throws {
     let (model, _, _) = makeModel([
       { _ in ScriptedTransport.json(200, Self.metadata) },

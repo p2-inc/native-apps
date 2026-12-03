@@ -602,8 +602,10 @@ export function answerFields(answer: ChallengeAnswer): Record<string, string> {
     case 'otpResend':
     case 'verifyEmailResend':
     case 'pushResend':
+    case 'magicLinkSend':
       return { action: 'resend' };
     case 'pushPoll':
+    case 'magicLinkPoll':
       return { action: 'poll' };
     case 'pushEnrollmentCheck':
       return { action: 'check' };

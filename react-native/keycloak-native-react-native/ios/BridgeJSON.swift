@@ -104,6 +104,8 @@ enum BridgeJSON {
     case "pin": return .pin(try field("pin"))
     case "pinSetup": return .pinSetup(pin: try field("pin"), confirm: try field("confirm"))
     case "organizationSelect": return .organizationSelect(organizationId: try field("organizationId"))
+    case "magicLinkSend": return .magicLinkSend
+    case "magicLinkPoll": return .magicLinkPoll
     case "skip": return .skip(type)
     case "custom":
       let fields = try (o["fields"]?.arrayValue ?? []).map { entry -> FormField in

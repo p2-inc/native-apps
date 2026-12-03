@@ -351,6 +351,26 @@
         }
       }
     },
+    "Email me a link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link per E-Mail senden"
+          }
+        }
+      }
+    },
+    "Email me a sign-in link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmeldelink per E-Mail senden"
+          }
+        }
+      }
+    },
     "Enrol this device": {
       "localizations": {
         "de": {
@@ -641,6 +661,26 @@
         }
       }
     },
+    "Send another link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuen Link senden"
+          }
+        }
+      }
+    },
+    "Send another link in %lld s": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuen Link senden in %lld s"
+          }
+        }
+      }
+    },
     "Send me a code": {
       "localizations": {
         "de": {
@@ -707,6 +747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beim nächsten Mal schneller anmelden: Erstellen Sie auf diesem Gerät einen Passkey für %@."
+          }
+        }
+      }
+    },
+    "Sign in with a link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit einem Link anmelden"
           }
         }
       }
@@ -807,6 +857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die PINs stimmen nicht überein. Versuchen Sie es erneut."
+          }
+        }
+      }
+    },
+    "The link expired. Send a new one.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link ist abgelaufen. Fordern Sie einen neuen an."
           }
         }
       }
@@ -1031,12 +1091,42 @@
         }
       }
     },
+    "Wait a moment before asking for another link.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten Sie einen Moment, bevor Sie einen neuen Link anfordern."
+          }
+        }
+      }
+    },
+    "Waiting for you to open the link…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten, bis Sie den Link öffnen …"
+          }
+        }
+      }
+    },
     "Waiting for your approval…": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Warten auf Ihre Bestätigung…"
+          }
+        }
+      }
+    },
+    "We can email a sign-in link to %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir können einen Anmeldelink an %@ senden."
           }
         }
       }
@@ -1057,6 +1147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wir können eine Anmeldeanfrage an %@ senden."
+          }
+        }
+      }
+    },
+    "We emailed a sign-in link to %@. Open it on any device to continue here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir haben einen Anmeldelink an %@ gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren."
           }
         }
       }

@@ -26,6 +26,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
   case piaPin
   case petePinSetup
   case olgaOrganization
+  case bobMagicLink
 
   public var id: String { rawValue }
 
@@ -54,6 +55,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .piaPin: "PIN as the second factor (pia)"
     case .petePinSetup: "Set a PIN on first login (pete)"
     case .olgaOrganization: "Choose an organization (olga)"
+    case .bobMagicLink: "Sign in with an emailed link (bob)"
     }
   }
 
@@ -105,11 +107,13 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
       "Client demo-native-pin. pete / pete-password carries keycloak-pin's Configure PIN action; native-configure-pin serves it in-band (spec/03 §4.18): choose a 4-digit PIN and confirm it (1111 or 1234 are refused as weak). His next login asks for the PIN. Reset with docker compose down -v."
     case .olgaOrganization:
       "Client demo-native-org (flow native-org, spec/03 §4.20, keycloak-orgs), started with prompt=select_account. The demo realm seeds no organizations: as OrganizationIT does, create Acme and Globex with keycloak-orgs, a user olga / org-password who belongs to both, and sign in as olga. After the password the server asks organization_select with both; the choice becomes the active organization (the active_organization claim). A user with one organization is not asked; one with none ends with access_denied."
+    case .bobMagicLink:
+      "Client demo-native-magic-link (flow native-magic-link, spec/03 §4.21, keycloak-magic-link). After bob's username the server offers his password or “Email me a sign-in link”. Send the link: it arrives in mailpit (http://localhost:8025) for b***@example.com, and the app polls (action=poll) every poll_interval seconds with LoginFlow.pollMagicLink. Open the link in any browser, on any device: the next poll signs bob in. A second send before resend_allowed_at is resend_too_soon (the first link still works); after expires_at the poll answers expired and a new link is needed. A link works once."
     }
   }
 
   /// Which SDK client the scenario uses.
-  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin, org }
+  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin, org, magicLink }
 
   public var client: ClientRole {
     switch self {
@@ -118,6 +122,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .s6StepUp: .stepUp
     case .piaPin, .petePinSetup: .pin
     case .olgaOrganization: .org
+    case .bobMagicLink: .magicLink
     default: .standard
     }
   }
@@ -148,6 +153,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .piaPin: "pia"
     case .petePinSetup: "pete"
     case .olgaOrganization: "olga"
+    case .bobMagicLink: "bob"
     case .s2DiscoverablePasskey: nil
     }
   }

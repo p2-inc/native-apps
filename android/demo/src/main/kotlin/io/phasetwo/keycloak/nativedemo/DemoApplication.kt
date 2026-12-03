@@ -100,6 +100,8 @@ data class DemoConfig(
   val pinClientId: String,
   /** Organization selection (spec/03 §4.20): logins send `prompt=select_account`. */
   val orgClientId: String,
+  /** Magic link (spec/03 §4.21): the password or a sign-in link emailed to the user. */
+  val magicLinkClientId: String,
   /** The step-up demo API (S6): `GET /transfer` demands acr 2. */
   val resourceServer: URI,
   /** Needed when the realm's passkey RP ID (a tunnel host) is not the issuer host. */
@@ -117,6 +119,7 @@ data class DemoConfig(
       otpClientId = BuildConfig.OTP_CLIENT_ID,
       pinClientId = BuildConfig.PIN_CLIENT_ID,
       orgClientId = BuildConfig.ORG_CLIENT_ID,
+      magicLinkClientId = BuildConfig.MAGIC_LINK_CLIENT_ID,
       resourceServer = URI(BuildConfig.RESOURCE_SERVER),
       allowRpIdMismatch = BuildConfig.ALLOW_RP_ID_MISMATCH,
       deviceName = BuildConfig.DEVICE_NAME,
@@ -138,6 +141,7 @@ data class DemoConfig(
           otpClientId = prefs.getString("otpClientId", null) ?: defaults.otpClientId,
           pinClientId = prefs.getString("pinClientId", null) ?: defaults.pinClientId,
           orgClientId = prefs.getString("orgClientId", null) ?: defaults.orgClientId,
+          magicLinkClientId = prefs.getString("magicLinkClientId", null) ?: defaults.magicLinkClientId,
           resourceServer = URI(prefs.getString("resourceServer", null) ?: defaults.resourceServer.toString()),
         )
       }.getOrDefault(defaults)
@@ -191,6 +195,7 @@ data class DemoConfig(
       .putString("otpClientId", otpClientId)
       .putString("pinClientId", pinClientId)
       .putString("orgClientId", orgClientId)
+      .putString("magicLinkClientId", magicLinkClientId)
       .putString("resourceServer", resourceServer.toString())
       .apply()
   }

@@ -82,6 +82,8 @@ AnswerMessage answerToMessage(ChallengeAnswer answer) => switch (answer) {
   PinAnswer(:final pin) => AnswerMessage(kind: AnswerKind.pin, value: pin),
   PinSetupAnswer(:final pin, :final confirm) => AnswerMessage(kind: AnswerKind.pinSetup, value: pin, confirm: confirm),
   OrganizationSelectAnswer(:final organizationId) => AnswerMessage(kind: AnswerKind.organizationSelect, value: organizationId),
+  MagicLinkSendAnswer() => AnswerMessage(kind: AnswerKind.magicLinkSend),
+  MagicLinkPollAnswer() => AnswerMessage(kind: AnswerKind.magicLinkPoll),
   SkipAnswer(:final type) => AnswerMessage(kind: AnswerKind.skip, type: type.wire),
   CustomAnswer(:final type, :final fields) => AnswerMessage(
     kind: AnswerKind.custom,

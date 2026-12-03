@@ -61,6 +61,13 @@ export interface LoginStrings {
   /** `organization_select` (spec/03 §4.20). */
   chooseOrganization: string;
   chooseOrganizationSubtitle: string;
+  /** `magic_link` (spec/03 §4.21). */
+  magicLinkCanSend(destination: string): string;
+  magicLinkSent(destination: string): string;
+  magicLinkWaiting: string;
+  sendLink: string;
+  sendAnotherLink: string;
+  sendAnotherLinkIn(seconds: number): string;
   continueInBrowser: string;
   completeInPopup: string;
   openWindow: string;
@@ -120,6 +127,7 @@ const alternatives: Record<string, string> = {
   push: 'Approve on your phone',
   recovery_code: 'Use a recovery code',
   pin: 'Use your PIN',
+  magic_link: 'Email me a sign-in link',
   username: 'Enter your username',
 };
 
@@ -179,6 +187,12 @@ export const defaultLoginStrings: LoginStrings = {
   pinConfirm: 'Confirm PIN',
   chooseOrganization: 'Choose an organization',
   chooseOrganizationSubtitle: 'You belong to more than one organization. Which one do you want to use?',
+  magicLinkCanSend: (destination) => `We can email a sign-in link to ${destination}.`,
+  magicLinkSent: (destination) => `We emailed a sign-in link to ${destination}. Open it on any device to continue here.`,
+  magicLinkWaiting: 'Waiting for you to open the link…',
+  sendLink: 'Email me a link',
+  sendAnotherLink: 'Send another link',
+  sendAnotherLinkIn: (seconds) => `Send another link in ${seconds} s`,
   continueInBrowser: 'Continue in a new window',
   completeInPopup: 'This step continues on the sign-in page. A window opens; come back here when you are done.',
   openWindow: 'Open window',

@@ -174,3 +174,26 @@ describe('<kc-sign-in> organization_select', () => {
     expect(button('Continue', el).disabled).toBe(false);
   });
 });
+
+describe('<kc-sign-in> magic_link', () => {
+  it('sends bob a link and waits for it to be opened', async () => {
+    const { kc, transport } = replay(['MagicLinkIT.bobSignsInWithTheEmailedLink'], 'demo-native-magic-link', {
+      range: [1, 3],
+      metadataFrom: 'MagicLinkIT.metadataAdvertisesMagicLink',
+    });
+    useInstance(kc);
+    const el = mount<KcSignIn>('<kc-sign-in no-links></kc-sign-in>');
+    el.parameters = { scope: 'openid profile', deviceName: 'NativeAuthIT' };
+    await findByLabelText(el, /username/i);
+    type('username', 'bob');
+    submitForm(el);
+    await findByLabelText(el, /^password$/i);
+    button('Email me a sign-in link', el).click();
+    await findByText(el, 'We can email a sign-in link to b***@example.com.');
+    button('Email me a link', el).click();
+    await findByText(el, 'Waiting for you to open the link…');
+    expect(el.textContent).toContain('We emailed a sign-in link to b***@example.com.');
+    expect(el.querySelector('[data-kc-challenge="magic_link"]')?.getAttribute('data-kc-status')).toBe('pending');
+    expect(transport.remaining).toBe(0);
+  });
+});

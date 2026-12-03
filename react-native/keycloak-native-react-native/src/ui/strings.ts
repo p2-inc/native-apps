@@ -124,6 +124,16 @@ export interface NativeLoginStrings {
   organizationSubtitle: string;
   organizationChoose: string;
   organizationNotMember: string;
+  emailMeLink: string;
+  magicLinkTitle: string;
+  magicLinkCanSend(destination: string): string;
+  magicLinkSent(destination: string): string;
+  magicLinkWaiting: string;
+  sendLink: string;
+  sendAnotherLink: string;
+  sendAnotherLinkIn(seconds: number): string;
+  magicLinkExpired: string;
+  magicLinkTooSoon: string;
 }
 
 export const englishStrings: NativeLoginStrings = {
@@ -260,6 +270,18 @@ export const englishStrings: NativeLoginStrings = {
   organizationChoose: 'Choose an organization.',
   organizationNotMember:
     'You are not a member of that organization. Choose another one.',
+  emailMeLink: 'Email me a sign-in link',
+  magicLinkTitle: 'Sign in with a link',
+  magicLinkCanSend: (destination) =>
+    `We can email a sign-in link to ${destination}.`,
+  magicLinkSent: (destination) =>
+    `We emailed a sign-in link to ${destination}. Open it on any device to continue here.`,
+  magicLinkWaiting: 'Waiting for you to open the link…',
+  sendLink: 'Email me a link',
+  sendAnotherLink: 'Send another link',
+  sendAnotherLinkIn: (seconds) => `Send another link in ${seconds} s`,
+  magicLinkExpired: 'The link expired. Send a new one.',
+  magicLinkTooSoon: 'Wait a moment before asking for another link.',
 };
 
 export const germanStrings: NativeLoginStrings = {
@@ -404,6 +426,19 @@ export const germanStrings: NativeLoginStrings = {
   organizationChoose: 'Wählen Sie eine Organisation.',
   organizationNotMember:
     'Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.',
+  emailMeLink: 'Anmeldelink per E-Mail senden',
+  magicLinkTitle: 'Mit einem Link anmelden',
+  magicLinkCanSend: (destination) =>
+    `Wir können einen Anmeldelink an ${destination} senden.`,
+  magicLinkSent: (destination) =>
+    `Wir haben einen Anmeldelink an ${destination} gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren.`,
+  magicLinkWaiting: 'Warten, bis Sie den Link öffnen …',
+  sendLink: 'Link per E-Mail senden',
+  sendAnotherLink: 'Neuen Link senden',
+  sendAnotherLinkIn: (seconds) => `Neuen Link senden in ${seconds} s`,
+  magicLinkExpired: 'Der Link ist abgelaufen. Fordern Sie einen neuen an.',
+  magicLinkTooSoon:
+    'Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.',
 };
 
 /** The catalogue for a BCP 47 locale (`de-AT` → German); English for every other language. */

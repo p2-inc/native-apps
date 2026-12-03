@@ -123,4 +123,14 @@
   <string name="nl_org_subtitle">Wählen Sie die Organisation, bei der Sie sich anmelden möchten.</string>
   <string name="nl_org_choose_one">Wählen Sie eine Organisation, um fortzufahren.</string>
   <string name="nl_org_invalid">Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.</string>
+  <string name="nl_email_me_link">Anmeldelink per E-Mail senden</string>
+  <string name="nl_magic_link_title">Mit einem Link anmelden</string>
+  <string name="nl_magic_link_sent">Wir haben einen Anmeldelink an %1$s gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren.</string>
+  <string name="nl_magic_link_can_send">Wir können einen Anmeldelink an %1$s senden.</string>
+  <string name="nl_magic_link_waiting">Warten, bis Sie den Link öffnen …</string>
+  <string name="nl_magic_link_send">Link per E-Mail senden</string>
+  <string name="nl_magic_link_send_another">Neuen Link senden</string>
+  <string name="nl_magic_link_send_another_in">Neuen Link senden in %1$d s</string>
+  <string name="nl_magic_link_expired">Der Link ist abgelaufen. Fordern Sie einen neuen an.</string>
+  <string name="nl_magic_link_too_soon">Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.</string>
 </resources>

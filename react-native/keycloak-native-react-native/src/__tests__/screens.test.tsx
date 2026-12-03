@@ -435,6 +435,95 @@ describe('default screens', () => {
     ]);
   });
 
+  it('magic_link: send first; then wait, polling once per poll_interval, with Check now and the resend cooldown', () => {
+    const notSent = render({
+      type: 'magic_link',
+      id: 'm',
+      params: {
+        poll_interval: 2,
+        email_masked: 'b***@example.com',
+        sent: false,
+      },
+    });
+    expect(notSent.text()).toEqual(
+      expect.arrayContaining([
+        'Sign in with a link',
+        'We can email a sign-in link to b***@example.com.',
+      ])
+    );
+    expect(notSent.has('kc-magic-link-waiting')).toBe(false);
+    act(() => notSent.byId('kc-magic-link-send').props.onPress());
+    expect(notSent.calls).toEqual([['submit', { kind: 'magicLinkSend' }]]);
+
+    jest.useFakeTimers();
+    const pending = render({
+      type: 'magic_link',
+      id: 'm',
+      params: {
+        poll_interval: 2,
+        email_masked: 'b***@example.com',
+        sent: true,
+        status: 'pending',
+        expires_at: Date.now() / 1000 + 600,
+        resend_allowed_at: Date.now() / 1000 + 30,
+      },
+    });
+    expect(pending.text()).toEqual(
+      expect.arrayContaining([
+        'We emailed a sign-in link to b***@example.com. Open it on any device to continue here.',
+        'Waiting for you to open the link…',
+      ])
+    );
+    expect(pending.byId('kc-magic-link-send').props.disabled).toBe(true);
+    expect(
+      pending.text().some((t) => /^Send another link in (29|30) s$/.test(t))
+    ).toBe(true);
+    act(() => {
+      jest.advanceTimersByTime(2100);
+    });
+    // One poll per round trip: without a new challenge or a finished submit, no second poll.
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(pending.calls).toEqual([['submit', { kind: 'magicLinkPoll' }]]);
+    act(() => pending.byId('kc-magic-link-poll').props.onPress());
+    expect(pending.calls).toHaveLength(2);
+    expect(pending.calls[1]).toEqual(['submit', { kind: 'magicLinkPoll' }]);
+    act(() => pending.tree.unmount());
+  });
+
+  it('magic_link: expired and resend_too_soon are localized', () => {
+    const expired = render({
+      type: 'magic_link',
+      id: 'm',
+      error: {
+        code: 'expired',
+        message: 'No sign-in link is pending; request a new one',
+      },
+      params: { poll_interval: 2, sent: false },
+    });
+    expect(expired.text()).toEqual(
+      expect.arrayContaining([
+        'The link expired. Send a new one.',
+        'We can email a sign-in link to your email address.',
+        'Email me a link',
+      ])
+    );
+    expect(expired.text()).not.toContain(
+      'No sign-in link is pending; request a new one'
+    );
+    const tooSoon = render({
+      type: 'magic_link',
+      id: 'm',
+      error: { code: 'resend_too_soon', message: 'Wait' },
+      params: { poll_interval: 2, sent: true, status: 'pending' },
+    });
+    expect(tooSoon.text()).toContain(
+      'Wait a moment before asking for another link.'
+    );
+    expect(tooSoon.text()).toContain('Send another link');
+  });
+
   it('unknown types get the update screen', () => {
     const s = render({ type: 'x_face_scan', id: 'x' });
     expect(s.text()).toContain(

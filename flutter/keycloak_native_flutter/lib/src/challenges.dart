@@ -36,13 +36,18 @@ final class ChallengeType {
   // only when native-auth-orgs and Phase Two's keycloak-orgs are installed.
   static const organizationSelect = ChallengeType._('organization_select');
 
+  // Magic link extension (spec/03 §4.21): approve the sign-in from an emailed link. Servers advertise
+  // it only when native-auth-magic-link and Phase Two's keycloak-magic-link are installed.
+  static const magicLink = ChallengeType._('magic_link');
+
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
   // Modeled so apps can read it; this version has no answer for it yet (see [isSupported]).
   static const registration = ChallengeType._('registration');
 
   static const List<ChallengeType> known = [
     username, password, passkey, passkeyRegistration, totp, otp, push, recoveryCode, select, //
-    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, organizationSelect, registration,
+    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, organizationSelect, magicLink, //
+    registration,
   ];
 
   static ChallengeType fromWire(String wire) =>
@@ -90,10 +95,16 @@ final class ChallengeError {
 
   /// `otp`: the code expired or was used up; resend.
   static const expiredCode = 'expired_code';
+
+  /// `otp`, `magic_link`: another send before `resend_allowed_at`; not a failure. For `magic_link` the
+  /// link already sent still works and polling goes on.
   static const resendTooSoon = 'resend_too_soon';
   static const passwordMismatch = 'password_mismatch';
   static const invalidPassword = 'invalid_password';
   static const denied = 'denied';
+
+  /// `push`: the pending approval expired unanswered. `magic_link`: no link is pending or it expired
+  /// (`sent` is `false`); `ChallengeAnswer.magicLinkSend()` sends a new one (spec/03 §4.21).
   static const expired = 'expired';
 
   /// `pin`: the PIN reached its attempt limit and must be reset (on the web or by an administrator);
@@ -193,6 +204,7 @@ sealed class Challenge {
     if (type == ChallengeType.pin) return PinChallenge(descriptor);
     if (type == ChallengeType.pinSetup) return PinSetupChallenge(descriptor);
     if (type == ChallengeType.organizationSelect) return OrganizationSelectChallenge(descriptor);
+    if (type == ChallengeType.magicLink) return MagicLinkChallenge(descriptor);
     if (type == ChallengeType.registration) return RegistrationChallenge(descriptor);
     return UnknownChallenge(descriptor);
   }
@@ -434,6 +446,44 @@ final class OrganizationOption {
 
   @override
   String toString() => 'OrganizationOption($id, $title)';
+}
+
+/// spec/03 §4.21: approve the sign-in from a link emailed to the user (magic link extension). Send the
+/// link with `ChallengeAnswer.magicLinkSend()`, then answer `ChallengeAnswer.magicLinkPoll()` every
+/// [pollInterval] seconds while [isPending], with the latest challenge, until the link is opened.
+final class MagicLinkChallenge extends Challenge {
+  MagicLinkChallenge(super.descriptor);
+
+  /// `true` once a link was emailed; `false` while the server waits for `magicLinkSend`, and again
+  /// after `expired`.
+  bool get sent => _bool(params['sent']) ?? false;
+
+  /// `pending` while the emailed link has not been opened.
+  String? get status => _string(params['status']);
+
+  /// Where the link goes, masked (`b***@example.com`); never the full address.
+  String? get emailMasked => _string(params['email_masked']);
+
+  /// Seconds between `ChallengeAnswer.magicLinkPoll` answers.
+  int get pollInterval {
+    final value = _int(params['poll_interval']) ?? 3;
+    return value < 1 ? 1 : value;
+  }
+
+  /// When the emailed link stops working.
+  DateTime? get expiresAt => _instant(params['expires_at']);
+
+  /// Earliest time another `magicLinkSend` is accepted.
+  DateTime? get resendAllowedAt => _instant(params['resend_allowed_at']);
+
+  /// `true` while a poll is worthwhile: a link was sent (`expired` sets [sent] to `false`).
+  bool get isPending => sent;
+
+  /// Whether [expiresAt] has passed by the local clock; the server's `expired` is authoritative.
+  bool isExpired([DateTime? now]) {
+    final expires = expiresAt;
+    return expires != null && !expires.isAfter(now ?? DateTime.now());
+  }
 }
 
 /// spec/22 phase 3: the registration form, from the realm's declarative user profile.

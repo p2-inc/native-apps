@@ -137,6 +137,7 @@ All authenticators below accept REQUIRED, ALTERNATIVE or DISABLED execution sett
 | `native-pin` / **Native: PIN** / [source](../keycloak-native-auth/native-auth-pin/src/main/java/io/phasetwo/keycloak/nativeauth/pin/NativePinAuthenticator.java) | Optional module `native-auth-pin` with Phase Two's keycloak-pin ([PIN codes](#pin-codes)). Identified user with a PIN (`phasetwo-pin`, or a migratable legacy `pin-code`); usually REQUIRED inside a conditional second factor with `conditional-user-configured`. Config `max-attempts=5` (keycloak-pin's own key; `0` = no PIN limit). Params `length:int` (the stored PIN's length); answer `pin:string`. Verification, the attempt counter and the lock are keycloak-pin's, shared with its browser authenticator. Empty → `missing_credential` (not counted); wrong → `invalid_credential` with `retry.remaining` = PIN attempts left (absent when `max-attempts` is 0), counted as a brute-force failure; the attempt that reaches the limit and every later one → `credential_locked`, `retry.remaining:0`. A PIN that is already locked is announced on the first descriptor. Events: `LOGIN_ERROR` `invalid_user_credentials` with `credential_type=phasetwo-pin` (plus `reason=pin_locked`). No native enrollment from the authenticator (`isUserSetupAllowed` is false like every native factor); use the required action. |
 
 | `native-select-org` / **Native: select organization** / [source](../keycloak-native-auth/native-auth-orgs/src/main/java/io/phasetwo/keycloak/nativeauth/orgs/NativeSelectOrganizationAuthenticator.java) | Optional module `native-auth-orgs` with Phase Two's keycloak-orgs ([Organizations](#organizations)). REQUIRED after the steps that identify the user. Same rules as keycloak-orgs' **Select Organization**: `account_hint` sets the organization, `prompt=select_account` asks, otherwise nothing happens. Config `match_by_org_name` (default `false`). |
+| `native-magic-link` / **Native: magic link** / [source](../keycloak-native-auth/native-auth-magic-link/src/main/java/io/phasetwo/keycloak/nativeauth/magiclink/NativeMagicLinkAuthenticator.java) | Optional module `native-auth-magic-link` with Phase Two's keycloak-magic-link ([Magic link](#magic-link)). Identified user with a valid email address; usually an ALTERNATIVE to the password. Config `Expiration time` (minutes, default 10; keycloak-magic-link's setting), `poll-interval=3`, `resend-cooldown=30`. Params `sent`, `email_masked`, `poll_interval`, optional `status:"pending"`, `expires_at`, `resend_allowed_at`. Answer `action=resend` (send a link) or `action=poll`. The link is emailed at once only when `magic_link` is the single option. Polls while unopened re-issue the challenge; a poll with no pending link or after `expires_at` → `expired` with `sent:false`; a send before `resend_allowed_at` → `resend_too_soon`. None counts as a failure. |
 
 ## Application-initiated actions (`kc_action`)
 
@@ -220,6 +221,30 @@ Add keycloak-orgs' **Active Organization** mapper (`oidc-active-organization-map
 **At sign-in.** The app sends `account_hint=<organization id>` (or name, with `match_by_org_name`) to sign in to a known organization; a hint outside the user's memberships ends the login with `403 access_denied`. With `prompt=select_account` the user picks: a user with one organization is not asked, a user with none is refused (`403 access_denied`, `error_description` says why), a user with several gets `organization_select` with `params.organizations` and the current `active_id`. Without either parameter the active organization stays as it was. After sign-in, the web SDK's organization switcher (and keycloak-orgs' `PUT /users/switch-organization`) changes it.
 
 Evidence: [OrganizationIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/OrganizationIT.java); examples in [flow examples](flow-examples.md#organizations).
+
+## Magic link
+
+With Phase Two's [keycloak-magic-link](https://github.com/p2-inc/keycloak-magic-link), the user can sign in by opening a link sent to their email address instead of typing a password. `native-magic-link` (spec/03 §4.21) emails keycloak-magic-link's continuation link, with its email template and expiry. The app waits and polls; opening the link in any browser, on any device (the phone's mail app, a laptop), shows keycloak-magic-link's confirmation page and approves the sign-in in the app. The user never leaves the app to finish.
+
+**Install.** keycloak-magic-link is not in the providers zip: deployments run their own (Phase Two's image and hosted clusters have it). Add `native-auth-magic-link.jar` from the zip next to it; without keycloak-magic-link the authenticator is not registered and `magic_link` is not advertised. The realm needs working SMTP.
+
+**Flow layout.** Offer it next to the password once the user is known:
+
+```text
+native-magic-link                           (the demo's flow, client demo-native-magic-link)
+  R native-username
+  R native-magic-link - factor
+      A native-password
+      A native-magic-link                   config: Expiration time, poll-interval, resend-cooldown
+```
+
+Make it REQUIRED (or the only alternative) for passwordless sign-in; then the link is emailed as soon as the step is reached.
+
+**At sign-in.** The descriptor first has `sent:false` and the masked address; the client sends `action=resend` when the user asks for the link. Once sent, it shows "We emailed a sign-in link to b\*\*\*@example.com" and polls with `action=poll` every `poll_interval` seconds. The poll after the link is opened advances the flow (the next challenge or the code). Opening a link a second time does nothing, and an expired link means sending a new one.
+
+**Security.** Whoever opens the link approves the session that asked for it, as with keycloak-magic-link in the browser. Someone who starts a sign-in for another person's account gets in only if that person opens a link they did not ask for; the email names the app that asked. Keep a second factor after this step where that matters.
+
+Evidence: [MagicLinkIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/MagicLinkIT.java); examples in [flow examples](flow-examples.md#magic-link).
 
 ## Authenticated enrollment and push device API
 

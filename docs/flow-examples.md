@@ -363,6 +363,21 @@ Use `demo-native-org` / `native-org` (spec/03 §4.20; keycloak-orgs). `Organizat
 
 Evidence: [OrganizationIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/OrganizationIT.java) and its recorded transcripts, which also record keycloak-orgs' `orgs/me`, `users/active-organization` and `users/switch-organization` calls the web SDK's organization switcher makes.
 
+## Magic link
+
+Use `demo-native-magic-link` / `native-magic-link` (spec/03 §4.21; keycloak-magic-link). bob has an email address (`bob@example.com`); in the compose stack the link arrives in Mailpit (`http://localhost:8025`).
+
+| After the username | Challenge params → SDK/UI → continuation → result |
+| --- | --- |
+| bob | 403 with `password` and `type:magic_link,label:"Email me a sign-in link"`, `params:{sent:false,email_masked:"b***@example.com",poll_interval}`. Offer it as another way in. |
+| Send | `.magicLinkSend` sends `action=resend` → 403 `magic_link` with `sent:true,status:"pending",expires_at,resend_allowed_at`. Show "We emailed a sign-in link to b\*\*\*@example.com" and start polling. |
+| Poll before the link is opened | `.magicLinkPoll` sends `action=poll` → the same challenge, still `pending`. Poll again after `poll_interval` seconds. |
+| Poll after the link is opened (any browser, any device) | 200 with the code; exchange it as usual. |
+| Send again too soon | 403 `magic_link` with `error.code:resend_too_soon`; the first link still works. |
+| Poll with no link sent, or after `expires_at` | 403 `magic_link` with `error.code:expired`, `sent:false`; send a new one. |
+
+Evidence: [MagicLinkIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/MagicLinkIT.java) and its recorded transcripts.
+
 ## Push enrollment and approval
 
 Use `demo-native` / `native`; device signing key = SDK DPoP key. Device API access needs a native DPoP-bound user token and local enrollment. Post-login enrollment also requires authentication within 300 s. `none` delivery permits polling without Apple infrastructure. Real `apns` needs a device token and configured server sender.

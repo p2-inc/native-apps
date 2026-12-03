@@ -22,6 +22,7 @@ struct DefaultChallengeScreen: View {
     case .pin: PinScreen(presentation: presentation)
     case .pinSetup: PinSetupScreen(presentation: presentation)
     case .organizationSelect: OrganizationSelectScreen(presentation: presentation)
+    case .magicLink: MagicLinkScreen(presentation: presentation)
     case .registration: RegistrationScreen(presentation: presentation)
     case .select, .unknown: UnsupportedScreen(presentation: presentation)
     }
@@ -799,6 +800,7 @@ struct DefaultChallengeChooser: View {
     case .recoveryCode: l("Use a recovery code")
     case .push: l("Approve on your phone")
     case .pin: l("Use your PIN")
+    case .magicLink: l("Email me a sign-in link")
     default: challenge.label ?? challenge.type.wire
     }
   }
@@ -853,6 +855,81 @@ struct PushScreen: View {
         guard !Task.isCancelled, !presentation.isSubmitting else { continue }
         presentation.submit(.pushPoll)
       }
+    }
+  }
+}
+
+/// `magic_link` (spec/03 §4.21): sends the link when the user asks (or shows the one already sent),
+/// then waits while it polls every `poll_interval` seconds; opening the link on any device signs the
+/// user in here. "Send another link" follows the server's `resend_allowed_at`; `expired` and
+/// `resend_too_soon` are shown localized.
+struct MagicLinkScreen: View {
+  let presentation: ChallengePresentationContext
+  @State private var now = Date()
+  @Environment(\.nativeLoginStrings) private var l
+  private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+  /// Restarts the poll after every round trip, so each wait uses the latest challenge and interval.
+  private struct PollKey: Equatable {
+    let challenge: Challenge
+    let isSubmitting: Bool
+  }
+
+  var body: some View {
+    let challenge = presentation.challenge
+    let params = challenge.magicLinkParams
+    let pending = params?.isPending ?? false
+    let wait = Int(params?.resendWait(at: now).rounded(.up) ?? 0)
+    ChallengeFrame(presentation: presentation, title: l("Sign in with a link"), subtitle: Self.subtitle(params, l), errorText: Self.errorText(challenge.error, l)) {
+      if pending {
+        HStack(spacing: 8) {
+          ProgressView().controlSize(.small)
+          Text(l("Waiting for you to open the link…")).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("magicLinkWaiting")
+        }
+        Button(l("Check now")) { presentation.submit(.magicLinkPoll) }
+          .disabled(presentation.isSubmitting)
+          .accessibilityIdentifier("magicLinkPoll")
+      }
+      if pending {
+        sendButton(pending: true, wait: wait).buttonStyle(.bordered)
+      } else {
+        sendButton(pending: false, wait: wait).buttonStyle(.borderedProminent)
+      }
+    }
+    .onReceive(ticker) { now = $0 }
+    .task(id: PollKey(challenge: challenge, isSubmitting: presentation.isSubmitting)) {
+      // One poll per round trip while the link is pending; the server advances once it was opened,
+      // and answers `expired` (sent: false) after expires_at, which ends the polling.
+      guard !presentation.isSubmitting, let params, params.isPending else { return }
+      try? await Task.sleep(for: .seconds(params.pollInterval))
+      guard !Task.isCancelled else { return }
+      presentation.submit(.magicLinkPoll)
+    }
+  }
+
+  private func sendButton(pending: Bool, wait: Int) -> some View {
+    Button(Self.sendTitle(pending: pending, wait: wait, l)) { presentation.submit(.magicLinkSend) }
+      .disabled(wait > 0 || presentation.isSubmitting)
+      .accessibilityIdentifier("magicLinkSend")
+  }
+
+  nonisolated static func subtitle(_ params: MagicLinkParams?, _ l: NativeLoginStrings) -> String {
+    let destination = params?.emailMasked ?? l("your email address")
+    return params?.isPending == true
+      ? l("We emailed a sign-in link to %@. Open it on any device to continue here.", destination)
+      : l("We can email a sign-in link to %@.", destination)
+  }
+
+  nonisolated static func sendTitle(pending: Bool, wait: Int, _ l: NativeLoginStrings) -> String {
+    if wait > 0 { return l("Send another link in %lld s", wait) }
+    return pending ? l("Send another link") : l("Email me a link")
+  }
+
+  nonisolated static func errorText(_ error: ChallengeError?, _ l: NativeLoginStrings) -> String? {
+    switch error?.code {
+    case ChallengeError.Code.expired?: l("The link expired. Send a new one.")
+    case ChallengeError.Code.resendTooSoon?: l("Wait a moment before asking for another link.")
+    default: nil
     }
   }
 }

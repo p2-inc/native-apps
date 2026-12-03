@@ -562,6 +562,34 @@ export function OrganizationSelectChallenge({ challenge, strings, isSubmitting, 
   );
 }
 
+/**
+ * Approve the sign-in from an emailed link (spec/03 §4.21): send the link, then wait while the
+ * controller polls; opening the link on any device continues the sign-in here.
+ */
+export function MagicLinkChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps<'magic_link'>) {
+  const p = challenge.params;
+  const wait = useCountdown(p.resendAllowedAt);
+  const destination = p.emailMasked ?? strings.yourEmail;
+  return (
+    <div data-kc-part="form" data-kc-challenge="magic_link" data-kc-status={p.isPending ? 'pending' : 'idle'}>
+      <Description>{p.sent ? strings.magicLinkSent(destination) : strings.magicLinkCanSend(destination)}</Description>
+      {p.isPending && (
+        <p data-kc-part="status" aria-live="polite">
+          {strings.magicLinkWaiting}
+        </p>
+      )}
+      {challenge.error && (
+        <p data-kc-part="error" role="alert">
+          {challengeError(strings, challenge)}
+        </p>
+      )}
+      <button data-kc-part={p.isPending ? 'secondary' : 'submit'} type="button" disabled={isSubmitting || wait > 0} onClick={() => void submit({ kind: 'magicLinkSend' })}>
+        {wait > 0 ? strings.sendAnotherLinkIn(wait) : p.isPending ? strings.sendAnotherLink : strings.sendLink}
+      </button>
+    </div>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -589,6 +617,7 @@ export const defaultChallengeComponents: ChallengeComponents = {
   pin_setup: PinSetupChallenge,
   registration: RegistrationChallenge,
   organization_select: OrganizationSelectChallenge,
+  magic_link: MagicLinkChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };

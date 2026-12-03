@@ -248,8 +248,10 @@ enum class AnswerKind(val raw: Int) {
   PIN(13),
   PIN_SETUP(14),
   ORGANIZATION_SELECT(15),
-  SKIP(16),
-  CUSTOM(17);
+  MAGIC_LINK_SEND(16),
+  MAGIC_LINK_POLL(17),
+  SKIP(18),
+  CUSTOM(19);
 
   companion object {
     fun ofRaw(raw: Int): AnswerKind? {

@@ -378,6 +378,17 @@ params:
 response: `organization_id=<id>`.
 Error codes on the descriptor (none counts as a failed attempt): `missing_credential` (empty `organization_id`), `invalid_organization` (not one of the user's organizations). On success the choice is keycloak-orgs' active organization (the user attribute `org.ro.active`), which its `active_organization` token mapper and its `switch-organization` API read; the flow continues.
 
+### 4.21 `magic_link` — approve the sign-in from an emailed link (magic-link extension)
+
+Served by `native-magic-link` ("Native: magic link", module `native-auth-magic-link`) on top of Phase Two's keycloak-magic-link; advertised in `challenge_types_supported` only when both are installed (§1.1). It requires an identified user with a valid email address and is usually an ALTERNATIVE to the password. params:
+```json
+{ "sent": true, "status": "pending", "email_masked": "b***@example.com", "poll_interval": 3,
+  "expires_at": 1760000600, "resend_allowed_at": 1760000030 }
+```
+Like `otp` (§4.6), the link is emailed only when `magic_link` is the single entry of the set, or when the client asks with `action=resend`; until then the descriptor has `sent: false` and `email_masked`. Once sent, the client shows "We emailed a sign-in link to b***@example.com" and polls with `action=poll` every `poll_interval` seconds. The link is keycloak-magic-link's continuation link with its email template and expiry (`expires_at`); opening it in any browser, on any device, shows keycloak-magic-link's confirmation page and approves this authentication session, and the next poll advances the flow (the next challenge or the code). A poll while waiting re-issues the challenge with `status: "pending"`; a poll when no link is pending or after `expires_at` carries `error.code = "expired"` with `sent: false`, and `action=resend` sends a new link (`resend_too_soon` before `resend_allowed_at`). A link works once. None of these counts as a failed attempt.
+
+Security: whoever opens the link approves the session that requested it, as with keycloak-magic-link's browser continuation. Someone who starts a login for a victim's account gets in only if the victim opens a link they did not ask for; the email says which app asked, and deployments that need more SHOULD keep a second factor after this step.
+
 ---
 
 ## 5. Session semantics

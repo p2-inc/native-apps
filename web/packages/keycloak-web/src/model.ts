@@ -50,6 +50,8 @@ export const ChallengeTypes = [
   'registration',
   // Organizations extension (spec/03 §4.20), when native-auth-orgs and keycloak-orgs are installed.
   'organization_select',
+  // Magic link extension (spec/03 §4.21), when native-auth-magic-link and keycloak-magic-link are installed.
+  'magic_link',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
 
@@ -76,13 +78,16 @@ export const ChallengeErrorCode = {
   invalidAttestation: 'invalid_attestation',
   /** `otp`: the code expired or was used up; `otpResend` is needed (spec/03 §4.6). */
   expiredCode: 'expired_code',
-  /** `otp`: `otpResend` before `resend_allowed_at`; not a failure. */
+  /** `otp`, `magic_link`: another send before `resend_allowed_at`; not a failure. */
   resendTooSoon: 'resend_too_soon',
   passwordMismatch: 'password_mismatch',
   invalidPassword: 'invalid_password',
   /** `push`: the device user refused the sign-in (spec/03 §4.7). */
   denied: 'denied',
-  /** `push`: the pending approval expired unanswered. */
+  /**
+   * `push`: the pending approval expired unanswered. `magic_link`: no link is pending or it
+   * expired; `magicLinkSend` sends a new one (spec/03 §4.21).
+   */
   expired: 'expired',
   /**
    * `pin`: the PIN reached its attempt limit and must be reset (on the web or by an administrator);
@@ -249,6 +254,24 @@ export interface OrganizationSelectParams {
   activeId?: string;
 }
 
+/** spec/03 §4.21: approve the sign-in from a link emailed to the user. */
+export interface MagicLinkParams {
+  /** `true` once a link was emailed; `false` while the server waits for `magicLinkSend`. */
+  sent: boolean;
+  /** `pending` while the emailed link has not been opened. */
+  status?: 'pending';
+  /** Where the link goes, masked (`b***@example.com`). */
+  emailMasked?: string;
+  /** Seconds between `magicLinkPoll` answers. */
+  pollInterval: number;
+  /** When the emailed link stops working (epoch milliseconds). */
+  expiresAt?: number;
+  /** Earliest time (epoch milliseconds) another `magicLinkSend` is accepted. */
+  resendAllowedAt?: number;
+  /** `true` while a poll is worthwhile: a link was sent and has not expired (`expired` sets `sent: false`). */
+  isPending: boolean;
+}
+
 export interface PasskeyAssertionParams {
   challenge: string;
   rpId: string;
@@ -314,6 +337,7 @@ export type Challenge =
   | Typed<'pin_setup', PinSetupParams>
   | Typed<'registration', RegistrationParams>
   | Typed<'organization_select', OrganizationSelectParams>
+  | Typed<'magic_link', MagicLinkParams>
   | Typed<'select', JsonObject>
   | Typed<'unknown', JsonObject>;
 
@@ -596,6 +620,19 @@ function typedParams(type: string, p: JsonObject): unknown {
         }),
         activeId: str(p.active_id),
       } satisfies OrganizationSelectParams;
+    case 'magic_link': {
+      const sent = bool(p.sent) ?? false;
+      const status = str(p.status) === 'pending' ? 'pending' : undefined;
+      return {
+        sent,
+        status,
+        emailMasked: str(p.email_masked),
+        pollInterval: Math.max(1, int(p.poll_interval) ?? 3),
+        expiresAt: epochMillis(p.expires_at),
+        resendAllowedAt: epochMillis(p.resend_allowed_at),
+        isPending: sent,
+      } satisfies MagicLinkParams;
+    }
     case 'passkey':
       return parsePasskeyAssertion(p);
     case 'passkey_registration':
@@ -770,6 +807,10 @@ export type ChallengeAnswer =
     }
   /** `organization_select` (spec/03 §4.20): the chosen organization's id. */
   | { kind: 'organizationSelect'; organizationId: string }
+  /** `magic_link` (spec/03 §4.21): email a (new) sign-in link, sent as `action=resend`. */
+  | { kind: 'magicLinkSend' }
+  /** `magic_link`: ask whether the emailed link was opened, sent as `action=poll`. */
+  | { kind: 'magicLinkPoll' }
   /** Declines a skippable required action for this login ("Not now"). */
   | { kind: 'skip' }
   /** Any other answer, e.g. for an extension challenge type (spec/03 §4.16). */
@@ -800,6 +841,8 @@ export const answerChallengeType: Record<
   pinSetup: 'pin_setup',
   registration: 'registration',
   organizationSelect: 'organization_select',
+  magicLinkSend: 'magic_link',
+  magicLinkPoll: 'magic_link',
 };
 
 export function passkeyAssertionFields(a: PasskeyAssertion): [string, string][] {
@@ -849,6 +892,7 @@ export function answerFields(answer: ChallengeAnswer): [string, string][] {
     case 'otpResend':
     case 'verifyEmailResend':
     case 'pushResend':
+    case 'magicLinkSend':
       return [['action', 'resend']];
     case 'recoveryCode':
       return [['recovery_code', answer.code]];
@@ -866,6 +910,7 @@ export function answerFields(answer: ChallengeAnswer): [string, string][] {
     case 'terms':
       return [['accepted', String(answer.accepted)]];
     case 'pushPoll':
+    case 'magicLinkPoll':
       return [['action', 'poll']];
     case 'pushEnrollment':
       return [['token', answer.token]];

@@ -221,8 +221,10 @@ enum AnswerKind: Int, CaseIterable {
   case pin = 13
   case pinSetup = 14
   case organizationSelect = 15
-  case skip = 16
-  case custom = 17
+  case magicLinkSend = 16
+  case magicLinkPoll = 17
+  case skip = 18
+  case custom = 19
 }
 
 /// Generated class from Pigeon that represents data sent in messages.

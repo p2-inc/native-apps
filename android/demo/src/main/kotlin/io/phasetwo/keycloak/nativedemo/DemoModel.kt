@@ -48,6 +48,10 @@ enum class DemoClient(val title: String, val description: String) {
     "Organizations",
     "Username and password, then choose the active organization (prompt=select_account). Needs keycloak-orgs organizations with members; one membership is chosen without asking.",
   ),
+  MAGIC_LINK(
+    "Magic link",
+    "bob, then Try another way → Email me a sign-in link: open the link from mailpit (http://localhost:8025) in any browser; the app polls every poll_interval seconds and signs bob in. Needs keycloak-magic-link.",
+  ),
 }
 
 enum class DemoTab { LOGIN, HOME, PUSH, DIAGNOSTICS }
@@ -103,6 +107,7 @@ class DemoModel(
     DemoClient.OTP -> config.otpClientId
     DemoClient.PIN -> config.pinClientId
     DemoClient.ORGANIZATIONS -> config.orgClientId
+    DemoClient.MAGIC_LINK -> config.magicLinkClientId
   }
 
   @Synchronized
