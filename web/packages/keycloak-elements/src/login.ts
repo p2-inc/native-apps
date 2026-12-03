@@ -3,6 +3,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import {
   alternativeChallenges,
   errorMessage,
+  failureMessage,
+  showsAccountLinks,
   LoginController,
   millisUntil,
   type ChallengeAnswer,
@@ -188,6 +190,7 @@ export abstract class KcLoginElement extends KcElement {
 
     const alternatives = alternativeChallenges(phase);
     const name = phase.kind === 'challenges' ? (phase.context.displayName ?? phase.context.username) : undefined;
+    const failure = failureMessage(strings, phase);
     const cancel =
       this.showCancel && phase.kind !== 'finished' && !(phase.kind === 'challenges' && phase.selected.skippable);
     return html`<div
@@ -204,7 +207,14 @@ export abstract class KcLoginElement extends KcElement {
         ${state.messageCode
           ? html`<p data-kc-part="message" role="alert">${errorMessage(strings, state.messageCode, state.message)}</p>`
           : nothing}
-        ${phase.kind === 'starting' ? html`<p data-kc-part="status">${strings.contactingServer}</p>` : nothing} ${challengeView}
+        ${phase.kind === 'starting' ? html`<p data-kc-part="status">${strings.contactingServer}</p>` : nothing}
+        ${failure !== undefined
+          ? html`<div data-kc-part="failure">
+              <p data-kc-part="message" role="alert">${failure}</p>
+              <button data-kc-part="submit" data-kc-action="retry" type="button" @click=${() => void controller.restart()}>${strings.retry}</button>
+            </div>`
+          : nothing}
+        ${challengeView}
         ${phase.kind === 'redirectToWeb'
           ? html`<div data-kc-part="form" data-kc-challenge="redirect_to_web">
               <p data-kc-part="description">${strings.completeInPopup}</p>
@@ -320,6 +330,8 @@ export class KcSignIn extends KcLoginElement {
 
   protected override renderFooter(): TemplateResult | typeof nothing {
     if (this.noLinks) return nothing;
+    // On the screens that identify the user; not while choosing an organization or waiting for a link.
+    if (this.view === 'login' && (this.state === undefined || !showsAccountLinks(this.state.phase))) return nothing;
     const strings = this.text;
     const link = (name: string, label: string, view: KcSignIn['view']) =>
       html`<button data-kc-part="link" data-kc-link=${name} type="button" @click=${() => (this.view = view)}>${label}</button>`;

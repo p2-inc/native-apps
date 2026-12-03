@@ -98,7 +98,7 @@ export const themeCss = String.raw`
     font-weight: 400;
   }
 
-  :where([data-kc-theme]) :where([data-kc-part="form"]) {
+  :where([data-kc-theme]) :where([data-kc-part="form"], [data-kc-part="failure"]) {
     display: flex;
     flex-direction: column;
     gap: var(--kc-gap);

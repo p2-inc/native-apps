@@ -152,13 +152,16 @@ describe('<kc-sign-up>', () => {
   });
 });
 
+const ORG_METADATA = 'OrganizationIT.metadataAdvertisesOrganizationSelect';
+
 describe('<kc-sign-in> organization_select', () => {
-  it('lists olga’s organizations as radios with one chosen', async () => {
-    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3] });
+  it('lists olga’s organizations as radios with one chosen, without the account links', async () => {
+    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3], metadataFrom: ORG_METADATA });
     useInstance(kc);
-    const el = mount<KcSignIn>('<kc-sign-in no-links></kc-sign-in>');
+    const el = mount<KcSignIn>('<kc-sign-in></kc-sign-in>');
     el.parameters = { scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' };
     await findByLabelText(el, /username/i);
+    await findByText(el, 'Forgot password?');
     type('username', 'olga');
     submitForm(el);
     await findByLabelText(el, /^password$/i);
@@ -172,28 +175,59 @@ describe('<kc-sign-in> organization_select', () => {
     await waitFor(() => expect(globex.checked).toBe(true));
     expect(acme.checked).toBe(false);
     expect(button('Continue', el).disabled).toBe(false);
+    expect(el.querySelector('[data-kc-part="links"]')).toBeNull();
+  });
+
+  it('shows why a login was refused and starts over with "Try again"', async () => {
+    // otto has no organization: refused after his password. Recorded twice: the attempt and the retry.
+    const { kc, transport } = replay(['OrganizationIT.ottoHasNoOrganization', 'OrganizationIT.ottoHasNoOrganization'], 'demo-native-org', {
+      metadataFrom: ORG_METADATA,
+    });
+    useInstance(kc);
+    const el = mount<KcSignIn>('<kc-sign-in></kc-sign-in>');
+    el.parameters = { scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' };
+    const results: LoginResult[] = [];
+    el.addEventListener('kc-result', (e) => results.push((e as CustomEvent<LoginResult>).detail));
+    const attempt = async () => {
+      await findByLabelText(el, /username/i);
+      type('username', 'otto');
+      submitForm(el);
+      await findByLabelText(el, /^password$/i);
+      type('password', 'org-password');
+      submitForm(el);
+    };
+    await attempt();
+    await findByText(el, 'The user is not a member of any organization');
+    expect(el.querySelector('[data-kc-part="message"][role="alert"]')?.textContent).toBe('The user is not a member of any organization');
+    expect(el.querySelector('[data-kc-part="links"]')).toBeNull();
+    button('Try again', el).click();
+    await attempt();
+    await waitFor(() => expect(results.map((r) => r.kind)).toEqual(['failed', 'failed']));
+    expect(transport.remaining).toBe(0);
   });
 });
 
 describe('<kc-sign-in> magic_link', () => {
-  it('sends bob a link and waits for it to be opened', async () => {
+  it('sends bob a link and waits for it to be opened, without the account links', async () => {
     const { kc, transport } = replay(['MagicLinkIT.bobSignsInWithTheEmailedLink'], 'demo-native-magic-link', {
       range: [1, 3],
       metadataFrom: 'MagicLinkIT.metadataAdvertisesMagicLink',
     });
     useInstance(kc);
-    const el = mount<KcSignIn>('<kc-sign-in no-links></kc-sign-in>');
+    const el = mount<KcSignIn>('<kc-sign-in></kc-sign-in>');
     el.parameters = { scope: 'openid profile', deviceName: 'NativeAuthIT' };
     await findByLabelText(el, /username/i);
     type('username', 'bob');
     submitForm(el);
     await findByLabelText(el, /^password$/i);
+    await findByText(el, 'Forgot password?');
     button('Email me a sign-in link', el).click();
     await findByText(el, 'We can email a sign-in link to b***@example.com.');
     button('Email me a link', el).click();
     await findByText(el, 'Waiting for you to open the link…');
     expect(el.textContent).toContain('We emailed a sign-in link to b***@example.com.');
     expect(el.querySelector('[data-kc-challenge="magic_link"]')?.getAttribute('data-kc-status')).toBe('pending');
+    expect(el.querySelector('[data-kc-part="links"]')).toBeNull();
     expect(transport.remaining).toBe(0);
   });
 });

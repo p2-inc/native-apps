@@ -100,7 +100,7 @@ npx shadcn@latest add https://raw.githubusercontent.com/p2-inc/native-apps/main/
 
 ## Sign-up and forgot password
 
-When the realm allows them (**Realm settings → Login → User registration / Forgot password**) and has the `native-registration` / `native-reset-credentials` flows (module `native-auth-registration`), `<SignIn>` offers "Create an account" and "Forgot password?" and switches in place; `links={false}` hides them. `<SignUp>` and `<ResetPassword>` are the same views on their own.
+When the realm allows them (**Realm settings → Login → User registration / Forgot password**) and has the `native-registration` / `native-reset-credentials` flows (module `native-auth-registration`), `<SignIn>` offers "Create an account" and "Forgot password?" on the screens that identify the user (username, password, passkey) and switches in place; `links={false}` hides them. `<SignUp>` and `<ResetPassword>` are the same views on their own.
 
 - **Sign-up** shows the realm's user profile for registration (labels, required fields, select options) and a password; Keycloak validates it (duplicate username or email, the password policy) and the errors appear under their fields. Email verification and terms then run as usual, and the new user is signed in.
 - **Forgot password** asks for the username or email, emails a code (the realm's SMTP settings), asks for a new password and signs the user in. It does not reveal whether an account exists.
@@ -123,7 +123,7 @@ import { Credentials, OrganizationSwitcher, Profile, Sessions } from '@p2-inc/ke
 - **`<Profile>`** shows the realm's user profile (labels, required and read-only attributes, select options) and saves it; Keycloak validates it, and its errors appear under their fields.
 - **`<Credentials>`** lists how the user signs in (password, authenticator app, passkeys, recovery codes, and the PIN and phone approval of Phase Two's extensions) with add, change, rename and remove. A passkey is added with the browser's passkey dialog; other types run their required action in place (`<RequiredAction>`), with the browser fallback for actions without a native screen. Removing a credential asks to confirm and, when the sign-in is older than `maxAuthAge` seconds (default 300), asks the user to confirm it's them first.
 - **`<Sessions>`** lists where the user is signed in, with sign-out per session and "Sign out everywhere else".
-- **`<OrganizationSwitcher>`** lists the user's organizations ([keycloak-orgs](https://github.com/p2-inc/keycloak-orgs)) and switches the active one; the tokens are refreshed so the `active_organization` claim follows. It renders nothing without the extension or without organizations.
+- **`<OrganizationSwitcher>`** lists the user's organizations ([keycloak-orgs](https://github.com/p2-inc/keycloak-orgs)) and switches the active one; the tokens are refreshed so the `active_organization` claim follows. keycloak-orgs answers a switch with a token set of its own; the SDK keeps its own tokens and revokes the refresh token of that set. It renders nothing without the extension or without organizations.
 
 Keycloak sends message keys instead of text for profile labels, credential types and validation errors (`${firstName}`, `otp-display-name`, `error-invalid-email`). The widgets resolve them through `strings.messages` (English defaults for Keycloak's common keys; an unknown key reads as words). Add your realm's custom attributes there, or translate the whole catalog.
 
@@ -228,6 +228,8 @@ step = await flow.respond({ kind: 'username', username: 'alice' }, step.challeng
 ```
 
 `new LoginController(kc, { onResult })` adds the UI behavior (which challenge to show, push polling, passkey autofill, the popup) for any framework; subscribe to it like a store.
+
+A login that Keycloak ends with an error (`access_denied` for a user outside the client's organizations, an expired session…) finishes with `{ kind: 'failed', error }`. The components show the message (the server's `error_description` when it sends one) with a "Try again" button; in your own UI, `failureMessage(strings, state.phase)` gives the text and `controller.restart()` starts the login over.
 
 ### Vue
 
