@@ -577,6 +577,36 @@ export function RegistrationChallenge({ challenge, strings, isSubmitting, submit
   );
 }
 
+/** Organization choice (keycloak-orgs, spec/03 §4.20): asked when the user belongs to several. */
+export function OrganizationSelectChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps<'organization_select'>) {
+  const p = challenge.params;
+  const [selected, setSelected] = useState(p.activeId ?? p.organizations[0]?.id ?? '');
+  const name = `kc${useId().replace(/:/g, '')}-organization`;
+  const error = challengeError(strings, challenge);
+  return (
+    <ChallengeForm type="organization_select" onSubmit={() => submit({ kind: 'organizationSelect', organizationId: selected })}>
+      <Description>{strings.chooseOrganizationSubtitle}</Description>
+      <fieldset className="grid gap-2" disabled={isSubmitting} aria-invalid={error ? true : undefined}>
+        <legend className="mb-2 text-sm leading-none font-medium">{challenge.label ?? strings.chooseOrganization}</legend>
+        {p.organizations.map((o) => (
+          <Label
+            key={o.id}
+            data-kc-organization={o.id}
+            className={cn('rounded-md border px-3 py-2.5 font-normal', selected === o.id && 'border-primary bg-accent')}
+          >
+            <input type="radio" className="accent-primary size-4" name={name} value={o.id} checked={selected === o.id} onChange={() => setSelected(o.id)} />
+            {o.displayName ?? o.name}
+          </Label>
+        ))}
+      </fieldset>
+      {error && <ErrorText>{error}</ErrorText>}
+      <SubmitButton busy={isSubmitting} disabled={isSubmitting || selected === ''}>
+        {strings.continue}
+      </SubmitButton>
+    </ChallengeForm>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -607,6 +637,7 @@ export const challengeComponents: ChallengeComponents = {
   pin: PinChallenge,
   pin_setup: PinSetupChallenge,
   registration: RegistrationChallenge,
+  organization_select: OrganizationSelectChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };

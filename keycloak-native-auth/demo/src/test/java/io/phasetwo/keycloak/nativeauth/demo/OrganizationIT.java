@@ -66,6 +66,7 @@ class OrganizationIT {
 
   @AfterAll
   static void cleanUp() {
+    if (acme == null) return; // setup was skipped (Keycloak older than 26.6), so nothing to remove
     for (String user : List.of("olga", "omar", "otto")) {
       given().auth().oauth2(adminToken()).delete(adminRealmUrl() + "/users/" + Admin.userId(user)).then().statusCode(204);
     }
