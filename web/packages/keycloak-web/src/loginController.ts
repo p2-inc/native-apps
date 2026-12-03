@@ -54,6 +54,8 @@ export interface LoginControllerOptions {
   passkeyAutofill?: boolean;
   /** Poll a pending push approval on its `poll_interval`. Default `true`. */
   pollPush?: boolean;
+  /** Poll an emailed sign-in link on its `poll_interval` until it is opened (spec/03 §4.21). Default `true`. */
+  pollMagicLink?: boolean;
   /** Store the credentials in the `CredentialsManager` once authorized. Default `true`. */
   storeCredentials?: boolean;
   /** Called once with the outcome. */
@@ -292,7 +294,7 @@ export class LoginController {
     }
   }
 
-  /** Side effects of the challenge now on screen: passkey prompt or autofill, push polling. */
+  /** Side effects of the challenge now on screen: passkey prompt or autofill, push and magic link polling. */
   private afterShow(): void {
     const phase = this.stateValue.phase;
     if (phase.kind !== 'challenges') return;
@@ -312,6 +314,12 @@ export class LoginController {
       this.pushTimer = setTimeout(() => {
         this.pushTimer = undefined;
         void this.perform(() => this.requireFlow().respond({ kind: 'pushPoll' }, selected), true);
+      }, selected.params.pollInterval * 1000);
+    }
+    if ((this.options.pollMagicLink ?? true) && selected.type === 'magic_link' && selected.params.isPending) {
+      this.pushTimer = setTimeout(() => {
+        this.pushTimer = undefined;
+        void this.perform(() => this.requireFlow().respond({ kind: 'magicLinkPoll' }, selected), true);
       }, selected.params.pollInterval * 1000);
     }
   }

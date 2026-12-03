@@ -432,6 +432,30 @@ function organizationSelect(ctx: ChallengeContext<'organization_select'>): Templ
   ]);
 }
 
+/**
+ * Approve the sign-in from an emailed link (spec/03 §4.21): send the link, then wait while the
+ * controller polls; opening the link on any device continues the sign-in here.
+ */
+function magicLink(ctx: ChallengeContext<'magic_link'>): TemplateResult {
+  const { challenge, strings, isSubmitting } = ctx;
+  const p = challenge.params;
+  const wait = ctx.countdown(p.resendAllowedAt);
+  const destination = p.emailMasked ?? strings.yourEmail;
+  return html`<div data-kc-part="form" data-kc-challenge="magic_link" data-kc-status=${p.isPending ? 'pending' : 'idle'}>
+    ${description(p.sent ? strings.magicLinkSent(destination) : strings.magicLinkCanSend(destination))}
+    ${p.isPending ? html`<p data-kc-part="status" aria-live="polite">${strings.magicLinkWaiting}</p>` : nothing}
+    ${errorLine(challenge.error ? challengeError(strings, challenge) : undefined)}
+    <button
+      data-kc-part=${p.isPending ? 'secondary' : 'submit'}
+      type="button"
+      ?disabled=${isSubmitting || wait > 0}
+      @click=${() => void ctx.submit({ kind: 'magicLinkSend' })}
+    >
+      ${wait > 0 ? strings.sendAnotherLinkIn(wait) : p.isPending ? strings.sendAnotherLink : strings.sendLink}
+    </button>
+  </div>`;
+}
+
 /** New-user registration (spec/22 phase 3): the realm's user-profile fields, then the password. */
 function registration(ctx: ChallengeContext<'registration'>): TemplateResult {
   const { challenge, strings, isSubmitting } = ctx;
@@ -530,6 +554,7 @@ export const defaultChallengeRenderers: ChallengeRenderers = {
   pin_setup: pinSetup,
   registration,
   organization_select: organizationSelect,
+  magic_link: magicLink,
   select: unsupported,
   unknown: unsupported,
 };
