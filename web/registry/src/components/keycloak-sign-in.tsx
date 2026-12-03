@@ -1,13 +1,16 @@
 import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { CircleAlertIcon, ExternalLinkIcon, Loader2Icon } from 'lucide-react';
+import { CircleAlertIcon, ExternalLinkIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react';
 import {
   alternativeChallenges,
   errorMessage,
+  failureMessage,
+  showsAccountLinks,
   type Challenge,
   type ChallengeAnswer,
   type LoginControllerOptions,
   type LoginParameters,
   type LoginResult,
+  type LoginState,
   type LoginStrings,
   type StepUpRequest,
 } from '@p2-inc/keycloak-web';
@@ -42,8 +45,8 @@ export interface LoginCardProps {
   showCancel?: boolean;
   /** Render the content without the card around it (inside a dialog, or your own layout). */
   bare?: boolean;
-  /** Rendered under the card's content, e.g. links to other views. */
-  footer?: ReactNode;
+  /** Rendered under the card's content, e.g. links to other views; a function receives the login state. */
+  footer?: ReactNode | ((state: LoginState) => ReactNode);
   className?: string;
 }
 
@@ -85,6 +88,7 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
     alternatives = alternativeChallenges(phase);
   }
   const name = phase.kind === 'challenges' ? (phase.context.displayName ?? phase.context.username) : undefined;
+  const failure = failureMessage(strings, phase);
   const showCancel = (props.showCancel ?? props.options.mode?.kind !== 'login') && phase.kind !== 'finished' && !(phase.kind === 'challenges' && phase.selected.skippable);
 
   const content = (
@@ -100,6 +104,18 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
           <Loader2Icon className="size-4 animate-spin" />
           {strings.contactingServer}
         </p>
+      )}
+      {failure !== undefined && (
+        <>
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
+          <Button type="button" className="w-full" data-kc-action="retry" onClick={() => void controller.restart()}>
+            <RotateCcwIcon />
+            {strings.retry}
+          </Button>
+        </>
       )}
       {challengeView}
       {phase.kind === 'redirectToWeb' && (
@@ -134,6 +150,7 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
   );
   const title = props.title ?? strings.signIn;
   const description = name ? strings.signingInAs(name) : undefined;
+  const footer = typeof props.footer === 'function' ? props.footer(state) : props.footer;
 
   if (props.bare) {
     return (
@@ -141,7 +158,7 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
         {props.title !== null && <h2 className="text-lg leading-none font-semibold">{title}</h2>}
         {description && <p className="text-muted-foreground -mt-2 text-sm">{description}</p>}
         {content}
-        {props.footer}
+        {footer}
       </div>
     );
   }
@@ -152,7 +169,7 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent>{content}</CardContent>
-      {props.footer && <CardFooter className="flex-col gap-2">{props.footer}</CardFooter>}
+      {footer && <CardFooter className="flex-col gap-2">{footer}</CardFooter>}
     </Card>
   );
 }
@@ -176,13 +193,15 @@ export function SignIn({ links = true, parameters, ...props }: SignInProps) {
       {label}
     </Button>
   );
-  const footer = links ? (
-    <div className="text-muted-foreground flex w-full flex-wrap justify-between gap-2 text-sm">
-      {mode === 'login' && flows.includes('reset_credentials') && link(strings.forgotPassword, 'resetPassword')}
-      {mode === 'login' && flows.includes('registration') && link(strings.createAccount, 'registration')}
-      {mode !== 'login' && link(strings.backToSignIn, 'login')}
-    </div>
-  ) : undefined;
+  // On the screens that identify the user; not while choosing an organization or waiting for a link.
+  const footer = (state: LoginState) =>
+    links && (mode !== 'login' || showsAccountLinks(state.phase)) ? (
+      <div className="text-muted-foreground flex w-full flex-wrap justify-between gap-2 text-sm">
+        {mode === 'login' && flows.includes('reset_credentials') && link(strings.forgotPassword, 'resetPassword')}
+        {mode === 'login' && flows.includes('registration') && link(strings.createAccount, 'registration')}
+        {mode !== 'login' && link(strings.backToSignIn, 'login')}
+      </div>
+    ) : undefined;
   const title = mode === 'registration' ? strings.signUpTitle : mode === 'resetPassword' ? strings.resetPasswordTitle : props.title;
   return <LoginCard key={mode} {...props} title={title} showCancel={false} footer={footer} options={{ mode: { kind: mode, ...withParameters(parameters) } }} />;
 }

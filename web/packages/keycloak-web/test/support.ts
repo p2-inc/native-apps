@@ -251,7 +251,14 @@ export interface Harness {
 export function replay(
   names: string[],
   clientId: string,
-  options: { seqs?: number[]; range?: [number, number]; presenter?: WebAuthenticationPresenter; metadataFrom?: string } = {}
+  options: {
+    seqs?: number[];
+    range?: [number, number];
+    presenter?: WebAuthenticationPresenter;
+    metadataFrom?: string;
+    /** Answers requests the transcript did not record (it returns `undefined` for the others). */
+    intercept?: (request: HttpRequest) => HttpResponse | undefined;
+  } = {}
 ): Harness {
   const metadata = loadTranscript(options.metadataFrom ?? METADATA);
   const transcripts = names.map(loadTranscript);
@@ -264,10 +271,11 @@ export function replay(
   const transport = new MockTransport(exchanges);
   const passkeys = new MockPasskeyPlatform();
   const store = new MemoryStore();
+  const intercept = options.intercept;
   const kc = KeycloakWeb.configure({
     issuer: `${metadata.base_url}/realms/demo`,
     clientId,
-    transport,
+    transport: intercept === undefined ? transport : { send: async (r) => intercept(r) ?? transport.send(r) },
     storage: store,
     passkeyPlatform: passkeys,
     ...(options.presenter !== undefined && { webPresenter: options.presenter }),

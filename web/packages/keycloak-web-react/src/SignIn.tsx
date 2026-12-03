@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import {
   alternativeChallenges,
   errorMessage,
+  failureMessage,
+  showsAccountLinks,
   type Challenge,
   type ChallengeAnswer,
   type LoginControllerOptions,
@@ -87,9 +89,13 @@ export function SignIn(props: SignInProps) {
       : { mode: { kind: mode, ...(parameters && { parameters }) } };
   const title = mode === 'registration' ? strings.signUpTitle : mode === 'resetPassword' ? strings.resetPasswordTitle : props.title;
   return (
-    <>
-      <LoginView key={mode} {...props} title={title} showCancel={false} options={options} />
-      {links && (
+    <LoginView
+      key={mode}
+      {...props}
+      title={title}
+      showCancel={false}
+      options={options}
+      after={(state) => links && (mode !== 'login' || showsAccountLinks(state.phase)) && (
         <div data-kc-part="links">
           {mode === 'login' && flows.includes('reset_credentials') && (
             <button data-kc-part="link" data-kc-link="reset-password" type="button" onClick={() => setMode('resetPassword')}>
@@ -108,7 +114,7 @@ export function SignIn(props: SignInProps) {
           )}
         </div>
       )}
-    </>
+    />
   );
 }
 
@@ -164,7 +170,7 @@ export function RequiredAction(props: LoginViewProps & { alias: string; paramete
   );
 }
 
-function LoginView(props: LoginViewProps & { options: LoginControllerOptions }) {
+function LoginView(props: LoginViewProps & { options: LoginControllerOptions; after?: (state: LoginState) => ReactNode }) {
   const context = useKeycloakContext();
   const strings = useMemo(() => ({ ...context.strings, ...props.strings }), [context.strings, props.strings]);
   const login = useLogin({
@@ -202,44 +208,65 @@ function LoginView(props: LoginViewProps & { options: LoginControllerOptions }) 
     );
     alternatives = alternativeChallenges(phase);
   }
-  if (props.render) return <>{props.render({ ...login, strings, challengeView, alternatives })}</>;
+  if (props.render) {
+    return (
+      <>
+        {props.render({ ...login, strings, challengeView, alternatives })}
+        {props.after?.(state)}
+      </>
+    );
+  }
 
   const showCancel = props.showCancel ?? props.options.mode?.kind !== 'login';
+  const failure = failureMessage(strings, phase);
   return (
-    <div data-kc-root="" data-kc-phase={phase.kind} data-kc-submitting={state.isSubmitting ? '' : undefined} className={props.className} aria-busy={state.isSubmitting}>
-      <Header state={state} strings={strings} title={props.title} />
-      {state.messageCode && (
-        <p data-kc-part="message" role="alert">
-          {errorMessage(strings, state.messageCode, state.message)}
-        </p>
-      )}
-      {phase.kind === 'starting' && <p data-kc-part="status">{strings.contactingServer}</p>}
-      {challengeView}
-      {phase.kind === 'redirectToWeb' && (
-        <div data-kc-part="form" data-kc-challenge="redirect_to_web">
-          <p data-kc-part="description">{strings.completeInPopup}</p>
-          <button data-kc-part="submit" type="button" disabled={state.isSubmitting} onClick={() => void controller.openBrowser()}>
-            {strings.openWindow}
-          </button>
-        </div>
-      )}
-      {alternatives.length > 0 && (
-        <div data-kc-part="alternatives" role="group" aria-label={strings.tryAnotherWay}>
-          <p data-kc-part="alternatives-title">{strings.tryAnotherWay}</p>
-          {alternatives.map((c) => (
-            <button key={`${c.id}:${c.wireType}`} data-kc-part="alternative" data-kc-challenge={c.wireType} type="button" disabled={state.isSubmitting} onClick={() => controller.select(c)}>
-              {c.label ?? strings.alternative(c.wireType)}
+    <>
+      <div data-kc-root="" data-kc-phase={phase.kind} data-kc-submitting={state.isSubmitting ? '' : undefined} className={props.className} aria-busy={state.isSubmitting}>
+        <Header state={state} strings={strings} title={props.title} />
+        {state.messageCode && (
+          <p data-kc-part="message" role="alert">
+            {errorMessage(strings, state.messageCode, state.message)}
+          </p>
+        )}
+        {phase.kind === 'starting' && <p data-kc-part="status">{strings.contactingServer}</p>}
+        {failure !== undefined && (
+          <div data-kc-part="failure">
+            <p data-kc-part="message" role="alert">
+              {failure}
+            </p>
+            <button data-kc-part="submit" data-kc-action="retry" type="button" onClick={() => void controller.restart()}>
+              {strings.retry}
             </button>
-          ))}
-        </div>
-      )}
-      {/* A skippable required action has its own "Not now"/"Cancel": don't show a second one. */}
-      {showCancel && phase.kind !== 'finished' && !(phase.kind === 'challenges' && phase.selected.skippable) && (
-        <button data-kc-part="cancel" type="button" onClick={() => void controller.cancel()}>
-          {strings.cancel}
-        </button>
-      )}
-    </div>
+          </div>
+        )}
+        {challengeView}
+        {phase.kind === 'redirectToWeb' && (
+          <div data-kc-part="form" data-kc-challenge="redirect_to_web">
+            <p data-kc-part="description">{strings.completeInPopup}</p>
+            <button data-kc-part="submit" type="button" disabled={state.isSubmitting} onClick={() => void controller.openBrowser()}>
+              {strings.openWindow}
+            </button>
+          </div>
+        )}
+        {alternatives.length > 0 && (
+          <div data-kc-part="alternatives" role="group" aria-label={strings.tryAnotherWay}>
+            <p data-kc-part="alternatives-title">{strings.tryAnotherWay}</p>
+            {alternatives.map((c) => (
+              <button key={`${c.id}:${c.wireType}`} data-kc-part="alternative" data-kc-challenge={c.wireType} type="button" disabled={state.isSubmitting} onClick={() => controller.select(c)}>
+                {c.label ?? strings.alternative(c.wireType)}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* A skippable required action has its own "Not now"/"Cancel": don't show a second one. */}
+        {showCancel && phase.kind !== 'finished' && !(phase.kind === 'challenges' && phase.selected.skippable) && (
+          <button data-kc-part="cancel" type="button" onClick={() => void controller.cancel()}>
+            {strings.cancel}
+          </button>
+        )}
+      </div>
+      {props.after?.(state)}
+    </>
   );
 }
 

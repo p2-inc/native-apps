@@ -295,7 +295,9 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "native-auth.enabled": "true",
-        "native-auth.flow-alias": "native-org"
+        "native-auth.flow-alias": "native-org",
+        "post.logout.redirect.uris": "+",
+        "native-auth.web-fallback-redirect-uri": "http://localhost:5173/callback.html"
       },
       "protocolMappers": [
         {
@@ -336,7 +338,9 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "native-auth.enabled": "true",
-        "native-auth.flow-alias": "native-magic-link"
+        "native-auth.flow-alias": "native-magic-link",
+        "post.logout.redirect.uris": "+",
+        "native-auth.web-fallback-redirect-uri": "http://localhost:5173/callback.html"
       }
     }
   ],

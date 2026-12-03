@@ -19,4 +19,14 @@ npm run build
 npm run dev --workspace keycloak-web-demo   # http://localhost:5173, needs `docker compose up` in keycloak-native-auth/demo
 ```
 
+Start the demo realm from a clean state: Keycloak imports `realm-export/demo-realm.json` only into an empty database, and a stopped postgres container keeps the realm of an earlier run.
+
+```bash
+cd ../keycloak-native-auth/demo
+docker compose down -v   # removes the old containers and volumes, so the current realm export is imported
+docker compose up
+```
+
+The demo pages sign in with the `demo-web` client; `VITE_KEYCLOAK_CLIENT_ID` picks another one, such as `demo-native-org` (organization selection) or `demo-native-magic-link` (magic link). On every page, `?prompt=select_account` and `?account_hint=<organization id>` in the URL are passed to the sign-in, e.g. http://localhost:5173/?prompt=select_account with `VITE_KEYCLOAK_CLIENT_ID=demo-native-org`.
+
 Guide: [docs/web-integration.md](../docs/web-integration.md).

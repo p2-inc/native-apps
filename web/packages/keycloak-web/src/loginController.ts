@@ -58,7 +58,7 @@ export interface LoginControllerOptions {
   pollMagicLink?: boolean;
   /** Store the credentials in the `CredentialsManager` once authorized. Default `true`. */
   storeCredentials?: boolean;
-  /** Called once with the outcome. */
+  /** Called once with the outcome (again after `restart()`). */
   onResult?: (result: LoginResult) => void;
 }
 
@@ -206,6 +206,21 @@ export class LoginController {
       // Best effort.
     }
     this.finish({ kind: 'cancelled' });
+  }
+
+  /**
+   * Starts a login that failed or was cancelled over, with the same options ("Try again"). Does
+   * nothing while the flow runs or once it is authorized.
+   */
+  restart(): Promise<void> {
+    const phase = this.stateValue.phase;
+    if (phase.kind !== 'finished' || phase.result.kind === 'authorized') return Promise.resolve();
+    this.stopTimers();
+    this.flowValue = undefined;
+    this.started = false;
+    this.done = false;
+    this.update({ phase: { kind: 'starting' }, message: undefined, messageCode: undefined });
+    return this.start();
   }
 
   /** Stops timers and the autofill request (component unmount). Does not cancel the flow. */

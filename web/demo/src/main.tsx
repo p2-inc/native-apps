@@ -13,6 +13,7 @@ import {
   StepUpBoundary,
   useKeycloak,
 } from '@p2-inc/keycloak-web-react';
+import { urlLoginParameters } from './parameters';
 import './styles.css';
 
 // The demo realm (keycloak-native-auth/demo): `docker compose up` serves it on :8080, with the
@@ -39,7 +40,7 @@ function Home() {
   if (!isAuthenticated) {
     return (
       <section className="card">
-        <SignIn title="Sign in to the demo" />
+        <SignIn title="Sign in to the demo" parameters={urlLoginParameters()} />
         <p className="muted small">
           Try <code>alice</code> / <code>alice-password</code> (TOTP), <code>bob</code> / <code>bob-password</code>, or{' '}
           <code>carol</code>, who must update her password.

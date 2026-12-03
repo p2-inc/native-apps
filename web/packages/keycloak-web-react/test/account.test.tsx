@@ -131,7 +131,15 @@ describe('keycloakMessage', () => {
 
 describe('<OrganizationSwitcher>', () => {
   it('lists olga’s organizations, switches the active one and refreshes the tokens', async () => {
-    const { kc, transport, transcripts } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], 'demo-native-org');
+    // The client revokes the token set the switch endpoint returns (not recorded in the transcript).
+    const revoked: string[] = [];
+    const { kc, transport, transcripts } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], 'demo-native-org', {
+      intercept: (r) => {
+        if (!r.url.endsWith('/protocol/openid-connect/revoke')) return undefined;
+        revoked.push(r.body ?? '');
+        return { status: 200, headers: {}, body: '' };
+      },
+    });
     const hint = transcripts[0]!.exchanges[0]!.request.form?.account_hint as string;
     const flow = await kc.authentication().startLogin({ scope: 'openid profile', deviceName: 'OrganizationIT', accountHint: hint });
     let step = await flow.start();
@@ -158,5 +166,6 @@ describe('<OrganizationSwitcher>', () => {
     await waitFor(() => expect(transport.remaining).toBe(0));
     await waitFor(() => expect(select.value).toBe(globex));
     expect((accessTokenClaims(kc.credentialsManager().snapshot!)?.active_organization as { name?: string }).name).toBe('globex');
+    expect(revoked).toHaveLength(1);
   });
 });

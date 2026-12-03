@@ -1,14 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { LoginController, type KeycloakWeb, type LoginResult } from '@p2-inc/keycloak-web';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LoginController, defaultLoginStrings, parseChallenge, type ChallengeOf, type KeycloakWeb, type LoginResult } from '@p2-inc/keycloak-web';
 import { KeycloakProvider, useKeycloak } from '@p2-inc/keycloak-web-react';
 import { Credentials, Profile } from '@/components/keycloak-account';
+import { OtpChallenge } from '@/components/keycloak-challenges';
 import { SignIn } from '@/components/keycloak-sign-in';
 import { DEMO, IT_PARAMETERS, replay } from '../../packages/keycloak-web/test/support';
 
 // The registry's styled copies against the same recorded Keycloak exchanges as the React package.
 
 afterEach(cleanup);
+
+const ORG_METADATA = 'OrganizationIT.metadataAdvertisesOrganizationSelect';
 
 function type(label: RegExp | string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -128,14 +131,15 @@ describe('registry <Credentials>', () => {
 });
 
 describe('registry organization_select', () => {
-  it('lists olga’s organizations as radios, one chosen, after username and password', async () => {
-    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3] });
+  it('lists olga’s organizations as radios, one chosen, after username and password, without the account links', async () => {
+    const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3], metadataFrom: ORG_METADATA });
     render(
       <KeycloakProvider kc={kc}>
-        <SignIn links={false} parameters={{ scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' }} />
+        <SignIn parameters={{ scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' }} />
       </KeycloakProvider>
     );
     await screen.findByLabelText(/username/i);
+    expect(await screen.findByRole('button', { name: 'Forgot password?' })).toBeTruthy();
     type(/username/i, 'olga');
     await act(async () => submit());
     await screen.findByLabelText(/^password$/i);
@@ -146,24 +150,55 @@ describe('registry organization_select', () => {
     expect(radios.map((r) => r.parentElement!.textContent).sort()).toEqual(['Acme Inc.', 'Globex Corporation']);
     expect(radios.filter((r) => r.checked)).toHaveLength(1);
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Forgot password?' })).toBeNull();
+  });
+
+  it('shows why a login was refused and starts over with "Try again"', async () => {
+    // otto has no organization: refused after his password. Recorded twice: the attempt and the retry.
+    const { kc, transport } = replay(['OrganizationIT.ottoHasNoOrganization', 'OrganizationIT.ottoHasNoOrganization'], 'demo-native-org', {
+      metadataFrom: ORG_METADATA,
+    });
+    const results: LoginResult[] = [];
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn parameters={{ scope: 'openid profile', deviceName: 'OrganizationIT', prompt: 'select_account' }} onResult={(r) => results.push(r)} />
+      </KeycloakProvider>
+    );
+    const attempt = async () => {
+      await screen.findByLabelText(/username/i);
+      type(/username/i, 'otto');
+      await act(async () => submit());
+      await screen.findByLabelText(/^password$/i);
+      type(/^password$/i, 'org-password');
+      await act(async () => submit());
+    };
+    await attempt();
+    expect((await screen.findByRole('alert')).textContent).toBe('The user is not a member of any organization');
+    expect(screen.queryByRole('button', { name: 'Forgot password?' })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    await attempt();
+    await screen.findByRole('alert');
+    expect(results.map((r) => r.kind)).toEqual(['failed', 'failed']);
+    expect(transport.remaining).toBe(0);
   });
 });
 
 describe('registry magic_link', () => {
-  it('offers the link next to the password, sends it and waits for it to be opened', async () => {
+  it('offers the link next to the password, sends it and waits for it to be opened, without the account links', async () => {
     const { kc, transport } = replay(['MagicLinkIT.bobSignsInWithTheEmailedLink'], 'demo-native-magic-link', {
       range: [1, 3],
       metadataFrom: 'MagicLinkIT.metadataAdvertisesMagicLink',
     });
     render(
       <KeycloakProvider kc={kc}>
-        <SignIn links={false} parameters={{ scope: 'openid profile', deviceName: 'NativeAuthIT' }} />
+        <SignIn parameters={{ scope: 'openid profile', deviceName: 'NativeAuthIT' }} />
       </KeycloakProvider>
     );
     await screen.findByLabelText(/username/i);
     type(/username/i, 'bob');
     await act(async () => submit());
     await screen.findByLabelText(/^password$/i);
+    expect(await screen.findByRole('button', { name: 'Forgot password?' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }));
     expect(await screen.findByText('We can email a sign-in link to b***@example.com.')).toBeTruthy();
@@ -172,6 +207,43 @@ describe('registry magic_link', () => {
     expect(await screen.findByText(/We emailed a sign-in link to b\*\*\*@example\.com/)).toBeTruthy();
     expect(screen.getByText('Waiting for you to open the link…')).toBeTruthy();
     expect(document.querySelector('[data-kc-challenge="magic_link"]')?.getAttribute('data-kc-status')).toBe('pending');
+    expect(screen.queryByRole('button', { name: 'Forgot password?' })).toBeNull();
     expect(transport.remaining).toBe(0);
+  });
+});
+
+describe('registry resend countdown', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts down from the cooldown the server sent, not from when the screen mounted', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const base = parseChallenge({
+      type: 'otp',
+      id: 'otp-email',
+      params: { channel: 'email', destination_masked: 'a***@example.com', digits: 6, sent: true },
+    }) as ChallengeOf<'otp'>;
+    const props = (resendAllowedAt: number | undefined) => {
+      const challenge = { ...base, params: { ...base.params, resendAllowedAt } } as ChallengeOf<'otp'>;
+      return {
+        challenge,
+        challenges: [challenge],
+        context: { stepUp: false, raw: {} },
+        controller: undefined as never,
+        strings: defaultLoginStrings,
+        isSubmitting: false,
+        submit: async () => {},
+      };
+    };
+    const view = render(<OtpChallenge {...props(undefined)} />);
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(9_000));
+    view.rerender(<OtpChallenge {...props(Date.now() + 5_000)} />);
+    expect(screen.getByRole('button', { name: 'Resend code in 5 s' })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole('button', { name: 'Resend code in 4 s' })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(4_000));
+    expect((screen.getByRole('button', { name: 'Resend code' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

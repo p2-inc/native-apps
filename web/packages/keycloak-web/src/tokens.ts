@@ -120,15 +120,19 @@ export class Tokens {
       : refreshed;
   }
 
-  /** RFC 7009 revocation. */
-  async revoke(token: string, tokenTypeHint = 'refresh_token'): Promise<void> {
+  /**
+   * RFC 7009 revocation. `withProof: false` revokes a token that is not DPoP-bound as a plain public
+   * client, without a proof.
+   */
+  async revoke(token: string, tokenTypeHint = 'refresh_token', withProof = true): Promise<void> {
     const response = await this.post(
       this.oidcEndpoint('revoke'),
       [
         ['client_id', this.clientId],
         ['token', token],
         ['token_type_hint', tokenTypeHint],
-      ]
+      ],
+      withProof
     );
     if (response.status < 200 || response.status > 299)
       throw NativeAuthError.fromResponse(response);

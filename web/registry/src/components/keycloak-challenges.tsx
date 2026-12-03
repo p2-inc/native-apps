@@ -125,13 +125,17 @@ function ErrorText({ children }: { children: ReactNode }) {
 
 /** Seconds until `instant` (epoch ms), ticking once a second. */
 export function useCountdown(instant: number | undefined): number {
-  const [now, setNow] = useState(() => Date.now());
+  // Read the clock on every render: a new instant counts from now, not from when the screen mounted.
+  const [, setTick] = useState(0);
   useEffect(() => {
-    if (millisUntil(instant, now) <= 0) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (millisUntil(instant) <= 0) return;
+    const timer = setInterval(() => {
+      setTick((t) => t + 1);
+      if (millisUntil(instant) <= 0) clearInterval(timer);
+    }, 1000);
     return () => clearInterval(timer);
-  }, [instant, now]);
-  return Math.ceil(millisUntil(instant, now) / 1000);
+  }, [instant]);
+  return Math.ceil(millisUntil(instant) / 1000);
 }
 
 const code = (digits: number) => ({ inputMode: 'numeric', maxLength: digits, autoComplete: 'one-time-code', inputClassName: 'tracking-widest' }) as const;

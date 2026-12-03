@@ -1,6 +1,6 @@
 /** Organization selection (spec/03 §4.20), replayed from OrganizationIT. */
 import { describe, expect, it } from 'vitest';
-import { LoginController, NativeAuthError, accessTokenClaims, parseMetadata, type LoginParameters } from '../src';
+import { LoginController, NativeAuthError, accessTokenClaims, decodeForm, parseMetadata, type HttpRequest, type LoginParameters, type LoginResult } from '../src';
 import { authorized, exchange, loadTranscript, replay, requireChallenge } from './support';
 
 const ORG_CLIENT = 'demo-native-org';
@@ -72,5 +72,83 @@ describe('organization_select', () => {
     await controller.submit({ kind: 'password', password: 'org-password' }, pick('password'));
     expect(pick('organization_select').type).toBe('organization_select');
     controller.dispose();
+  });
+
+  it('the controller shows a refused login as failed and starts over on restart()', async () => {
+    // The recorded refusal twice: the first attempt, then the one restart() starts.
+    const { kc, transport } = replay(['OrganizationIT.ottoHasNoOrganization', 'OrganizationIT.ottoHasNoOrganization'], ORG_CLIENT);
+    const results: LoginResult[] = [];
+    const controller = new LoginController(kc, {
+      mode: { kind: 'login', parameters: { ...PARAMETERS, prompt: 'select_account' } },
+      onResult: (r) => results.push(r),
+    });
+    const attempt = async () => {
+      const selected = () => {
+        const phase = controller.state.phase;
+        if (phase.kind !== 'challenges') throw new Error(`expected challenges, got ${phase.kind}`);
+        return phase.selected;
+      };
+      await controller.submit({ kind: 'username', username: 'otto' }, selected());
+      await controller.submit({ kind: 'password', password: 'org-password' }, selected());
+    };
+    await controller.start();
+    await attempt();
+    const phase = controller.state.phase;
+    expect(phase.kind === 'finished' && phase.result.kind === 'failed' && phase.result.error.errorDescription).toBe(
+      'The user is not a member of any organization'
+    );
+
+    await controller.restart();
+    expect(controller.state.phase.kind).toBe('challenges');
+    await attempt();
+    expect(results.map((r) => r.kind)).toEqual(['failed', 'failed']);
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('switching revokes the token set the switch endpoint returns and keeps the client’s own', async () => {
+    const t = loadTranscript('OrganizationIT.olgaSwitchesHerActiveOrganization');
+    const revoked: HttpRequest[] = [];
+    const { kc, transport } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], ORG_CLIENT, {
+      intercept: (r) => {
+        if (!r.url.endsWith('/protocol/openid-connect/revoke')) return undefined;
+        revoked.push(r);
+        return { status: 200, headers: {}, body: '' };
+      },
+    });
+    const hint = t.exchanges[0]!.request.form?.account_hint as string;
+    const { step } = await signIn(kc, 'olga', { accountHint: hint });
+    await kc.credentialsManager().store(authorized(step).credentials);
+    const organizations = kc.organizations();
+    await organizations.mine();
+    await organizations.activeId();
+    const globex = (exchange(t, 7).request.json as { id: string }).id;
+    await organizations.switchTo(globex);
+
+    const issued = (exchange(t, 7).response.json as { refresh_token: string }).refresh_token;
+    expect(revoked).toHaveLength(1);
+    const fields = Object.fromEntries(decodeForm(revoked[0]!.body ?? ''));
+    expect(fields).toEqual({ client_id: ORG_CLIENT, token: issued, token_type_hint: 'refresh_token' });
+    // Not DPoP-bound: no proof.
+    expect(revoked[0]!.headers.DPoP).toBeUndefined();
+    // The client refreshed its own tokens and never adopted the switch's.
+    expect(kc.credentialsManager().snapshot?.refreshToken).not.toBe(issued);
+    expect((accessTokenClaims(kc.credentialsManager().snapshot!)?.active_organization as { name?: string }).name).toBe('globex');
+    await organizations.mine();
+    await organizations.activeId();
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('a failed revoke does not fail the switch', async () => {
+    const t = loadTranscript('OrganizationIT.olgaSwitchesHerActiveOrganization');
+    const { kc } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], ORG_CLIENT, {
+      range: [1, 8],
+      intercept: (r) => (r.url.endsWith('/revoke') ? { status: 503, headers: {}, body: '' } : undefined),
+    });
+    const hint = t.exchanges[0]!.request.form?.account_hint as string;
+    const { step } = await signIn(kc, 'olga', { accountHint: hint });
+    await kc.credentialsManager().store(authorized(step).credentials);
+    await kc.organizations().mine();
+    await kc.organizations().activeId();
+    await expect(kc.organizations().switchTo((exchange(t, 7).request.json as { id: string }).id)).resolves.toBeUndefined();
   });
 });

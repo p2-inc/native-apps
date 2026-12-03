@@ -368,10 +368,23 @@ export class OrganizationsClient {
     return str(asObject(responseJson(response))?.id);
   }
 
-  /** Makes `id` the active organization and refreshes the tokens so the claim follows. */
+  /**
+   * Makes `id` the active organization and refreshes the tokens so the claim follows. keycloak-orgs
+   * answers the switch with a token set of its own (a separate session); the client never uses it and
+   * revokes its refresh token, best effort.
+   */
   async switchTo(id: string): Promise<void> {
     const response = await this.send('PUT', `${this.kc.issuer}/users/switch-organization`, JSON.stringify({ id }));
     if (response.status < 200 || response.status > 299) throw accountError(response);
+    const issued = str(asObject(responseJson(response))?.refresh_token);
+    if (issued !== undefined) {
+      try {
+        // Not DPoP-bound: revoked as a public client, without a proof.
+        await this.kc.tokens.revoke(issued, 'refresh_token', false);
+      } catch {
+        // The switch succeeded; a failed revoke leaves a session that expires on its own.
+      }
+    }
     const manager = this.kc.credentialsManager();
     const current = manager.snapshot;
     if (current !== undefined) {

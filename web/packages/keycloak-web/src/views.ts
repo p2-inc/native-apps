@@ -19,6 +19,25 @@ export function challengeError(strings: LoginStrings, challenge: Challenge): str
   return base;
 }
 
+/** What to show when the login ended with an error (the server's `error_description` when it sent one); `undefined` otherwise. */
+export function failureMessage(strings: LoginStrings, phase: LoginPhase): string | undefined {
+  if (phase.kind !== 'finished' || phase.result.kind !== 'failed') return undefined;
+  const error = phase.result.error;
+  return errorMessage(strings, error.code, error.errorDescription);
+}
+
+/**
+ * Whether "Forgot password?" and "Create an account" belong on this screen: while the flow starts
+ * and on the screens that identify the user (username, password, passkey), not on later steps such
+ * as choosing an organization or waiting for an emailed link.
+ */
+export function showsAccountLinks(phase: LoginPhase): boolean {
+  if (phase.kind === 'starting') return true;
+  return phase.kind === 'challenges' && ACCOUNT_LINK_TYPES.has(phase.selected.type);
+}
+
+const ACCOUNT_LINK_TYPES: ReadonlySet<string> = new Set(['username', 'password', 'passkey']);
+
 /** The other entries of the set ("Try another way"): supported ones, without the passkey a username field already offers. */
 export function alternativeChallenges(phase: LoginPhase): Challenge[] {
   if (phase.kind !== 'challenges') return [];
