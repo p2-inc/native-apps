@@ -131,7 +131,7 @@ describe('organization_select', () => {
       <OrganizationSelectChallenge
         challenge={challenge}
         challenges={[challenge]}
-        context={{}}
+        context={{ stepUp: false, raw: {} }}
         controller={undefined as never}
         strings={defaultLoginStrings}
         isSubmitting={false}
