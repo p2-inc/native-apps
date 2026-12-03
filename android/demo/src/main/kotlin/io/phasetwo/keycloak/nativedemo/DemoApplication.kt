@@ -98,6 +98,8 @@ data class DemoConfig(
   val stepUpClientId: String,
   val otpClientId: String,
   val pinClientId: String,
+  /** Organization selection (spec/03 §4.20): logins send `prompt=select_account`. */
+  val orgClientId: String,
   /** The step-up demo API (S6): `GET /transfer` demands acr 2. */
   val resourceServer: URI,
   /** Needed when the realm's passkey RP ID (a tunnel host) is not the issuer host. */
@@ -114,6 +116,7 @@ data class DemoConfig(
       stepUpClientId = BuildConfig.STEP_UP_CLIENT_ID,
       otpClientId = BuildConfig.OTP_CLIENT_ID,
       pinClientId = BuildConfig.PIN_CLIENT_ID,
+      orgClientId = BuildConfig.ORG_CLIENT_ID,
       resourceServer = URI(BuildConfig.RESOURCE_SERVER),
       allowRpIdMismatch = BuildConfig.ALLOW_RP_ID_MISMATCH,
       deviceName = BuildConfig.DEVICE_NAME,
@@ -134,6 +137,7 @@ data class DemoConfig(
           stepUpClientId = prefs.getString("stepUpClientId", null) ?: defaults.stepUpClientId,
           otpClientId = prefs.getString("otpClientId", null) ?: defaults.otpClientId,
           pinClientId = prefs.getString("pinClientId", null) ?: defaults.pinClientId,
+          orgClientId = prefs.getString("orgClientId", null) ?: defaults.orgClientId,
           resourceServer = URI(prefs.getString("resourceServer", null) ?: defaults.resourceServer.toString()),
         )
       }.getOrDefault(defaults)
@@ -186,6 +190,7 @@ data class DemoConfig(
       .putString("stepUpClientId", stepUpClientId)
       .putString("otpClientId", otpClientId)
       .putString("pinClientId", pinClientId)
+      .putString("orgClientId", orgClientId)
       .putString("resourceServer", resourceServer.toString())
       .apply()
   }
