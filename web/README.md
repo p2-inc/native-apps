@@ -7,6 +7,7 @@ Sign users in to Keycloak from a single-page app with the app's own screens, ove
 | [`packages/keycloak-web`](packages/keycloak-web) | `@p2-inc/keycloak-web` | Framework-free core: the login flow, tokens and DPoP, passkeys, the popup fallback, step-up for `fetch`, and `LoginController` for any UI |
 | [`packages/keycloak-web-react`](packages/keycloak-web-react) | `@p2-inc/keycloak-web-react` | Hooks and unstyled React components (`<SignIn>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, the account widgets) |
 | [`packages/keycloak-elements`](packages/keycloak-elements) | `@p2-inc/keycloak-elements` | Web components with a styled default (`<kc-sign-in>`, `<kc-profile>`, `<kc-credentials>`…) and a script-tag bundle |
+| [`packages/keycloak-web-vue`](packages/keycloak-web-vue) | `@p2-inc/keycloak-web-vue` | Reactive auth state for Vue 3 (`createKeycloak` plugin, `useKeycloak()` composable); no UI, pair it with the web components |
 | [`registry`](registry) | (shadcn registry) | Styled copies of the React components for shadcn/ui apps, installed with `npx shadcn add` |
 | [`demo`](demo) | (private) | Vite app against the compose demo realm (`/` React, `/elements.html` web components, `/shadcn.html` the shadcn registry) |
 

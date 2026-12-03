@@ -1,10 +1,10 @@
 {
   "name": "keycloak-web-workspace",
   "private": true,
-  "description": "The web SDK (spec/22): @p2-inc/keycloak-web, @p2-inc/keycloak-web-react, @p2-inc/keycloak-elements, the shadcn registry and the demo app",
+  "description": "The web SDK (spec/22): @p2-inc/keycloak-web, @p2-inc/keycloak-web-react, @p2-inc/keycloak-elements, @p2-inc/keycloak-web-vue, the shadcn registry and the demo app",
   "workspaces": ["packages/*", "registry", "demo"],
   "scripts": {
-    "build": "npm run build -w @p2-inc/keycloak-web -w @p2-inc/keycloak-web-react -w @p2-inc/keycloak-elements -w keycloak-web-registry -w keycloak-web-demo",
+    "build": "npm run build -w @p2-inc/keycloak-web -w @p2-inc/keycloak-web-react -w @p2-inc/keycloak-elements -w @p2-inc/keycloak-web-vue -w keycloak-web-registry -w keycloak-web-demo",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },
