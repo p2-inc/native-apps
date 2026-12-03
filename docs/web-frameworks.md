@@ -79,6 +79,8 @@ function onResult(event: CustomEvent<LoginResult>) {
 </template>
 ```
 
+Instead of the `shallowRef` above, `@p2-inc/keycloak-web-vue` gives every component the auth state: `app.use(createKeycloak(kc))`, then `const { isAuthenticated, user, signOut } = useKeycloak()` with reactive refs ([README](../web/packages/keycloak-web-vue/README.md)).
+
 In a Nuxt app, render the elements on the client only (`<ClientOnly>`, or a `.client.vue` component) and call `configure()` in a client plugin (`plugins/keycloak.client.ts`).
 
 ## Angular
