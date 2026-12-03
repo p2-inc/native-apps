@@ -344,7 +344,7 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
-      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React, web components and the shadcn registry in jsdom)
+      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React, Vue, web components and the shadcn registry in jsdom)
         run: npm test
       - name: Build the packages, the shadcn registry and the demo app
         run: npm run build

@@ -34,6 +34,8 @@ For passkeys, add your app's origin to **Authentication → Policies → Webauth
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-react
 # or, for web components with a styled default:
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-elements
+# Vue: reactive auth state, with the web components for the UI:
+npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-vue @p2-inc/keycloak-elements
 ```
 
 For shadcn/ui apps, see [With shadcn/ui](#with-shadcnui).
@@ -222,6 +224,10 @@ step = await flow.respond({ kind: 'username', username: 'alice' }, step.challeng
 ```
 
 `new LoginController(kc, { onResult })` adds the UI behavior (which challenge to show, push polling, passkey autofill, the popup) for any framework; subscribe to it like a store.
+
+### Vue
+
+`@p2-inc/keycloak-web-vue` gives Vue 3 apps the signed-in state that `useKeycloak()` gives React: `app.use(createKeycloak(kc))` restores the session once, and `useKeycloak()` in any component returns `kc`, `signOut()` and read-only refs `isAuthenticated`, `restoring`, `user` and `credentials`. It has no UI components: render the screens with the web components above (set Vue's `compilerOptions.isCustomElement = (tag) => tag.startsWith('kc-')`) or your own on `LoginController`. See its [README](../web/packages/keycloak-web-vue/README.md).
 
 ## Try it
 
