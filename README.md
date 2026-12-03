@@ -181,6 +181,7 @@ For single-page apps: the same challenge protocol in the browser, with DPoP, pas
 | --- | --- |
 | `@p2-inc/keycloak-web-react` | React: hooks and unstyled components (`<SignIn>`, `<SignUp>`, `<StepUp>`, `<Profile>`, `<Credentials>`, `<Sessions>`…) to style with your own CSS |
 | `@p2-inc/keycloak-elements` | Any framework or none (Vue, Angular, Svelte, server-rendered pages): web components with a styled default you theme with CSS variables, also as a single script-tag bundle |
+| shadcn/ui registry | React apps on shadcn/ui: `npx shadcn add` copies styled sign-in and account components into your code ([details](web/registry/README.md)) |
 | `@p2-inc/keycloak-web` | The framework-free core, with `LoginController` to build your own UI in any framework |
 
 ```bash
