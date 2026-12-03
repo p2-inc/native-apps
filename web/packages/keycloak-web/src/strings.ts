@@ -58,6 +58,9 @@ export interface LoginStrings {
   pinChooseTitle: string;
   pinChooseSubtitle(length: number): string;
   pinConfirm: string;
+  /** `organization_select` (spec/03 §4.20). */
+  chooseOrganization: string;
+  chooseOrganizationSubtitle: string;
   continueInBrowser: string;
   completeInPopup: string;
   openWindow: string;
@@ -174,6 +177,8 @@ export const defaultLoginStrings: LoginStrings = {
   pinChooseTitle: 'Choose a PIN',
   pinChooseSubtitle: (length) => `Choose a ${length}-digit PIN.`,
   pinConfirm: 'Confirm PIN',
+  chooseOrganization: 'Choose an organization',
+  chooseOrganizationSubtitle: 'You belong to more than one organization. Which one do you want to use?',
   continueInBrowser: 'Continue in a new window',
   completeInPopup: 'This step continues on the sign-in page. A window opens; come back here when you are done.',
   openWindow: 'Open window',
@@ -206,6 +211,7 @@ export const defaultLoginStrings: LoginStrings = {
     passkey_unavailable: 'Passkeys are not available in this browser.',
     rp_id_mismatch: 'Passkeys are not set up for this site.',
     invalid_profile: 'Some fields need attention.',
+    invalid_organization: 'Choose one of your organizations.',
     web_fallback_failed: 'The sign-in window was blocked. Allow pop-ups for this site and try again.',
     access_denied: 'You are not allowed to do that.',
   },

@@ -48,6 +48,8 @@ export const ChallengeTypes = [
   'pin_setup',
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
   'registration',
+  // Organizations extension (spec/03 §4.20), when native-auth-orgs and keycloak-orgs are installed.
+  'organization_select',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
 
@@ -93,6 +95,8 @@ export const ChallengeErrorCode = {
   invalidFormat: 'invalid_format',
   /** `pin_setup`: rejected as easy to guess (all the same digit, a simple run). */
   weakPin: 'weak_pin',
+  /** `organization_select`: not one of the user's organizations (spec/03 §4.20). */
+  invalidOrganization: 'invalid_organization',
 } as const;
 
 // MARK: - Typed params (spec/03 §4.1–§4.15)
@@ -230,6 +234,21 @@ export interface PinSetupParams {
   length: number;
 }
 
+/** spec/03 §4.20: one of the user's organizations, as the challenge lists it. */
+export interface OrganizationChoice {
+  id: string;
+  name: string;
+  displayName?: string;
+}
+
+/** spec/03 §4.20: choose the active organization. */
+export interface OrganizationSelectParams {
+  /** The user's organizations. */
+  organizations: OrganizationChoice[];
+  /** The current active organization, to preselect. */
+  activeId?: string;
+}
+
 export interface PasskeyAssertionParams {
   challenge: string;
   rpId: string;
@@ -294,6 +313,7 @@ export type Challenge =
   | Typed<'pin', PinParams>
   | Typed<'pin_setup', PinSetupParams>
   | Typed<'registration', RegistrationParams>
+  | Typed<'organization_select', OrganizationSelectParams>
   | Typed<'select', JsonObject>
   | Typed<'unknown', JsonObject>;
 
@@ -565,6 +585,17 @@ function typedParams(type: string, p: JsonObject): unknown {
       return { length: int(p.length) ?? 4 } satisfies PinSetupParams;
     case 'registration':
       return parseRegistration(p);
+    case 'organization_select':
+      return {
+        organizations: arr(p.organizations).flatMap((o) => {
+          const org = asObject(o);
+          const id = str(org?.id);
+          if (org === undefined || id === undefined) return [];
+          const displayName = str(org.display_name);
+          return [{ id, name: str(org.name) ?? id, ...(displayName !== undefined && { displayName }) }];
+        }),
+        activeId: str(p.active_id),
+      } satisfies OrganizationSelectParams;
     case 'passkey':
       return parsePasskeyAssertion(p);
     case 'passkey_registration':
@@ -737,6 +768,8 @@ export type ChallengeAnswer =
       password: string;
       confirm: string;
     }
+  /** `organization_select` (spec/03 §4.20): the chosen organization's id. */
+  | { kind: 'organizationSelect'; organizationId: string }
   /** Declines a skippable required action for this login ("Not now"). */
   | { kind: 'skip' }
   /** Any other answer, e.g. for an extension challenge type (spec/03 §4.16). */
@@ -766,6 +799,7 @@ export const answerChallengeType: Record<
   pin: 'pin',
   pinSetup: 'pin_setup',
   registration: 'registration',
+  organizationSelect: 'organization_select',
 };
 
 export function passkeyAssertionFields(a: PasskeyAssertion): [string, string][] {
@@ -852,6 +886,8 @@ export function answerFields(answer: ChallengeAnswer): [string, string][] {
       fields.push(['password', answer.password], ['password_confirm', answer.confirm]);
       return fields;
     }
+    case 'organizationSelect':
+      return [['organization_id', answer.organizationId]];
     case 'skip':
       return [['action', 'skip']];
     case 'custom':

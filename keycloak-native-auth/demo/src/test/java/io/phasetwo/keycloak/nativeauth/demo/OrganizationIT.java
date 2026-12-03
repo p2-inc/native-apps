@@ -200,7 +200,11 @@ class OrganizationIT {
     assertEquals("The user is not a member of any organization", denied.jsonPath().getString("error_description"));
   }
 
-  /** keycloak-orgs' user endpoints, as the web SDK's organization switcher calls them. */
+  /**
+   * keycloak-orgs' user endpoints, in the order the web SDK's organization switcher calls them: the
+   * list and the active one, the switch, a token refresh (so the claim follows), then the list and
+   * the active one again.
+   */
   @Test
   void olgaSwitchesHerActiveOrganization() {
     Pkce pkce = Pkce.s256();
@@ -211,12 +215,22 @@ class OrganizationIT {
     Map<String, Map<String, Object>> mine = given().auth().oauth2(token).get(realmUrl() + "/orgs/me").then().statusCode(200).extract().jsonPath().getMap("$");
     assertEquals(java.util.Set.of(acme, globex), mine.keySet());
     assertEquals("Acme Inc.", mine.get(acme).get("displayName"));
-    given().auth().oauth2(token).get(realmUrl() + "/users/active-organization").then().statusCode(200);
+    assertEquals(acme, given().auth().oauth2(token).get(realmUrl() + "/users/active-organization").then().statusCode(200).extract().jsonPath().getString("id"));
+
     Response switched =
         given().auth().oauth2(token).contentType("application/json").body(Map.of("id", globex))
             .put(realmUrl() + "/users/switch-organization");
     assertEquals(200, switched.statusCode(), switched.asString());
-    assertNotNull(switched.jsonPath().getString("access_token"), switched.asString());
-    assertEquals(globex, given().auth().oauth2(token).get(realmUrl() + "/users/active-organization").then().statusCode(200).extract().jsonPath().getString("id"));
+
+    Response refreshed =
+        given().formParam("grant_type", "refresh_token").formParam("client_id", CLIENT)
+            .formParam("refresh_token", tokens.jsonPath().getString("refresh_token"))
+            .post(realmUrl() + "/protocol/openid-connect/token");
+    assertEquals(200, refreshed.statusCode(), refreshed.asString());
+    String next = refreshed.jsonPath().getString("access_token");
+    assertEquals("globex", claims(next).getMap("active_organization").get("name"));
+
+    given().auth().oauth2(next).get(realmUrl() + "/orgs/me").then().statusCode(200);
+    assertEquals(globex, given().auth().oauth2(next).get(realmUrl() + "/users/active-organization").then().statusCode(200).extract().jsonPath().getString("id"));
   }
 }
