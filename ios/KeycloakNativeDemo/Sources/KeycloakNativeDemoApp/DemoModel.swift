@@ -59,7 +59,7 @@ public final class DemoModel {
   /// push enrolment belong to the old server, so they are cleared (locally: the old server may be
   /// unreachable), the SDK instances are dropped and rebuilt for the new configuration on first use.
   public func apply(_ newConfig: DemoConfig) async {
-    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId, config.orgClientId]) {
+    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId, config.orgClientId, config.magicLinkClientId]) {
       try? await sdk(for: clientId).credentialsManager().clear()
     }
     try? push.forgetEnrollment()
@@ -87,6 +87,7 @@ public final class DemoModel {
     case .otp: config.otpClientId
     case .pin: config.pinClientId
     case .org: config.orgClientId
+    case .magicLink: config.magicLinkClientId
     }
   }
 
@@ -193,6 +194,37 @@ public final class DemoModel {
     } catch {
       status = "Unexpected: \(error)"
     }
+  }
+
+  /// bob: waits for the emailed link with `LoginFlow.pollMagicLink` (spec/03 §4.21), which polls on
+  /// `poll_interval` and returns once the link was opened (or expired). The Login screen runs it in
+  /// its `.task`, so leaving the screen or sending another link cancels the wait.
+  public func waitForMagicLink(_ challenge: Challenge) async {
+    guard let flow, challenge.magicLinkParams?.isPending == true else { return }
+    do {
+      let step = try await flow.pollMagicLink(challenge, onWaiting: { [weak self] step in
+        await self?.showWaitingForMagicLink(step)
+      })
+      apply(step)
+    } catch is CancellationError {
+      // The screen went away or another answer replaced the challenge.
+    } catch let error as NativeAuthError where error.code == NativeAuthError.Code.flowState {
+      // Another answer (the password) finished the flow first.
+    } catch let error as NativeAuthError {
+      lastError = error
+      status = "\(error.code): \(error.errorDescription ?? "")"
+      if [NativeAuthError.Code.invalidSession, NativeAuthError.Code.accessDenied].contains(error.code) {
+        self.flow = nil
+        step = nil
+      }
+    } catch {
+      status = "Unexpected: \(error)"
+    }
+  }
+
+  private func showWaitingForMagicLink(_ step: FlowStep) {
+    apply(step)
+    status = "Waiting for the emailed link to be opened (action=poll)"
   }
 
   /// S12: a device registers its real token through the app delegate; the simulator fakes one.

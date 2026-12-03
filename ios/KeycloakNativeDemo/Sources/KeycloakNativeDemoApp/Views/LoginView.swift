@@ -191,6 +191,8 @@ struct LoginView: View {
         .disabled(model.isBusy)
         .accessibilityIdentifier("organization-\(organization.name)")
       }
+    case .magicLink:
+      MagicLinkChallengeSection(challenge: challenge, params: challenge.magicLinkParams)
     default:
       // .select, .unknown, and types newer than this screen (e.g. .registration): finish on the web.
       Text("Unsupported challenge type '\(challenge.type.wire)' in this app version: update the app or use the web.")
@@ -241,6 +243,39 @@ struct PushChallengeSection: View {
   }
 }
 
+
+/// bob: the hand-rolled `magic_link` screen (spec/03 §4.21): send the link on demand, then wait with
+/// `LoginFlow.pollMagicLink` while it is pending; a new link (new `expires_at`) restarts the wait.
+struct MagicLinkChallengeSection: View {
+  @Environment(DemoModel.self) private var model
+  let challenge: Challenge
+  let params: MagicLinkParams?
+  @State private var now = Date()
+  private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+  var body: some View {
+    let pending = params?.isPending ?? false
+    let wait = Int(params?.resendWait(at: now).rounded(.up) ?? 0)
+    let expiry = params?.expiresAt.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+    Text(pending ? "Link sent to \(params?.emailMasked ?? "?")\(expiry); polling every \(params?.pollInterval ?? 0) s. Open it in any browser (mailpit, http://localhost:8025)." : "No link sent yet (\(params?.emailMasked ?? "?")): ask for one.")
+      .font(.footnote).foregroundStyle(.secondary)
+    if pending {
+      HStack(spacing: 8) {
+        ProgressView().controlSize(.small)
+        Text("Waiting for the link to be opened…").font(.footnote).accessibilityIdentifier("magicLinkWaiting")
+      }
+    }
+    Button(wait > 0 ? "Send another link (\(wait) s)" : (pending ? "Send another link" : "Email me a sign-in link")) {
+      Task { await model.answer(.magicLinkSend, to: challenge) }
+    }
+    .disabled(model.isBusy || wait > 0)
+    .accessibilityIdentifier("magicLinkSend")
+    .onReceive(ticker) { now = $0 }
+    .task(id: params?.expiresAt) {
+      await model.waitForMagicLink(challenge)
+    }
+  }
+}
 
 /// S4: the hand-rolled `otp` screen (send / verify / resend with the server's cooldown).
 struct OTPChallengeSection: View {

@@ -24,6 +24,9 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// Organizations extension (spec/03 §4.20): choose the active organization. Servers advertise it
   /// only when native-auth-orgs and keycloak-orgs are installed.
   case organizationSelect
+  /// Magic-link extension (spec/03 §4.21): approve the sign-in from a link emailed to the user.
+  /// Servers advertise it only when native-auth-magic-link and keycloak-magic-link are installed.
+  case magicLink
   /// New-user registration (spec/22 phase 3), with the native-auth-registration module.
   case registration
   case unknown(String)
@@ -46,6 +49,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case "pin": self = .pin
     case "pin_setup": self = .pinSetup
     case "organization_select": self = .organizationSelect
+    case "magic_link": self = .magicLink
     case "registration": self = .registration
     default: self = .unknown(wire)
     }
@@ -69,6 +73,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case .pin: "pin"
     case .pinSetup: "pin_setup"
     case .organizationSelect: "organization_select"
+    case .magicLink: "magic_link"
     case .registration: "registration"
     case .unknown(let value): value
     }
@@ -78,7 +83,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// §4.9) but no server-side authenticator emits it yet.
   public var isSupported: Bool {
     switch self {
-    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .organizationSelect, .registration: true
+    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .organizationSelect, .magicLink, .registration: true
     default: false
     }
   }
@@ -104,7 +109,8 @@ public struct ChallengeError: Sendable, Equatable {
     public static let invalidAttestation = "invalid_attestation"
     /// `otp`: the code expired or was consumed by too many attempts; `otpResend` is needed (spec/03 §4.6).
     public static let expiredCode = "expired_code"
-    /// `otp`: `otpResend` before `resend_allowed_at`; not a failure.
+    /// `otp`, `magic_link`: another send before `resend_allowed_at`; not a failure. For `magic_link`
+    /// the link already sent still works and polling goes on.
     public static let resendTooSoon = "resend_too_soon"
     /// `update_password`: `password_confirm` differed (spec/03 §4.12).
     public static let passwordMismatch = "password_mismatch"
@@ -112,7 +118,8 @@ public struct ChallengeError: Sendable, Equatable {
     public static let invalidPassword = "invalid_password"
     /// `push`: the device user refused the sign-in (spec/03 §4.7); `pushResend` may ask again.
     public static let denied = "denied"
-    /// `push`: the pending approval expired unanswered; `pushResend` may ask again.
+    /// `push`: the pending approval expired unanswered; `pushResend` may ask again. `magic_link`: no
+    /// link is pending or it expired (`sent` is `false`); `magicLinkSend` sends a new one (spec/03 §4.21).
     public static let expired = "expired"
     /// `pin`: the PIN reached its attempt limit and must be reset (on the web or by an
     /// administrator); every further attempt fails, `retry.remaining` is 0 (spec/03 §4.17).
@@ -207,6 +214,7 @@ public struct Challenge: Sendable, Identifiable, Equatable {
   public var organizationSelectParams: OrganizationSelectParams? {
     type == .organizationSelect ? OrganizationSelectParams(json: params) : nil
   }
+  public var magicLinkParams: MagicLinkParams? { type == .magicLink ? MagicLinkParams(json: params) : nil }
   public var registrationParams: RegistrationParams? { type == .registration ? RegistrationParams(json: params) : nil }
 
   /// `pin` with `credential_locked` (spec/03 §4.17): the PIN cannot be used until it is reset;
@@ -298,6 +306,51 @@ public struct OrganizationSelectParams: Sendable, Equatable {
     organizations = (json["organizations"]?.arrayValue ?? []).compactMap(Organization.init(json:))
     let active = json["active_id"]?.stringValue
     activeId = organizations.contains { $0.id == active } ? active : nil
+  }
+}
+
+/// spec/03 §4.21 — approve the sign-in from a link emailed to the user (magic-link extension). Send
+/// the link with `.magicLinkSend`, then poll with `.magicLinkPoll` every `pollInterval` seconds while
+/// `isPending` (or let `LoginFlow.pollMagicLink(_:)` do it) until the link is opened.
+public struct MagicLinkParams: Sendable, Equatable {
+  public enum Status: String, Sendable { case pending }
+
+  /// `true` once a link was emailed; `false` while the server waits for `magicLinkSend`, and again
+  /// after `expired`.
+  public let sent: Bool
+  /// `pending` while the emailed link has not been opened.
+  public let status: Status?
+  /// Where the link goes, masked (`b***@example.com`); never the full address.
+  public let emailMasked: String?
+  /// Seconds between `magicLinkPoll` answers.
+  public let pollInterval: Int
+  /// When the emailed link stops working.
+  public let expiresAt: Date?
+  /// Earliest time another `magicLinkSend` is accepted.
+  public let resendAllowedAt: Date?
+
+  public init(json: JSONValue) {
+    sent = json["sent"]?.boolValue ?? false
+    status = json["status"]?.stringValue.flatMap(Status.init(rawValue:))
+    emailMasked = json["email_masked"]?.stringValue
+    pollInterval = max(1, json["poll_interval"]?.intValue ?? 3)
+    expiresAt = json["expires_at"]?.doubleValue.map { Date(timeIntervalSince1970: $0) }
+    resendAllowedAt = json["resend_allowed_at"]?.doubleValue.map { Date(timeIntervalSince1970: $0) }
+  }
+
+  /// `true` while a poll is worthwhile: a link was sent (`expired` sets `sent` to `false`).
+  public var isPending: Bool { sent }
+
+  /// Whether `expiresAt` has passed by the local clock; the server's `expired` is authoritative.
+  public func isExpired(at date: Date = Date()) -> Bool {
+    guard let expiresAt else { return false }
+    return expiresAt <= date
+  }
+
+  /// Seconds until another send is accepted (0 when allowed now).
+  public func resendWait(at date: Date = Date()) -> TimeInterval {
+    guard let resendAllowedAt else { return 0 }
+    return max(0, resendAllowedAt.timeIntervalSince(date))
   }
 }
 
@@ -778,6 +831,12 @@ public enum ChallengeAnswer: Sendable, Equatable {
   case pinSetup(pin: String, confirm: String)
   /// `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`.
   case organizationSelect(organizationId: String)
+  /// `magic_link` (spec/03 §4.21): `action=resend` — email a (new) sign-in link; also the first send
+  /// when `MagicLinkParams.sent` is `false`.
+  case magicLinkSend
+  /// `magic_link`: `action=poll` — ask whether the emailed link was opened; the server advances once
+  /// it was.
+  case magicLinkPoll
   /// `registration` (spec/22 phase 3): one value per user-profile attribute (several for a
   /// multivalued one) plus the password twice.
   case registration(attributes: [String: [String]], password: String, confirm: String)
@@ -809,6 +868,7 @@ public enum ChallengeAnswer: Sendable, Equatable {
     case .pin: .pin
     case .pinSetup: .pinSetup
     case .organizationSelect: .organizationSelect
+    case .magicLinkSend, .magicLinkPoll: .magicLink
     case .registration: .registration
     case .skip(let type): type
     case .custom(let type, _): type
@@ -862,6 +922,10 @@ public enum ChallengeAnswer: Sendable, Equatable {
       return [("pin", pin), ("pin_confirm", confirm)]
     case .organizationSelect(let organizationId):
       return [("organization_id", organizationId)]
+    case .magicLinkSend:
+      return [("action", "resend")]
+    case .magicLinkPoll:
+      return [("action", "poll")]
     case .registration(let attributes, let password, let confirm):
       var fields: [(name: String, value: String)] = []
       for name in attributes.keys.sorted() {
