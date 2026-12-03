@@ -181,6 +181,13 @@ final class SsoCookieEndpoint {
     if (!client.getClientId().equals(claims.getClientId())) {
       throw invalidSession("client_id does not match auth_session");
     }
+    if (claims.getJkt() == null && !NativeAuthConfig.webSsoCookieAllowsWithoutDpop(client)) {
+      // spec/22 §6: DPoP is required by default, so a stolen auth_session alone never mints a code.
+      throw new NativeAuthException(
+          Response.Status.BAD_REQUEST,
+          Protocol.ERR_INVALID_DPOP_PROOF,
+          "the SSO cookie needs a DPoP-bound session; sign in with DPoP or set " + Protocol.CLIENT_ATTR_WEB_SSO_COOKIE_ALLOW_WITHOUT_DPOP);
+    }
     if (claims.getJkt() != null && !claims.getJkt().equals(jkt)) {
       // spec/03 §8: a session bound to a DPoP key needs a proof with that key here too.
       throw invalidSession("auth_session is bound to a different DPoP key");

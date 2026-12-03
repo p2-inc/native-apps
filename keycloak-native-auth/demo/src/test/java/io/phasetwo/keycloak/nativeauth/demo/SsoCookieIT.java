@@ -118,7 +118,11 @@ class SsoCookieIT {
 
   /** A password login with DPoP proofs on every request, as the web SDK sends it. */
   static Session login(String clientId, String username, String password) {
-    DPoPProofs key = new DPoPProofs();
+    return login(clientId, username, password, new DPoPProofs());
+  }
+
+  /** A password login; {@code key} {@code null} logs in without DPoP ({@code dpop: 'disabled'}). */
+  static Session login(String clientId, String username, String password, DPoPProofs key) {
     Pkce pkce = Pkce.s256();
     Response r =
         post(
@@ -131,7 +135,7 @@ class SsoCookieIT {
     Response tokens =
         post(tokenUrl(), params("grant_type", "authorization_code", "client_id", clientId, "code", r.jsonPath().getString("authorization_code"), "code_verifier", pkce.verifier()), key);
     assertEquals(200, tokens.statusCode(), tokens.asString());
-    assertEquals("DPoP", tokens.jsonPath().getString("token_type"));
+    assertEquals(key == null ? "Bearer" : "DPoP", tokens.jsonPath().getString("token_type"));
     return new Session(key, r.jsonPath().getString("auth_session"), tokens.jsonPath().getString("access_token"), tokens.jsonPath().getString("refresh_token"));
   }
 
@@ -358,6 +362,36 @@ class SsoCookieIT {
     Response noChallenge = post(codeUrl(), params("client_id", CLIENT, "auth_session", hana.authSession()), hana.key());
     assertEquals(400, noChallenge.statusCode(), noChallenge.asString());
     assertEquals("invalid_request", noChallenge.jsonPath().getString("error"));
+  }
+
+  @Test
+  void aSessionWithoutDPoPGetsNoCodeUnlessTheClientAllowsIt() {
+    Session bearer = login(CLIENT, IVAN, "ivan-password", null);
+    Response refused = mint(CLIENT, bearer, Pkce.s256(), null);
+    assertEquals(400, refused.statusCode(), refused.asString());
+    assertEquals("invalid_dpop_proof", refused.jsonPath().getString("error"));
+    assertEquals(ORIGIN, refused.header("Access-Control-Allow-Origin"));
+
+    setClientAttribute(CLIENT, "native-auth.web-sso-cookie-allow-without-dpop", "true");
+    try {
+      Response allowed = mint(CLIENT, bearer, Pkce.s256(), null);
+      assertEquals(200, allowed.statusCode(), allowed.asString());
+      assertNotNull(allowed.jsonPath().getString("sso_code"));
+    } finally {
+      setClientAttribute(CLIENT, "native-auth.web-sso-cookie-allow-without-dpop", "false");
+    }
+  }
+
+  /** Sets ({@code value} non-null) or removes a client attribute through the admin API. */
+  static void setClientAttribute(String clientId, String name, String value) {
+    JsonPath client = given().auth().oauth2(adminToken()).queryParam("clientId", clientId).get(adminRealmUrl() + "/clients").then().statusCode(200).extract().jsonPath();
+    Map<String, Object> representation = new LinkedHashMap<>(client.getMap("[0]"));
+    @SuppressWarnings("unchecked")
+    Map<String, Object> attributes = new LinkedHashMap<>((Map<String, Object>) representation.getOrDefault("attributes", Map.of()));
+    if (value == null) attributes.remove(name);
+    else attributes.put(name, value);
+    representation.put("attributes", attributes);
+    given().auth().oauth2(adminToken()).contentType("application/json").body(representation).put(adminRealmUrl() + "/clients/" + representation.get("id")).then().statusCode(204);
   }
 
   @Test

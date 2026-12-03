@@ -111,6 +111,11 @@ export class KeycloakWeb {
     this.presenter = options.webPresenter ?? new PopupPresenter();
     this.stepUpHandler = options.onStepUpRequired;
     this.ssoCookieMode = options.ssoCookie ?? 'off';
+    if (this.ssoCookieMode !== 'off' && options.dpop === 'disabled') {
+      // spec/22 §6: Keycloak refuses an SSO cookie code for a session without DPoP unless the client
+      // sets native-auth.web-sso-cookie-allow-without-dpop=true.
+      this.warn('ssoCookie with dpop "disabled" needs the client setting native-auth.web-sso-cookie-allow-without-dpop=true');
+    }
     this.sso = new SsoCookie(this.clientId, this.issuer, this.transport, this.dpopSigner, this.credentials);
   }
 

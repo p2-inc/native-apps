@@ -140,6 +140,14 @@ public final class NativeAuthConfig {
     return client != null && Boolean.parseBoolean(client.getAttribute(Protocol.CLIENT_ATTR_WEB_SSO_COOKIE));
   }
 
+  /**
+   * Client attribute {@code native-auth.web-sso-cookie-allow-without-dpop} (spec/22 §6): off unless
+   * {@code true}, so by default only a DPoP-bound session can mint an SSO cookie code.
+   */
+  public static boolean webSsoCookieAllowsWithoutDpop(ClientModel client) {
+    return client != null && Boolean.parseBoolean(client.getAttribute(Protocol.CLIENT_ATTR_WEB_SSO_COOKIE_ALLOW_WITHOUT_DPOP));
+  }
+
   /** Realm attribute {@code native-auth.non-native-execution} (spec/03 §3.4); default {@code error}. */
   public static boolean nonNativeExecutionRedirectsToWeb(RealmModel realm) {
     return "redirect_to_web".equals(realm.getAttribute(Protocol.ATTR_NON_NATIVE_EXECUTION));

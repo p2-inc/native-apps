@@ -210,7 +210,7 @@ Steps without a native variant (an unsupported required action, an identity prov
 
 By default only your app is signed in: Keycloak's own pages (your other apps on the realm, the account console, the browser fallback) do not know the user. To sign the browser in too ([spec/22 §6](../spec/22-web-sdk.md#6-phase-6-the-sso-cookie-session)):
 
-1. Set the client attribute `native-auth.web-sso-cookie` to `true`. The client needs the exact `native-auth.web-fallback-redirect-uri` from the table above, listed among its redirect URIs: Keycloak returns there.
+1. Set the client attribute `native-auth.web-sso-cookie` to `true`. The client needs the exact `native-auth.web-fallback-redirect-uri` from the table above, listed among its redirect URIs: Keycloak returns there. Keep DPoP on (the default): Keycloak gives an SSO cookie code only to a DPoP-bound session unless the client also sets `native-auth.web-sso-cookie-allow-without-dpop=true`.
 2. Pick a mode in the SDK:
 
 ```ts

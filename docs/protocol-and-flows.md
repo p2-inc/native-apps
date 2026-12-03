@@ -112,6 +112,7 @@ Values are implemented in [NativeAuthConfig](../keycloak-native-auth/native-auth
 | Client/realm `native-auth.code-redirect-uri` | Fixed code URI: client → realm → a registered client URI |
 | Client `native-auth.web-fallback-redirect-uri` | Explicit fallback callback; otherwise lexicographically first non-wildcard registered URI; configure a registered exact URI |
 | Client `native-auth.web-sso-cookie` | `false`; `true` lets a web client set Keycloak's browser SSO cookie for its user session ([SSO cookie session](#sso-cookie-session-web-clients)); needs an exact web fallback redirect URI that is also a registered redirect URI |
+| Client `native-auth.web-sso-cookie-allow-without-dpop` | `false`: only a DPoP-bound session can get an SSO cookie code (`invalid_dpop_proof` otherwise); `true` also allows sessions without DPoP |
 | Realm `native-auth.passkey-registration-max-age` | `300` seconds since user-session `AUTH_TIME`; `0` disables. Also applied to push enrollment start. |
 | Realm `native-auth.passkey-registration-native-clients-only` | `false`; `true` restricts authenticated registration and enrollment-start to native-enabled clients |
 | Realm `native-auth.terms-text`, `native-auth.terms-url`, `native-auth.terms-version` | Fallback terms content for the required action |

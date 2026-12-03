@@ -187,6 +187,7 @@ public final class Protocol {
    * for a one-time code that sets Keycloak's browser SSO cookie. Off by default.
    */
   public static final String CLIENT_ATTR_WEB_SSO_COOKIE = "native-auth.web-sso-cookie";
+  public static final String CLIENT_ATTR_WEB_SSO_COOKIE_ALLOW_WITHOUT_DPOP = "native-auth.web-sso-cookie-allow-without-dpop";
   /** Provider id of the native passkey-registration required action (spec/03 §4.4); referenced by {@code native-passkey}'s enrol-on-first-login. */
   public static final String PASSKEY_REGISTER_ACTION = "native-passkey-register";
   /** Realm attribute: {@code true} restricts {@code /passkey/register/*} to tokens issued to native-enabled clients (spec/11 D5). */
