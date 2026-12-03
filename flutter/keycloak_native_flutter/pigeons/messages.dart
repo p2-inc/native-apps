@@ -51,6 +51,9 @@ class LoginParametersMessage {
   String? scope;
   String? acrValues;
   String? loginHint;
+
+  /// The organization to sign in to (spec/03 §2.1, §4.20, `account_hint`).
+  String? accountHint;
   String? prompt;
   int? maxAge;
   String? nonce;
@@ -169,6 +172,7 @@ enum AnswerKind {
   pushEnrollmentCheck,
   pin,
   pinSetup,
+  organizationSelect,
   skip,
   custom,
 }
@@ -186,7 +190,8 @@ class AnswerMessage {
   AnswerKind kind;
 
   /// The single value of `username`, `password`, `totp`, `otp`, `verifyEmail` (code),
-  /// `recoveryCode`, `pin`, and the new password of `updatePassword` or PIN of `pinSetup`.
+  /// `recoveryCode`, `pin`, the organization id of `organizationSelect`, and the new password of
+  /// `updatePassword` or PIN of `pinSetup`.
   String? value;
 
   /// `updatePassword` and `pinSetup`: the confirmation.

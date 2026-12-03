@@ -129,6 +129,10 @@ class NativeLoginStrings {
   String pinInvalidFormat(int length) => 'The PIN must be exactly $length digits.';
   String pinDigitsEntered(int filled, int length) => '$filled of $length digits entered';
   String get delete => 'Delete';
+  String get organizationTitle => 'Choose an organization';
+  String get organizationSubtitle => 'Select the organization to sign in to.';
+  String get organizationChooseOne => 'Choose an organization to continue.';
+  String get organizationInvalid => 'You are not a member of that organization. Choose another one.';
 
   /// The label of an alternative in the "Try another way" list.
   String chooserTitle(String type, {String? otpChannel}) => switch (type) {
@@ -389,6 +393,14 @@ class NativeLoginStringsDe extends NativeLoginStrings {
   String pinDigitsEntered(int filled, int length) => '$filled von $length Ziffern eingegeben';
   @override
   String get delete => 'Löschen';
+  @override
+  String get organizationTitle => 'Organisation auswählen';
+  @override
+  String get organizationSubtitle => 'Wählen Sie die Organisation, bei der Sie sich anmelden möchten.';
+  @override
+  String get organizationChooseOne => 'Wählen Sie eine Organisation, um fortzufahren.';
+  @override
+  String get organizationInvalid => 'Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.';
 
   @override
   List<String> passwordPolicyHints(Map<String, Object?> policy) => [

@@ -220,8 +220,9 @@ enum AnswerKind: Int, CaseIterable {
   case pushEnrollmentCheck = 12
   case pin = 13
   case pinSetup = 14
-  case skip = 15
-  case custom = 16
+  case organizationSelect = 15
+  case skip = 16
+  case custom = 17
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
@@ -303,6 +304,8 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
   var scope: String? = nil
   var acrValues: String? = nil
   var loginHint: String? = nil
+  /// The organization to sign in to (spec/03 §2.1, §4.20, `account_hint`).
+  var accountHint: String? = nil
   var prompt: String? = nil
   var maxAge: Int64? = nil
   var nonce: String? = nil
@@ -320,20 +323,22 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
     let scope: String? = nilOrValue(pigeonVar_list[0])
     let acrValues: String? = nilOrValue(pigeonVar_list[1])
     let loginHint: String? = nilOrValue(pigeonVar_list[2])
-    let prompt: String? = nilOrValue(pigeonVar_list[3])
-    let maxAge: Int64? = nilOrValue(pigeonVar_list[4])
-    let nonce: String? = nilOrValue(pigeonVar_list[5])
-    let uiLocales: String? = nilOrValue(pigeonVar_list[6])
-    let deviceName: String? = nilOrValue(pigeonVar_list[7])
-    let deviceId: String? = nilOrValue(pigeonVar_list[8])
-    let kcAction: String? = nilOrValue(pigeonVar_list[9])
-    let additionalParameters = pigeonVar_list[10] as! [String: String]
-    let continuationParameters = pigeonVar_list[11] as! [String: String]
+    let accountHint: String? = nilOrValue(pigeonVar_list[3])
+    let prompt: String? = nilOrValue(pigeonVar_list[4])
+    let maxAge: Int64? = nilOrValue(pigeonVar_list[5])
+    let nonce: String? = nilOrValue(pigeonVar_list[6])
+    let uiLocales: String? = nilOrValue(pigeonVar_list[7])
+    let deviceName: String? = nilOrValue(pigeonVar_list[8])
+    let deviceId: String? = nilOrValue(pigeonVar_list[9])
+    let kcAction: String? = nilOrValue(pigeonVar_list[10])
+    let additionalParameters = pigeonVar_list[11] as! [String: String]
+    let continuationParameters = pigeonVar_list[12] as! [String: String]
 
     return LoginParametersMessage(
       scope: scope,
       acrValues: acrValues,
       loginHint: loginHint,
+      accountHint: accountHint,
       prompt: prompt,
       maxAge: maxAge,
       nonce: nonce,
@@ -350,6 +355,7 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
       scope,
       acrValues,
       loginHint,
+      accountHint,
       prompt,
       maxAge,
       nonce,
@@ -365,7 +371,7 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.scope, rhs.scope) && MessagesPigeonInternal.deepEquals(lhs.acrValues, rhs.acrValues) && MessagesPigeonInternal.deepEquals(lhs.loginHint, rhs.loginHint) && MessagesPigeonInternal.deepEquals(lhs.prompt, rhs.prompt) && MessagesPigeonInternal.deepEquals(lhs.maxAge, rhs.maxAge) && MessagesPigeonInternal.deepEquals(lhs.nonce, rhs.nonce) && MessagesPigeonInternal.deepEquals(lhs.uiLocales, rhs.uiLocales) && MessagesPigeonInternal.deepEquals(lhs.deviceName, rhs.deviceName) && MessagesPigeonInternal.deepEquals(lhs.deviceId, rhs.deviceId) && MessagesPigeonInternal.deepEquals(lhs.kcAction, rhs.kcAction) && MessagesPigeonInternal.deepEquals(lhs.additionalParameters, rhs.additionalParameters) && MessagesPigeonInternal.deepEquals(lhs.continuationParameters, rhs.continuationParameters)
+    return MessagesPigeonInternal.deepEquals(lhs.scope, rhs.scope) && MessagesPigeonInternal.deepEquals(lhs.acrValues, rhs.acrValues) && MessagesPigeonInternal.deepEquals(lhs.loginHint, rhs.loginHint) && MessagesPigeonInternal.deepEquals(lhs.accountHint, rhs.accountHint) && MessagesPigeonInternal.deepEquals(lhs.prompt, rhs.prompt) && MessagesPigeonInternal.deepEquals(lhs.maxAge, rhs.maxAge) && MessagesPigeonInternal.deepEquals(lhs.nonce, rhs.nonce) && MessagesPigeonInternal.deepEquals(lhs.uiLocales, rhs.uiLocales) && MessagesPigeonInternal.deepEquals(lhs.deviceName, rhs.deviceName) && MessagesPigeonInternal.deepEquals(lhs.deviceId, rhs.deviceId) && MessagesPigeonInternal.deepEquals(lhs.kcAction, rhs.kcAction) && MessagesPigeonInternal.deepEquals(lhs.additionalParameters, rhs.additionalParameters) && MessagesPigeonInternal.deepEquals(lhs.continuationParameters, rhs.continuationParameters)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -373,6 +379,7 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: scope, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: acrValues, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: loginHint, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: accountHint, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: prompt, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: maxAge, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: nonce, hasher: &hasher)
@@ -385,7 +392,7 @@ struct LoginParametersMessage: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "LoginParametersMessage(scope: \(String(describing: scope)), acrValues: \(String(describing: acrValues)), loginHint: \(String(describing: loginHint)), prompt: \(String(describing: prompt)), maxAge: \(String(describing: maxAge)), nonce: \(String(describing: nonce)), uiLocales: \(String(describing: uiLocales)), deviceName: \(String(describing: deviceName)), deviceId: \(String(describing: deviceId)), kcAction: \(String(describing: kcAction)), additionalParameters: \(String(describing: additionalParameters)), continuationParameters: \(String(describing: continuationParameters)))"
+    return "LoginParametersMessage(scope: \(String(describing: scope)), acrValues: \(String(describing: acrValues)), loginHint: \(String(describing: loginHint)), accountHint: \(String(describing: accountHint)), prompt: \(String(describing: prompt)), maxAge: \(String(describing: maxAge)), nonce: \(String(describing: nonce)), uiLocales: \(String(describing: uiLocales)), deviceName: \(String(describing: deviceName)), deviceId: \(String(describing: deviceId)), kcAction: \(String(describing: kcAction)), additionalParameters: \(String(describing: additionalParameters)), continuationParameters: \(String(describing: continuationParameters)))"
   }
 }
 
@@ -726,7 +733,8 @@ struct FormFieldMessage: Hashable, CustomStringConvertible {
 struct AnswerMessage: Hashable, CustomStringConvertible {
   var kind: AnswerKind
   /// The single value of `username`, `password`, `totp`, `otp`, `verifyEmail` (code),
-  /// `recoveryCode`, `pin`, and the new password of `updatePassword` or PIN of `pinSetup`.
+  /// `recoveryCode`, `pin`, the organization id of `organizationSelect`, and the new password of
+  /// `updatePassword` or PIN of `pinSetup`.
   var value: String? = nil
   /// `updatePassword` and `pinSetup`: the confirmation.
   var confirm: String? = nil

@@ -139,6 +139,7 @@ enum AnswerKind {
   pushEnrollmentCheck,
   pin,
   pinSetup,
+  organizationSelect,
   skip,
   custom;
 }
@@ -232,6 +233,7 @@ class LoginParametersMessage {
     this.scope,
     this.acrValues,
     this.loginHint,
+    this.accountHint,
     this.prompt,
     this.maxAge,
     this.nonce,
@@ -248,6 +250,9 @@ class LoginParametersMessage {
   String? acrValues;
 
   String? loginHint;
+
+  /// The organization to sign in to (spec/03 §2.1, §4.20, `account_hint`).
+  String? accountHint;
 
   String? prompt;
 
@@ -273,6 +278,7 @@ class LoginParametersMessage {
       scope,
       acrValues,
       loginHint,
+      accountHint,
       prompt,
       maxAge,
       nonce,
@@ -294,15 +300,16 @@ class LoginParametersMessage {
       scope: result[0] as String?,
       acrValues: result[1] as String?,
       loginHint: result[2] as String?,
-      prompt: result[3] as String?,
-      maxAge: result[4] as int?,
-      nonce: result[5] as String?,
-      uiLocales: result[6] as String?,
-      deviceName: result[7] as String?,
-      deviceId: result[8] as String?,
-      kcAction: result[9] as String?,
-      additionalParameters: (result[10]! as Map<Object?, Object?>).cast<String, String>(),
-      continuationParameters: (result[11]! as Map<Object?, Object?>).cast<String, String>(),
+      accountHint: result[3] as String?,
+      prompt: result[4] as String?,
+      maxAge: result[5] as int?,
+      nonce: result[6] as String?,
+      uiLocales: result[7] as String?,
+      deviceName: result[8] as String?,
+      deviceId: result[9] as String?,
+      kcAction: result[10] as String?,
+      additionalParameters: (result[11]! as Map<Object?, Object?>).cast<String, String>(),
+      continuationParameters: (result[12]! as Map<Object?, Object?>).cast<String, String>(),
     );
   }
 
@@ -315,7 +322,7 @@ class LoginParametersMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(scope, other.scope) && _deepEquals(acrValues, other.acrValues) && _deepEquals(loginHint, other.loginHint) && _deepEquals(prompt, other.prompt) && _deepEquals(maxAge, other.maxAge) && _deepEquals(nonce, other.nonce) && _deepEquals(uiLocales, other.uiLocales) && _deepEquals(deviceName, other.deviceName) && _deepEquals(deviceId, other.deviceId) && _deepEquals(kcAction, other.kcAction) && _deepEquals(additionalParameters, other.additionalParameters) && _deepEquals(continuationParameters, other.continuationParameters);
+    return _deepEquals(scope, other.scope) && _deepEquals(acrValues, other.acrValues) && _deepEquals(loginHint, other.loginHint) && _deepEquals(accountHint, other.accountHint) && _deepEquals(prompt, other.prompt) && _deepEquals(maxAge, other.maxAge) && _deepEquals(nonce, other.nonce) && _deepEquals(uiLocales, other.uiLocales) && _deepEquals(deviceName, other.deviceName) && _deepEquals(deviceId, other.deviceId) && _deepEquals(kcAction, other.kcAction) && _deepEquals(additionalParameters, other.additionalParameters) && _deepEquals(continuationParameters, other.continuationParameters);
   }
 
   @override
@@ -324,7 +331,7 @@ class LoginParametersMessage {
 
   @override
   String toString() {
-    return 'LoginParametersMessage(scope: $scope, acrValues: $acrValues, loginHint: $loginHint, prompt: $prompt, maxAge: $maxAge, nonce: $nonce, uiLocales: $uiLocales, deviceName: $deviceName, deviceId: $deviceId, kcAction: $kcAction, additionalParameters: $additionalParameters, continuationParameters: $continuationParameters)';
+    return 'LoginParametersMessage(scope: $scope, acrValues: $acrValues, loginHint: $loginHint, accountHint: $accountHint, prompt: $prompt, maxAge: $maxAge, nonce: $nonce, uiLocales: $uiLocales, deviceName: $deviceName, deviceId: $deviceId, kcAction: $kcAction, additionalParameters: $additionalParameters, continuationParameters: $continuationParameters)';
   }
 }
 
@@ -725,7 +732,8 @@ class AnswerMessage {
   AnswerKind kind;
 
   /// The single value of `username`, `password`, `totp`, `otp`, `verifyEmail` (code),
-  /// `recoveryCode`, `pin`, and the new password of `updatePassword` or PIN of `pinSetup`.
+  /// `recoveryCode`, `pin`, the organization id of `organizationSelect`, and the new password of
+  /// `updatePassword` or PIN of `pinSetup`.
   String? value;
 
   /// `updatePassword` and `pinSetup`: the confirmation.

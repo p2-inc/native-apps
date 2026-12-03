@@ -32,13 +32,17 @@ final class ChallengeType {
   static const pin = ChallengeType._('pin');
   static const pinSetup = ChallengeType._('pin_setup');
 
+  // Organizations extension (spec/03 §4.20): choose the active organization. Servers advertise it
+  // only when native-auth-orgs and Phase Two's keycloak-orgs are installed.
+  static const organizationSelect = ChallengeType._('organization_select');
+
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
   // Modeled so apps can read it; this version has no answer for it yet (see [isSupported]).
   static const registration = ChallengeType._('registration');
 
   static const List<ChallengeType> known = [
     username, password, passkey, passkeyRegistration, totp, otp, push, recoveryCode, select, //
-    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, registration,
+    updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, organizationSelect, registration,
   ];
 
   static ChallengeType fromWire(String wire) =>
@@ -104,6 +108,10 @@ final class ChallengeError {
 
   /// `pin_setup`: rejected as easy to guess (all the same digit, a simple run).
   static const weakPin = 'weak_pin';
+
+  /// `organization_select`: `organization_id` is not one of the user's organizations (spec/03
+  /// §4.20); not a failed attempt. An empty `organization_id` is [missingCredential].
+  static const invalidOrganization = 'invalid_organization';
 
   @override
   bool operator ==(Object other) => other is ChallengeError && other.code == code && other.message == message;
@@ -184,6 +192,7 @@ sealed class Challenge {
     if (type == ChallengeType.terms) return TermsChallenge(descriptor);
     if (type == ChallengeType.pin) return PinChallenge(descriptor);
     if (type == ChallengeType.pinSetup) return PinSetupChallenge(descriptor);
+    if (type == ChallengeType.organizationSelect) return OrganizationSelectChallenge(descriptor);
     if (type == ChallengeType.registration) return RegistrationChallenge(descriptor);
     return UnknownChallenge(descriptor);
   }
@@ -380,6 +389,51 @@ final class PinSetupChallenge extends Challenge {
   /// Whether [pin] has the shape the server accepts (exactly [length] ASCII digits); the server
   /// always validates (and also rejects weak PINs).
   bool isWellFormed(String pin) => pin.length == length && RegExp(r'^[0-9]*$').hasMatch(pin);
+}
+
+/// spec/03 §4.20: choose the active organization (organizations extension). Answer with
+/// `ChallengeAnswer.organizationSelect(organization.id)`.
+final class OrganizationSelectChallenge extends Challenge {
+  OrganizationSelectChallenge(super.descriptor);
+
+  /// The user's memberships, in the server's order.
+  List<OrganizationOption> get organizations => [
+    for (final entry in _list(params['organizations']))
+      if (_string(_map(entry)['id']) case final id? when id.isNotEmpty)
+        OrganizationOption(id: id, name: _string(_map(entry)['name']) ?? '', displayName: _string(_map(entry)['display_name'])),
+  ];
+
+  /// The current active organization when it is still one of [organizations]: preselect it.
+  String? get activeId => switch (_string(params['active_id'])) {
+    final id? when organizations.any((o) => o.id == id) => id,
+    _ => null,
+  };
+}
+
+/// One membership of an [OrganizationSelectChallenge].
+final class OrganizationOption {
+  const OrganizationOption({required this.id, required this.name, this.displayName});
+
+  final String id;
+  final String name;
+
+  /// The organization's display name, when it has one.
+  final String? displayName;
+
+  /// What to show: [displayName], else [name], else [id].
+  String get title => switch (displayName) {
+    final d? when d.isNotEmpty => d,
+    _ => name.isNotEmpty ? name : id,
+  };
+
+  @override
+  bool operator ==(Object other) => other is OrganizationOption && other.id == id && other.name == name && other.displayName == displayName;
+
+  @override
+  int get hashCode => Object.hash(id, name, displayName);
+
+  @override
+  String toString() => 'OrganizationOption($id, $title)';
 }
 
 /// spec/22 phase 3: the registration form, from the realm's declarative user profile.

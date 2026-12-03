@@ -12,6 +12,7 @@ final class LoginParameters {
     this.scope = 'openid',
     this.acrValues,
     this.loginHint,
+    this.accountHint,
     this.prompt,
     this.maxAge,
     this.nonce,
@@ -26,6 +27,12 @@ final class LoginParameters {
   final String? scope;
   final String? acrValues;
   final String? loginHint;
+
+  /// The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20,
+  /// `account_hint`): its id, or its name when the server's step matches by name. Sent on the initial
+  /// request only; the hinted organization becomes the active one without a challenge, and a hint
+  /// outside the user's organizations ends the login with `access_denied`.
+  final String? accountHint;
   final String? prompt;
   final int? maxAge;
   final String? nonce;

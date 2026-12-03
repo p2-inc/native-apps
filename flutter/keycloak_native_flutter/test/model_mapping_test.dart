@@ -35,6 +35,7 @@ void main() {
         'terms': TermsChallenge,
         'pin': PinChallenge,
         'pin_setup': PinSetupChallenge,
+        'organization_select': OrganizationSelectChallenge,
         'select': UnknownChallenge,
         'x_face_scan': UnknownChallenge,
       };
@@ -55,6 +56,31 @@ void main() {
       expect(ChallengeType.pinSetup.isRequiredAction, isTrue);
       expect(ChallengeType.pin.isRequiredAction, isFalse);
       expect(ChallengeType.pin.isSupported, isTrue);
+      expect(ChallengeType.organizationSelect.isSupported, isTrue);
+      expect(ChallengeType.organizationSelect.isRequiredAction, isFalse);
+    });
+
+    test('organization_select params: titles, entries without an id dropped, activeId only when listed', () {
+      final select =
+          challengeFromMessage(
+                _message(
+                  'organization_select',
+                  '{"organizations":[{"id":"a","name":"acme","display_name":"Acme Inc."},{"id":"g","name":"globex"},'
+                      '{"id":"x","name":"","display_name":""},{"name":"no-id"}],"active_id":"g"}',
+                ),
+              )
+              as OrganizationSelectChallenge;
+      expect(select.organizations.map((o) => o.id), ['a', 'g', 'x']);
+      expect(select.organizations.map((o) => o.title), ['Acme Inc.', 'globex', 'x']);
+      expect(select.organizations.first, const OrganizationOption(id: 'a', name: 'acme', displayName: 'Acme Inc.'));
+      expect(select.activeId, 'g');
+      final stale = challengeFromMessage(_message('organization_select', '{"organizations":[{"id":"a","name":"acme"}],"active_id":"gone"}'));
+      expect((stale as OrganizationSelectChallenge).activeId, isNull);
+      final empty = challengeFromMessage(_message('organization_select', '{}')) as OrganizationSelectChallenge;
+      expect(empty.organizations, isEmpty);
+      expect(empty.activeId, isNull);
+      final invalid = challengeFromMessage(_message('organization_select', '{}', errorCode: 'invalid_organization'));
+      expect(invalid.error?.code, ChallengeError.invalidOrganization);
     });
 
     test('pin and pin_setup params, the locked state and the PIN shape', () {
@@ -126,6 +152,8 @@ void main() {
       expect((pin.kind, pin.value), (AnswerKind.pin, '2580'));
       final pinSetup = answerToMessage(const ChallengeAnswer.pinSetup('2580', confirm: '2580'));
       expect((pinSetup.kind, pinSetup.value, pinSetup.confirm), (AnswerKind.pinSetup, '2580', '2580'));
+      final organization = answerToMessage(const ChallengeAnswer.organizationSelect('g'));
+      expect((organization.kind, organization.value), (AnswerKind.organizationSelect, 'g'));
       final skip = answerToMessage(const ChallengeAnswer.skip(ChallengeType.passkeyRegistration));
       expect((skip.kind, skip.type), (AnswerKind.skip, 'passkey_registration'));
       final custom = answerToMessage(const ChallengeAnswer.custom(ChallengeType.unknown('x_face_scan'), [('x_score', '0.9'), ('x_id', '7')]));
@@ -140,6 +168,11 @@ void main() {
       ]) {
         expect(answerToMessage(answer).kind, kind);
       }
+    });
+
+    test('login parameters carry account_hint', () {
+      expect(parametersToMessage(const LoginParameters(accountHint: 'acme', prompt: 'select_account')).accountHint, 'acme');
+      expect(parametersToMessage(const LoginParameters()).accountHint, isNull);
     });
 
     test('an answer for another type is refused before it is sent', () async {
