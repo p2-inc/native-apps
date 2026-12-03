@@ -85,6 +85,7 @@ internal object BridgeJson {
       deviceName = o.string("deviceName"),
       deviceId = o.string("deviceId"),
       kcAction = o.string("kcAction"),
+      accountHint = o.string("accountHint"),
       additionalParameters = stringMap(o["additionalParameters"]),
       continuationParameters = stringMap(o["continuationParameters"]),
     )
@@ -116,6 +117,7 @@ internal object BridgeJson {
       "pushEnrollmentCheck" -> ChallengeAnswer.PushEnrollmentCheck
       "pin" -> ChallengeAnswer.Pin(field("pin"))
       "pinSetup" -> ChallengeAnswer.PinSetup(field("pin"), field("confirm"))
+      "organizationSelect" -> ChallengeAnswer.OrganizationSelect(field("organizationId"))
       "skip" -> ChallengeAnswer.Skip(type)
       "custom" -> ChallengeAnswer.Custom(
         type,

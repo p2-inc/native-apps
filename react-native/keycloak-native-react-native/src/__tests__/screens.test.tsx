@@ -372,6 +372,69 @@ describe('default screens', () => {
     expect(s.calls).toEqual([['submit', { kind: 'skip' }]]);
   });
 
+  it('organization_select: lists display names, preselects the active one, Continue answers', () => {
+    const s = render({
+      type: 'organization_select',
+      id: 'o',
+      params: {
+        organizations: [
+          { id: 'a1', name: 'acme', display_name: 'Acme Inc.' },
+          { id: 'g1', name: 'globex' },
+        ],
+        active_id: 'g1',
+      },
+    });
+    expect(s.text()).toEqual(
+      expect.arrayContaining([
+        'Choose an organization',
+        'Select the organization to sign in to.',
+        'Acme Inc.',
+        'globex',
+      ])
+    );
+    const selected = (id: string) =>
+      s.byId(`kc-organization-${id}`).props.accessibilityState.selected;
+    expect(selected('g1')).toBe(true);
+    expect(selected('a1')).toBe(false);
+    act(() => s.byId('kc-organization-a1').props.onPress());
+    expect(selected('a1')).toBe(true);
+    expect(selected('g1')).toBe(false);
+    expect(s.calls).toEqual([]);
+    act(() => s.byId('kc-organization-submit').props.onPress());
+    expect(s.calls).toEqual([
+      ['submit', { kind: 'organizationSelect', organizationId: 'a1' }],
+    ]);
+  });
+
+  it('organization_select: nothing preselected disables Continue; known errors are localized', () => {
+    const s = render({
+      type: 'organization_select',
+      id: 'o',
+      error: {
+        code: 'invalid_organization',
+        message: "Not one of the user's organizations",
+      },
+      params: {
+        organizations: [
+          { id: 'a1', name: 'acme' },
+          { id: 'g1', name: 'globex' },
+        ],
+      },
+    });
+    expect(s.text()).toContain(
+      'You are not a member of that organization. Choose another one.'
+    );
+    expect(s.text()).not.toContain("Not one of the user's organizations");
+    expect(s.byId('kc-organization-submit').props.disabled).toBe(true);
+    act(() => s.byId('kc-organization-submit').props.onPress());
+    expect(s.calls).toEqual([]);
+    act(() => s.byId('kc-organization-g1').props.onPress());
+    act(() => s.byId('kc-organization-submit').props.onPress());
+    expect(s.calls).toEqual([
+      ['submit', { kind: 'organizationSelect', organizationId: 'g1' }],
+    ]);
+  });
+
   it('unknown types get the update screen', () => {
     const s = render({ type: 'x_face_scan', id: 'x' });
     expect(s.text()).toContain(

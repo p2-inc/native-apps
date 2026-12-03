@@ -28,6 +28,7 @@ export {
   ChallengeFrame,
   DefaultChallengeChooser,
   DefaultChallengeScreen,
+  OrganizationSelectScreen,
   OtpScreen,
   PasskeyRegistrationScreen,
   PasskeyScreen,

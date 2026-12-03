@@ -5,6 +5,7 @@ import {
   isChallengeLocked,
   isWellFormedPin,
   millisUntil,
+  organizationLabel,
   parseChallenge,
   parseCredentials,
   parseFlowStep,
@@ -135,6 +136,49 @@ describe('parseChallenge', () => {
     });
     expect(isChallengeLocked(locked)).toBe(true);
     expect(locked.retry).toEqual({ remaining: 0 });
+  });
+
+  it('types organization_select params; activeId only when it is one of the organizations', () => {
+    const select = challenge('organization_select', {
+      type: 'organization_select',
+      id: 'o',
+      params: {
+        organizations: [
+          { id: 'a1', name: 'acme', display_name: 'Acme Inc.' },
+          { id: 'g1', name: 'globex' },
+          { id: 'i1', name: 'initech', display_name: '' },
+          { name: 'no-id' },
+        ],
+        active_id: 'g1',
+      },
+    });
+    expect(select.params).toEqual({
+      organizations: [
+        { id: 'a1', name: 'acme', displayName: 'Acme Inc.' },
+        { id: 'g1', name: 'globex' },
+        { id: 'i1', name: 'initech' },
+      ],
+      activeId: 'g1',
+    });
+    expect(select.supported).toBe(true);
+    expect(select.requiredAction).toBe(false);
+    expect(select.params.organizations.map(organizationLabel)).toEqual([
+      'Acme Inc.',
+      'globex',
+      'initech',
+    ]);
+    expect(
+      challenge('organization_select', {
+        type: 'organization_select',
+        id: 'o',
+        params: { organizations: [{ id: 'a1', name: 'acme' }], active_id: 'x' },
+      }).params.activeId
+    ).toBeUndefined();
+    expect(
+      challenge('organization_select', { type: 'organization_select', id: 'o' })
+        .params
+    ).toEqual({ organizations: [], activeId: undefined });
+    expect(answerChallengeType.organizationSelect).toBe('organization_select');
   });
 
   it('types otp params with instants in milliseconds', () => {
@@ -313,6 +357,7 @@ const MODELED_PARAMS: Record<string, string[]> = {
   update_password: ['username', 'policy', 'logout_other_sessions'],
   pin: ['length'],
   pin_setup: ['length'],
+  organization_select: ['organizations', 'active_id'],
   verify_email: ['email_masked', 'digits', 'ttl', 'sent', 'resend_allowed_at'],
   terms: ['text', 'url', 'version'],
   push: [
