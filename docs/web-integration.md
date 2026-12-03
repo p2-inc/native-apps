@@ -112,6 +112,8 @@ import { Credentials, OrganizationSwitcher, Profile, Sessions } from '@p2-inc/ke
 
 Keycloak sends message keys instead of text for profile labels, credential types and validation errors (`${firstName}`, `otp-display-name`, `error-invalid-email`). The widgets resolve them through `strings.messages` (English defaults for Keycloak's common keys; an unknown key reads as words). Add your realm's custom attributes there, or translate the whole catalog.
 
+To choose the organization at sign-in, pass `parameters={{ prompt: 'select_account' }}` to `<SignIn>` (the user picks one when they have several) or `parameters={{ accountHint: orgId }}` (sign in to that one), with `native-select-org` in the flow ([Organizations](protocol-and-flows.md#organizations)). The picker is the `organization_select` challenge, replaceable through `components` like any other.
+
 Without React: `kc.account()` (`profile`, `updateProfile`, `credentials`, `renameCredential`, `removeCredential`, `devices`, `signOutSession`, `signOutOtherSessions`, `linkedAccounts`, `unlinkAccount`) and `kc.organizations()` (`mine`, `activeId`, `switchTo`).
 
 Requirements: the access token needs the `account` audience, which Keycloak adds when the user has the `manage-account` role of the `account` client (part of the realm's default roles) and the client has the `roles` scope (a default scope). The account API answers CORS for the token's `allowed-origins`, so the app's origin must be one of the client's Web Origins, as for sign-in.

@@ -136,6 +136,8 @@ All authenticators below accept REQUIRED, ALTERNATIVE or DISABLED execution sett
 | `native-push` / **Native: push MFA (approve on device)** / [source](../keycloak-native-auth/native-auth-push/src/main/java/io/phasetwo/keycloak/nativeauth/push/NativePushAuthenticator.java) | After identification, active `push-mfa` credential; second-factor ALTERNATIVE. Config `loginChallengeTtlSeconds=240`, `userVerification=none` (also `number-match` or `pin`), `userVerificationPinLength=4`, `pollIntervalSeconds=3`. Demo explicitly uses TTL 240 / number-match / poll 3. Resend cooldown fixed 10 s. Params `sent`, `devices:[{label}]`, `poll_interval`, optional `cid`, `expires_at`, `status`, `resend_allowed_at`, `user_verification:{type,number|pin}`. Answer `action=resend` or `action=poll`. Pending rechallenges; approved advances/consumes store entry; denied counts a failure, expired allows resend. Device approval uses separate API below. SDK typed/default requester UI supports number match; PIN requester display needs custom UI reading raw params (approving-device UI can collect PIN). |
 | `native-pin` / **Native: PIN** / [source](../keycloak-native-auth/native-auth-pin/src/main/java/io/phasetwo/keycloak/nativeauth/pin/NativePinAuthenticator.java) | Optional module `native-auth-pin` with Phase Two's keycloak-pin ([PIN codes](#pin-codes)). Identified user with a PIN (`phasetwo-pin`, or a migratable legacy `pin-code`); usually REQUIRED inside a conditional second factor with `conditional-user-configured`. Config `max-attempts=5` (keycloak-pin's own key; `0` = no PIN limit). Params `length:int` (the stored PIN's length); answer `pin:string`. Verification, the attempt counter and the lock are keycloak-pin's, shared with its browser authenticator. Empty → `missing_credential` (not counted); wrong → `invalid_credential` with `retry.remaining` = PIN attempts left (absent when `max-attempts` is 0), counted as a brute-force failure; the attempt that reaches the limit and every later one → `credential_locked`, `retry.remaining:0`. A PIN that is already locked is announced on the first descriptor. Events: `LOGIN_ERROR` `invalid_user_credentials` with `credential_type=phasetwo-pin` (plus `reason=pin_locked`). No native enrollment from the authenticator (`isUserSetupAllowed` is false like every native factor); use the required action. |
 
+| `native-select-org` / **Native: select organization** / [source](../keycloak-native-auth/native-auth-orgs/src/main/java/io/phasetwo/keycloak/nativeauth/orgs/NativeSelectOrganizationAuthenticator.java) | Optional module `native-auth-orgs` with Phase Two's keycloak-orgs ([Organizations](#organizations)). REQUIRED after the steps that identify the user. Same rules as keycloak-orgs' **Select Organization**: `account_hint` sets the organization, `prompt=select_account` asks, otherwise nothing happens. Config `match_by_org_name` (default `false`). |
+
 ## Application-initiated actions (`kc_action`)
 
 A signed-in app can start a required action on request, for example "Change password" in its settings ([spec/21](../spec/21-application-initiated-actions.md)). It sends a step-up request (its post-login `auth_session` plus the initial parameters) with `kc_action=<alias>`; the endpoint copies it to Keycloak's `kc_action` client note and Keycloak's own rules apply:
@@ -197,6 +199,27 @@ native-pin                                  (the demo's flow, client demo-native
 **Account console.** The PIN is listed on *Signing in* as a two-factor credential when an enabled flow contains an authenticator whose reference category is `phasetwo-pin`; `native-pin` qualifies, so a realm that uses only native PIN logins still shows it. Set-up and update there run Configure PIN in the browser (enable it).
 
 Evidence: [PinIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/PinIT.java); examples in [flow examples](flow-examples.md#pin-codes).
+
+## Organizations
+
+With Phase Two's [keycloak-orgs](https://github.com/p2-inc/keycloak-orgs), a user can belong to several organizations and has one active organization, which its `active_organization` token mapper puts in the tokens. `native-select-org` (spec/03 §4.20) is the native variant of keycloak-orgs' **Select Organization** browser step, with the same rules, and both write the same active organization, so browser and native logins agree.
+
+**Install.** keycloak-orgs is not in the providers zip: deployments run their own (Phase Two's image and hosted clusters have it). Add `native-auth-orgs.jar` from the zip next to it; without keycloak-orgs the authenticator is not registered and `organization_select` is not advertised.
+
+**Flow layout.** Put the step after the ones that identify the user:
+
+```text
+native-org                                  (the demo's flow, client demo-native-org)
+  R native-username
+  R native-password
+  R native-select-org                       config: match_by_org_name (optional)
+```
+
+Add keycloak-orgs' **Active Organization** mapper (`oidc-active-organization-mapper`, claim `active_organization`) to the client or a client scope so the tokens carry the choice.
+
+**At sign-in.** The app sends `account_hint=<organization id>` (or name, with `match_by_org_name`) to sign in to a known organization; a hint outside the user's memberships ends the login with `403 access_denied`. With `prompt=select_account` the user picks: a user with one organization is not asked, a user with none is refused (`403 access_denied`, `error_description` says why), a user with several gets `organization_select` with `params.organizations` and the current `active_id`. Without either parameter the active organization stays as it was. After sign-in, the web SDK's organization switcher (and keycloak-orgs' `PUT /users/switch-organization`) changes it.
+
+Evidence: [OrganizationIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/OrganizationIT.java); examples in [flow examples](flow-examples.md#organizations).
 
 ## Authenticated enrollment and push device API
 
