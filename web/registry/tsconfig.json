@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@p2-inc/keycloak-web": ["../packages/keycloak-web/src/index.ts"],
+      "@p2-inc/keycloak-web-react": ["../packages/keycloak-web-react/src/index.ts"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+}

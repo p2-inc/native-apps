@@ -1,0 +1,33 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "keycloak",
+  "homepage": "https://github.com/p2-inc/native-apps/tree/main/web/registry",
+  "items": [
+    {
+      "name": "keycloak-sign-in",
+      "type": "registry:block",
+      "title": "Keycloak sign-in",
+      "description": "Sign-in, sign-up, forgot password, step-up and app-initiated actions for Keycloak, with every challenge (password, passkey, one-time codes, push, PIN, required actions) as shadcn/ui components. The flow comes from Keycloak through @p2-inc/keycloak-web-react.",
+      "dependencies": ["@p2-inc/keycloak-web", "@p2-inc/keycloak-web-react", "lucide-react"],
+      "registryDependencies": ["alert", "button", "card", "checkbox", "dialog", "input", "label"],
+      "files": [
+        { "path": "src/components/keycloak-challenges.tsx", "type": "registry:component" },
+        { "path": "src/components/keycloak-sign-in.tsx", "type": "registry:component" }
+      ],
+      "categories": ["authentication"]
+    },
+    {
+      "name": "keycloak-account",
+      "type": "registry:block",
+      "title": "Keycloak account",
+      "description": "Account self-service for Keycloak as shadcn/ui cards: profile from the realm's user profile, sign-in methods (passwords, authenticator apps, passkeys), devices and sessions, and an organization switcher.",
+      "dependencies": ["@p2-inc/keycloak-web", "@p2-inc/keycloak-web-react", "lucide-react"],
+      "registryDependencies": [
+        "https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry/public/r/keycloak-sign-in.json",
+        "alert", "badge", "button", "card", "checkbox", "label", "separator", "textarea"
+      ],
+      "files": [{ "path": "src/components/keycloak-account.tsx", "type": "registry:component" }],
+      "categories": ["authentication", "account"]
+    }
+  ]
+}

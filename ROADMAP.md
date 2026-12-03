@@ -14,6 +14,7 @@ Where the project stands and what comes next. The design record behind it, inclu
 - **Registration and forgot password** ([spec/22 §2.1](spec/22-web-sdk.md)): `native_flow`, the `registration` challenge from the declarative user profile, the email-code reset; in the web, Kotlin and Swift SDKs with default screens on web, Android and iOS. React Native and Flutter next.
 - **Account widgets** ([spec/22 phase 4](spec/22-web-sdk.md#3-phases)): `kc.account()` and `kc.organizations()`, and the React components `<Profile>`, `<Credentials>` (native passkey add, step-up before removing), `<Sessions>` and `<OrganizationSwitcher>`.
 - **Web components** ([spec/22 phase 4](spec/22-web-sdk.md#3-phases)): `@p2-inc/keycloak-elements`, sign-in, registration, reset, step-up, actions and the account widgets as custom elements with a styled default, and a script-tag bundle.
+- **shadcn/ui registry** ([web/registry](web/registry)): styled copies of the sign-in and account components that `npx shadcn add` installs into an app, on Base UI or Radix.
 - **Integration guides** for [iOS](docs/ios-integration.md), [Android](docs/android-integration.md), [React Native](docs/react-native-integration.md), [Flutter](docs/flutter-integration.md) and the [web](docs/web-integration.md).
 
 ## In progress
@@ -31,7 +32,6 @@ Where the project stands and what comes next. The design record behind it, inclu
 
 ## Web SDK, next ([spec/22](spec/22-web-sdk.md#3-phases))
 
-- **shadcn registry**: styled copies of the React components to own and edit.
 - **Magic link, captcha and organization selection** as challenges in every SDK.
 - **SSO cookie session**: a client setting that also signs the user in to Keycloak's browser session.
 - **Later**: a backend-for-frontend adapter.

@@ -1,12 +1,26 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["vite/client"],
+    "types": [
+      "vite/client"
+    ],
     "paths": {
-      "@p2-inc/keycloak-web": ["../packages/keycloak-web/src/index.ts"],
-      "@p2-inc/keycloak-web-react": ["../packages/keycloak-web-react/src/index.ts"],
-      "@p2-inc/keycloak-elements": ["../packages/keycloak-elements/src/index.ts"]
+      "@p2-inc/keycloak-web": [
+        "../packages/keycloak-web/src/index.ts"
+      ],
+      "@p2-inc/keycloak-web-react": [
+        "../packages/keycloak-web-react/src/index.ts"
+      ],
+      "@p2-inc/keycloak-elements": [
+        "../packages/keycloak-elements/src/index.ts"
+      ],
+      "@/*": [
+        "../registry/src/*"
+      ]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "vite.config.ts"
+  ]
 }
