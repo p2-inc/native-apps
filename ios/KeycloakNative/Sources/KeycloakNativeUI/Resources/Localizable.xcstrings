@@ -151,6 +151,26 @@
         }
       }
     },
+    "Choose an organization": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisation auswählen"
+          }
+        }
+      }
+    },
+    "Choose an organization.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählen Sie eine Organisation."
+          }
+        }
+      }
+    },
     "Choose this number on your phone": {
       "localizations": {
         "de": {
@@ -587,6 +607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erneut senden in %lld s"
+          }
+        }
+      }
+    },
+    "Select the organization to sign in to.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählen Sie die Organisation, bei der Sie sich anmelden möchten."
           }
         }
       }
@@ -1057,6 +1087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wir haben eine Anmeldeanfrage an %@ gesendet. Bestätigen Sie sie dort, um fortzufahren."
+          }
+        }
+      }
+    },
+    "You are not a member of that organization. Choose another one.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere."
           }
         }
       }

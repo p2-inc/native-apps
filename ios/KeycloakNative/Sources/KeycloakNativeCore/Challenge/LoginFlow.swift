@@ -5,6 +5,10 @@ public struct LoginParameters: Sendable, Equatable {
   public var scope: String?
   public var acrValues: String?
   public var loginHint: String?
+  /// The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20): its id
+  /// (or its name, when the server matches by name). Sent as `account_hint` on the initial request
+  /// only; a hint outside the user's organizations ends the login with `access_denied`.
+  public var accountHint: String?
   public var prompt: String?
   public var maxAge: Int?
   public var nonce: String?
@@ -34,6 +38,7 @@ public struct LoginParameters: Sendable, Equatable {
     scope: String? = "openid",
     acrValues: String? = nil,
     loginHint: String? = nil,
+    accountHint: String? = nil,
     prompt: String? = nil,
     maxAge: Int? = nil,
     nonce: String? = nil,
@@ -48,6 +53,7 @@ public struct LoginParameters: Sendable, Equatable {
     self.scope = scope
     self.acrValues = acrValues
     self.loginHint = loginHint
+    self.accountHint = accountHint
     self.prompt = prompt
     self.maxAge = maxAge
     self.nonce = nonce
@@ -161,6 +167,7 @@ public actor NativeLoginFlow: LoginFlow {
     fields.append(("code_challenge_method", PKCE.method))
     if let v = parameters.acrValues { fields.append(("acr_values", v)) }
     if let v = parameters.loginHint { fields.append(("login_hint", v)) }
+    if let v = parameters.accountHint { fields.append(("account_hint", v)) }
     if let v = parameters.prompt { fields.append(("prompt", v)) }
     if let v = parameters.maxAge { fields.append(("max_age", String(v))) }
     if let v = parameters.nonce { fields.append(("nonce", v)) }
@@ -238,7 +245,7 @@ public actor NativeLoginFlow: LoginFlow {
   /// Names the SDK itself sends on some request (spec/03 §2.1, §2.2); callers may not override them.
   static let reservedFieldNames: Set<String> = [
     "client_id", "response_type", "scope", "code_challenge", "code_challenge_method", "acr_values", "login_hint",
-    "prompt", "max_age", "nonce", "ui_locales", "device_name", "device_id", "kc_action", "native_flow", "auth_session", "challenge_type",
+    "account_hint", "prompt", "max_age", "nonce", "ui_locales", "device_name", "device_id", "kc_action", "native_flow", "auth_session", "challenge_type",
     "challenge_id", "action",
   ]
 
