@@ -13,6 +13,7 @@ Where the project stands and what comes next. The design record behind it, inclu
 - **Web SDK** (`web/`, [spec/22](spec/22-web-sdk.md)): `@p2-inc/keycloak-web` (the login state machine in the browser, DPoP with a non-extractable key, the refresh token in IndexedDB, passkeys with autofill, the popup fallback, RFC 9470 step-up for `fetch`) and `@p2-inc/keycloak-web-react` (unstyled components and hooks, every challenge type replaceable); CORS on the challenge endpoint for the client's Web Origins.
 - **Registration and forgot password** ([spec/22 §2.1](spec/22-web-sdk.md)): `native_flow`, the `registration` challenge from the declarative user profile, the email-code reset; in the web, Kotlin and Swift SDKs with default screens on web, Android and iOS. React Native and Flutter next.
 - **Account widgets** ([spec/22 phase 4](spec/22-web-sdk.md#3-phases)): `kc.account()` and `kc.organizations()`, and the React components `<Profile>`, `<Credentials>` (native passkey add, step-up before removing), `<Sessions>` and `<OrganizationSwitcher>`.
+- **Web components** ([spec/22 phase 4](spec/22-web-sdk.md#3-phases)): `@p2-inc/keycloak-elements`, sign-in, registration, reset, step-up, actions and the account widgets as custom elements with a styled default, and a script-tag bundle.
 - **Integration guides** for [iOS](docs/ios-integration.md), [Android](docs/android-integration.md), [React Native](docs/react-native-integration.md), [Flutter](docs/flutter-integration.md) and the [web](docs/web-integration.md).
 
 ## In progress
@@ -30,7 +31,7 @@ Where the project stands and what comes next. The design record behind it, inclu
 
 ## Web SDK, next ([spec/22](spec/22-web-sdk.md#3-phases))
 
-- **Web components**: `@p2-inc/keycloak-elements` (sign-in and the account widgets) with a styled default and a script-tag bundle; a shadcn registry.
+- **shadcn registry**: styled copies of the React components to own and edit.
 - **Magic link, captcha and organization selection** as challenges in every SDK.
 - **SSO cookie session**: a client setting that also signs the user in to Keycloak's browser session.
 - **Later**: a backend-for-frontend adapter.

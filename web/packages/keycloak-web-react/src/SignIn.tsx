@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
+  alternativeChallenges,
   errorMessage,
   type Challenge,
   type ChallengeAnswer,
@@ -199,11 +200,7 @@ function LoginView(props: LoginViewProps & { options: LoginControllerOptions }) 
         submit={submit}
       />
     );
-    // A username field already offers its passkey: don't list that passkey again.
-    const combined = phase.selected.type === 'username';
-    alternatives = phase.challenges.filter(
-      (c) => c !== phase.selected && c.supported && !(combined && c.type === 'passkey')
-    );
+    alternatives = alternativeChallenges(phase);
   }
   if (props.render) return <>{props.render({ ...login, strings, challengeView, alternatives })}</>;
 

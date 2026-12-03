@@ -32,6 +32,8 @@ For passkeys, add your app's origin to **Authentication → Policies → Webauth
 
 ```bash
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-react
+# or, for web components with a styled default:
+npm install @p2-inc/keycloak-web @p2-inc/keycloak-elements
 ```
 
 ## Sign in with React
@@ -114,6 +116,62 @@ Without React: `kc.account()` (`profile`, `updateProfile`, `credentials`, `renam
 
 Requirements: the access token needs the `account` audience, which Keycloak adds when the user has the `manage-account` role of the `account` client (part of the realm's default roles) and the client has the `roles` scope (a default scope). The account API answers CORS for the token's `allowed-origins`, so the app's origin must be one of the client's Web Origins, as for sign-in.
 
+## Web components
+
+`@p2-inc/keycloak-elements` puts the same screens in any page, with any framework or none, and with a styled default. One call connects every element on the page:
+
+```html
+<kc-signed-out><kc-sign-in heading="Sign in to Acme"></kc-sign-in></kc-signed-out>
+<kc-signed-in>
+  <kc-profile></kc-profile>
+  <kc-credentials></kc-credentials>
+  <kc-sessions></kc-sessions>
+</kc-signed-in>
+
+<script type="module">
+  import { configure } from '@p2-inc/keycloak-elements';
+  const kc = configure({ issuer: 'https://auth.example.com/realms/acme', clientId: 'web' });
+  document.querySelector('kc-sign-in').addEventListener('kc-result', (e) => console.log(e.detail.kind));
+</script>
+```
+
+Without a build step, load the script-tag bundle (the elements, the SDK and Lit in one file) and use the global `KeycloakElements`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@p2-inc/keycloak-elements@0.5.0/dist/keycloak-elements.iife.js"></script>
+<script>
+  KeycloakElements.configure({ issuer: 'https://auth.example.com/realms/acme', clientId: 'web' });
+</script>
+```
+
+`configure()` restores the stored session, adds the default theme and a step-up dialog for `kc.fetch` (each can be turned off), and returns the `KeycloakWeb` instance. The elements:
+
+| Element | What | Events |
+| --- | --- | --- |
+| `<kc-sign-in>` | Sign-in, with "Create an account" and "Forgot password?" when the realm allows them (`no-links` hides them) | `kc-result` |
+| `<kc-sign-up>`, `<kc-reset-password>` | Registration and "forgot password" on their own | `kc-result` |
+| `<kc-step-up acr-values="2">`, `max-age="0"` | A step-up in the current session | `kc-result` |
+| `<kc-required-action alias="UPDATE_PASSWORD">` | An app-initiated action | `kc-result` (with `kcActionStatus`) |
+| `<kc-profile>` | The user profile | `kc-saved` |
+| `<kc-credentials max-auth-age="300" hidden-types="…">` | Password, authenticator apps, passkeys, recovery codes | `kc-changed` |
+| `<kc-sessions>` | Devices and sessions with sign-out | `kc-changed` |
+| `<kc-organization-switcher>` | The active organization (keycloak-orgs) | `kc-switched` |
+| `<kc-signed-in>`, `<kc-signed-out>` | Show their children by sign-in state (both hidden while the session is restored) | |
+
+Every element takes `heading`, `theme="light|dark"` (default: follows the system), `unstyled`, and the properties `kc` (another instance) and `strings`. The login elements also take `parameters`, `renderers` (replace one challenge's template, like `components` in React), `auto-select-passkey` and `no-passkey-autofill`.
+
+The elements render in the light DOM, not in a shadow root, so password managers, autofill, passkey autofill and `<label for>` work as in any form, and the page's CSS reaches every part. They use the same `data-kc-part` hooks as the React components. The default theme is in the `keycloak-elements` cascade layer and wraps every selector in `:where()`, so any rule of the page wins. Change it through custom properties:
+
+```css
+kc-sign-in, kc-profile {
+  --kc-color-accent: #0f766e;
+  --kc-radius: 4px;
+  --kc-font: 'Inter', sans-serif;
+}
+```
+
+The other properties are `--kc-font-size`, `--kc-gap`, `--kc-control-height`, `--kc-color-text`, `-muted`, `-surface`, `-subtle`, `-border`, `-accent-text`, `-danger` and `-danger-text`. For a strict `style-src`, `configure(kc, { injectStyles: false })` and link `@p2-inc/keycloak-elements/theme.css`. The theme also styles the React components inside an element with `data-kc-theme="auto"`.
+
 ## Step-up and app-initiated actions
 
 - `<StepUp acrValues="2" />` asks only for what the requested level still needs; `<StepUp maxAge={0} />` asks for every factor again ("Confirm it's you").
@@ -160,4 +218,4 @@ cd demo && docker compose up --wait
 cd ../../web && npm install && npm run dev --workspace keycloak-web-demo
 ```
 
-Open `http://localhost:5173` and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP.
+Open `http://localhost:5173` (React) or `http://localhost:5173/elements.html` (web components) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP.

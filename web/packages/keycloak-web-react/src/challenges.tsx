@@ -1,5 +1,8 @@
 import { useEffect, useId, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import {
+  attributeAutocomplete,
+  attributeInputType,
+  challengeError,
   errorMessage,
   isChallengeLocked,
   millisUntil,
@@ -108,13 +111,6 @@ function Secondary(props: { label: string; onClick: () => void; disabled?: boole
 
 function Description(props: { children: ReactNode }) {
   return <p data-kc-part="description">{props.children}</p>;
-}
-
-function challengeError(strings: LoginStrings, challenge: Challenge): string | undefined {
-  const base = errorMessage(strings, challenge.error?.code, challenge.error?.message);
-  const remaining = challenge.retry?.remaining;
-  if (base !== undefined && remaining !== undefined) return `${base} ${strings.attemptsLeft(remaining)}`;
-  return base;
 }
 
 /** Seconds until `instant` (epoch ms), ticking once a second. */
@@ -453,22 +449,6 @@ export function PinSetupChallenge({ challenge, strings, isSubmitting, submit }: 
   );
 }
 
-/** `autocomplete` for well-known user-profile attributes, so browsers and password managers fill them. */
-const AUTOCOMPLETE: Record<string, string> = {
-  username: 'username',
-  email: 'email',
-  firstName: 'given-name',
-  lastName: 'family-name',
-  phoneNumber: 'tel',
-  locale: 'language',
-};
-
-function inputType(inputType: string | undefined, name: string): string {
-  if (inputType?.startsWith('html5-')) return inputType.slice('html5-'.length);
-  if (name === 'email') return 'email';
-  return 'text';
-}
-
 /** New-user registration (spec/22 phase 3): the realm's user-profile fields, then the password. */
 export function RegistrationChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps<'registration'>) {
   const p = challenge.params;
@@ -522,10 +502,10 @@ export function RegistrationChallenge({ challenge, strings, isSubmitting, submit
             key={a.name}
             label={a.displayName}
             name={a.name}
-            type={inputType(a.inputType, a.name)}
+            type={attributeInputType(a.inputType, a.name)}
             value={values[a.name] ?? ''}
             onChange={set(a.name)}
-            autoComplete={AUTOCOMPLETE[a.name] ?? 'off'}
+            autoComplete={attributeAutocomplete(a.name) ?? 'off'}
             autoFocus={index === 0}
             disabled={isSubmitting}
             error={fieldError(a.name)}

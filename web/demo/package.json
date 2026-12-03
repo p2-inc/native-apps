@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@p2-inc/keycloak-elements": "0.5.0-dev",
     "@p2-inc/keycloak-web": "0.5.0-dev",
     "@p2-inc/keycloak-web-react": "0.5.0-dev",
     "react": "^19.2.0",

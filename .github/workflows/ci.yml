@@ -327,7 +327,7 @@ jobs:
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    name: Web SDK (typecheck, transcript replay, React component tests, builds)
+    name: Web SDK (typecheck, transcript replay, React and web component tests, builds)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -344,7 +344,7 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
-      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React components in jsdom)
+      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React and web components in jsdom)
         run: npm test
       - name: Build the packages and the demo app
         run: npm run build

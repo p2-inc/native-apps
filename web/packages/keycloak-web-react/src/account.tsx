@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  attributeAutocomplete,
+  attributeInputType,
+  describeError,
+  deviceName,
   errorMessage,
+  fieldMessage,
+  formatDateTime,
+  isSingleCredentialType,
   keycloakMessage,
   NativeAuthError,
+  organizationsUnavailable,
+  PASSKEY_CREDENTIAL_TYPES,
+  profileFieldKind,
+  profileUpdate,
+  profileValues,
   ProfileError,
+  sessionEntries,
+  visibleCredentialTypes,
   type AccountProfile,
   type CredentialType,
-  type Device,
   type KeycloakMessage,
   type LoginStrings,
   type Organization,
@@ -38,8 +51,6 @@ function useWidgetStrings(override: Partial<LoginStrings> | undefined): LoginStr
   return useMemo(() => ({ ...strings, ...override }), [strings, override]);
 }
 
-const defaultFormatDate = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
 /** Loads `load()` while signed in, with `reload`. */
 function useAccountResource<T>(load: () => Promise<T>): {
   data: T | undefined;
@@ -66,11 +77,6 @@ function useAccountResource<T>(load: () => Promise<T>): {
   }, [isAuthenticated, generation]);
   const reload = useCallback(() => setGeneration((g) => g + 1), []);
   return { data: state.data, error: state.error, loading: state.loading, reload };
-}
-
-function describeError(strings: LoginStrings, error: unknown): string {
-  if (error instanceof NativeAuthError) return errorMessage(strings, error.code) ?? error.code;
-  return errorMessage(strings, 'network_error') ?? String(error);
 }
 
 function WidgetFrame(props: {
@@ -107,24 +113,6 @@ function WidgetFrame(props: {
 // ---------------------------------------------------------------------------------------------
 // <Profile>
 
-const AUTOCOMPLETE: Record<string, string> = {
-  username: 'username',
-  email: 'email',
-  firstName: 'given-name',
-  lastName: 'family-name',
-};
-
-const ROOT_ATTRIBUTES = ['username', 'email', 'firstName', 'lastName'] as const;
-
-function profileValues(profile: AccountProfile): Record<string, string[]> {
-  const values: Record<string, string[]> = { ...profile.attributes };
-  for (const name of ROOT_ATTRIBUTES) {
-    const v = profile[name];
-    values[name] = v === undefined ? [] : [v];
-  }
-  return values;
-}
-
 export interface ProfileProps extends AccountWidgetProps {
   /** Called after Keycloak accepted the changes. */
   onSaved?: (profile: AccountProfile) => void;
@@ -157,20 +145,8 @@ export function Profile(props: ProfileProps) {
     setStatus('saving');
     setErrors({});
     setSaveError(undefined);
-    const editable = profile.metadata.filter((m) => !m.readOnly).map((m) => m.name);
-    const attributes: Record<string, string[]> = {};
-    for (const name of editable) {
-      if (!(ROOT_ATTRIBUTES as readonly string[]).includes(name)) attributes[name] = values[name] ?? [];
-    }
-    const first = (name: string) => values[name]?.[0];
     try {
-      await kc.account().updateProfile({
-        ...(profile.username !== undefined && { username: first('username') ?? profile.username }),
-        ...(first('email') !== undefined && { email: first('email') }),
-        ...(first('firstName') !== undefined && { firstName: first('firstName') }),
-        ...(first('lastName') !== undefined && { lastName: first('lastName') }),
-        ...(Object.keys(attributes).length > 0 && { attributes }),
-      });
+      await kc.account().updateProfile(profileUpdate(profile, values));
       const reread = await kc.account().profile();
       setSaved(reread);
       setEdits({});
@@ -183,8 +159,7 @@ export function Profile(props: ProfileProps) {
     }
   };
 
-  const message = (m: KeycloakMessage[] | undefined) =>
-    m === undefined || m.length === 0 ? undefined : m.map((x) => keycloakMessage(strings, x.key, x.params)).join(' ');
+  const message = (m: KeycloakMessage[] | undefined) => fieldMessage(strings, m);
   const formError = message(errors['']);
 
   return (
@@ -246,16 +221,16 @@ function ProfileField(props: {
   const id = `kc${useId().replace(/:/g, '')}-${m.name}`;
   const disabled = props.disabled || m.readOnly;
   const single = props.values[0] ?? '';
-  const select = m.inputType === 'select' || m.inputType === 'multiselect' || (m.inputType === undefined && m.options.length > 0);
-  if (!select && m.inputType !== 'textarea') {
+  const kind = profileFieldKind(m);
+  if (kind === 'input') {
     return (
       <Field
         label={props.label}
         name={m.name}
-        type={m.inputType === 'html5-email' || m.name === 'email' ? 'email' : m.inputType?.startsWith('html5-') ? m.inputType.slice(6) : 'text'}
+        type={attributeInputType(m.inputType, m.name)}
         value={single}
         onChange={(v) => props.onChange(v === '' ? [] : [v])}
-        autoComplete={AUTOCOMPLETE[m.name]}
+        autoComplete={attributeAutocomplete(m.name)}
         disabled={disabled}
         error={props.error}
       />
@@ -275,9 +250,9 @@ function ProfileField(props: {
       <label data-kc-part="label" htmlFor={id}>
         {props.label}
       </label>
-      {m.inputType === 'textarea' ? (
+      {kind === 'textarea' ? (
         <textarea {...common} value={single} onChange={(e) => props.onChange(e.target.value === '' ? [] : [e.target.value])} />
-      ) : m.inputType === 'multiselect' || m.multivalued ? (
+      ) : kind === 'multiselect' ? (
         <select {...common} multiple value={props.values} onChange={(e) => props.onChange([...e.target.selectedOptions].map((o) => o.value))}>
           {m.options.map((o) => (
             <option key={o} value={o}>
@@ -313,9 +288,6 @@ type CredentialTask =
   | { kind: 'action'; alias: string; title: string }
   | { kind: 'passkey' };
 
-/** Credential types added with the browser's own passkey dialog instead of a required action. */
-const PASSKEY_TYPES = new Set(['webauthn-passwordless']);
-
 export interface CredentialsProps extends AccountWidgetProps {
   /**
    * Seconds since sign-in after which removing a credential first asks the user to confirm it's
@@ -341,7 +313,7 @@ export interface CredentialsProps extends AccountWidgetProps {
 export function Credentials(props: CredentialsProps) {
   const { kc, isAuthenticated } = useKeycloak();
   const strings = useWidgetStrings(props.strings);
-  const formatDate = props.formatDate ?? defaultFormatDate;
+  const formatDate = props.formatDate ?? formatDateTime;
   const resource = useAccountResource(() => kc.account().credentials());
   const [task, setTask] = useState<CredentialTask | undefined>();
   const [confirming, setConfirming] = useState(false);
@@ -389,8 +361,7 @@ export function Credentials(props: CredentialsProps) {
     else void run(t);
   };
 
-  const hidden = new Set(props.hiddenTypes ?? []);
-  const types = (resource.data ?? []).filter((t) => !hidden.has(t.type) && (t.credentials.length > 0 || t.createAction !== undefined));
+  const types = visibleCredentialTypes(resource.data ?? [], props.hiddenTypes);
 
   if (task?.kind === 'action') {
     return (
@@ -438,7 +409,7 @@ export function Credentials(props: CredentialsProps) {
           confirming={confirming}
           busy={busy}
           onAction={(alias) =>
-            PASSKEY_TYPES.has(type.type) ? void run({ kind: 'passkey' }) : setTask({ kind: 'action', alias, title: keycloakMessage(strings, type.displayName) })
+            PASSKEY_CREDENTIAL_TYPES.has(type.type) ? void run({ kind: 'passkey' }) : setTask({ kind: 'action', alias, title: keycloakMessage(strings, type.displayName) })
           }
           onRename={(id, label) => setTask({ kind: 'rename', id, label })}
           onRemove={(id, name) => {
@@ -473,8 +444,7 @@ function CredentialTypeView(props: {
 }) {
   const { type, strings, task } = props;
   const typeName = keycloakMessage(strings, type.displayName);
-  // Password-like types (one credential, changed through an action) offer "Change", the others "Add".
-  const single = type.updateAction !== undefined && !type.removeable;
+  const single = isSingleCredentialType(type);
   return (
     <div data-kc-part="credential-type" data-kc-credential-type={type.type}>
       <h3 data-kc-part="subtitle">{typeName}</h3>
@@ -558,17 +528,11 @@ export interface SessionsProps extends AccountWidgetProps {
   onChanged?: () => void;
 }
 
-function deviceName(device: Device, session: Device['sessions'][number]): string {
-  const browser = session.browser ?? device.browser;
-  const os = [device.os, device.osVersion].filter((x) => x && x !== 'Other' && x !== 'Unknown').join(' ');
-  return [browser, os].filter((x) => x && x !== 'Other/Unknown').join(' · ') || device.device || 'Unknown device';
-}
-
 /** Where the user is signed in (devices and their sessions), with sign-out per session and "everywhere else". */
 export function Sessions(props: SessionsProps) {
   const { kc, isAuthenticated } = useKeycloak();
   const strings = useWidgetStrings(props.strings);
-  const formatDate = props.formatDate ?? defaultFormatDate;
+  const formatDate = props.formatDate ?? formatDateTime;
   const resource = useAccountResource(() => kc.account().devices());
   const [busy, setBusy] = useState<string | undefined>();
   const [taskError, setTaskError] = useState<unknown>(undefined);
@@ -588,8 +552,7 @@ export function Sessions(props: SessionsProps) {
     }
   };
 
-  const sessions = (resource.data ?? []).flatMap((device) => device.sessions.map((session) => ({ device, session })));
-  sessions.sort((a, b) => Number(b.session.current) - Number(a.session.current) || (b.session.lastAccess ?? 0) - (a.session.lastAccess ?? 0));
+  const sessions = sessionEntries(resource.data ?? []);
   const others = sessions.some((s) => !s.session.current);
 
   return (
@@ -600,9 +563,11 @@ export function Sessions(props: SessionsProps) {
         </p>
       )}
       <ul data-kc-part="list">
-        {sessions.map(({ device, session }) => (
+        {sessions.map((entry) => {
+          const { session } = entry;
+          return (
           <li key={session.id} data-kc-part="item" data-kc-session={session.id} data-kc-current={session.current ? '' : undefined}>
-            <span data-kc-part="item-title">{deviceName(device, session)}</span>
+            <span data-kc-part="item-title">{deviceName(entry)}</span>
             {session.current && <span data-kc-part="badge">{strings.thisDevice}</span>}
             {session.ipAddress && <span data-kc-part="item-detail">{session.ipAddress}</span>}
             {session.lastAccess !== undefined && <span data-kc-part="item-detail">{strings.lastActive(formatDate(session.lastAccess))}</span>}
@@ -615,7 +580,8 @@ export function Sessions(props: SessionsProps) {
               </button>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {others && (
         <button data-kc-part="danger" type="button" disabled={busy !== undefined} onClick={() => void signOut('*', () => kc.account().signOutOtherSessions())}>
@@ -653,7 +619,7 @@ export function OrganizationSwitcher(props: OrganizationSwitcherProps) {
   if (!isAuthenticated) return null;
   // Not installed or no organizations: nothing to switch. Without keycloak-orgs the endpoint is a
   // 404, which a cross-origin page usually sees as a failed preflight (a network error).
-  if (resource.error instanceof NativeAuthError && (resource.error.statusCode === 404 || resource.error.isNetworkError)) return null;
+  if (organizationsUnavailable(resource.error)) return null;
   if (resource.data !== undefined && resource.data.mine.length === 0) return null;
 
   const switchTo = async (orgId: string) => {
