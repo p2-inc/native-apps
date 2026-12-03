@@ -14,4 +14,4 @@ let step = await flow.start(); // { kind: 'challenges' | 'authorized' | 'redirec
 const response = await kc.fetch('https://api.example.com/me'); // DPoP-bound token, RFC 9470 step-up
 ```
 
-React components: [`@p2-inc/keycloak-web-react`](https://www.npmjs.com/package/@p2-inc/keycloak-web-react). Server: the native-auth Keycloak extensions. Guide: [docs/web-integration.md](https://github.com/p2-inc/native-apps/blob/main/docs/web-integration.md). Apache-2.0.
+React components: [`@p2-inc/keycloak-web-react`](https://www.npmjs.com/package/@p2-inc/keycloak-web-react). Web components for any framework: [`@p2-inc/keycloak-elements`](https://www.npmjs.com/package/@p2-inc/keycloak-elements). Server: the native-auth Keycloak extensions. Guide: [docs/web-integration.md](https://github.com/p2-inc/native-apps/blob/main/docs/web-integration.md). Apache-2.0.
