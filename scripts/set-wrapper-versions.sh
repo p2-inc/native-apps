@@ -30,9 +30,9 @@ tmp="$(mktemp)"
 jq --arg v "$version" '.version = $v | .keycloakNativeSdkVersion = $v' "$rn/package.json" > "$tmp"
 mv "$tmp" "$rn/package.json"
 
-# Web: each published package's version, and the exact version of the core it depends on (pre-1.0, exact pins).
-for pkg in keycloak-web keycloak-web-react keycloak-elements; do
-  file="$root/web/packages/$pkg/package.json"
+# Web: every package under web/packages (the published ones), its version and the exact version of the core
+# it depends on (pre-1.0, exact pins). The private demo and registry keep their -dev pins.
+for file in "$root"/web/packages/*/package.json; do
   jq --arg v "$version" '
     .version = $v
     | if .peerDependencies["@p2-inc/keycloak-web"] then .peerDependencies["@p2-inc/keycloak-web"] = $v else . end

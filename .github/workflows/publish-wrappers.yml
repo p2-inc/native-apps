@@ -62,15 +62,13 @@ jobs:
         working-directory: .
         run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
       - name: Build
-        run: npm run build -w @p2-inc/keycloak-web -w @p2-inc/keycloak-web-react -w @p2-inc/keycloak-elements
-      # The core first: the others name its exact version as a peer dependency.
+        run: npm run build
+      # Every workspace that is not private: the packages under web/packages.
       - name: Publish
         run: |
           tag=latest
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
-          for pkg in @p2-inc/keycloak-web @p2-inc/keycloak-web-react @p2-inc/keycloak-elements; do
-            npm publish --workspace "$pkg" --access public --tag "$tag"
-          done
+          npm publish --workspaces --access public --tag "$tag"
 
   pub:
     name: Flutter plugin to pub.dev
