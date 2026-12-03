@@ -204,7 +204,7 @@ Evidence: [PinIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloa
 
 With Phase Two's [keycloak-orgs](https://github.com/p2-inc/keycloak-orgs), a user can belong to several organizations and has one active organization, which its `active_organization` token mapper puts in the tokens. `native-select-org` (spec/03 §4.20) is the native variant of keycloak-orgs' **Select Organization** browser step, with the same rules, and both write the same active organization, so browser and native logins agree.
 
-**Install.** keycloak-orgs is not in the providers zip: deployments run their own (Phase Two's image and hosted clusters have it). Add `native-auth-orgs.jar` from the zip next to it; without keycloak-orgs the authenticator is not registered and `organization_select` is not advertised.
+**Install.** keycloak-orgs is not in the providers zip: deployments run their own (Phase Two's image and hosted clusters have it). Add `native-auth-orgs.jar` from the zip next to it; without keycloak-orgs the authenticator is not registered and `organization_select` is not advertised. Use the keycloak-orgs release built for your Keycloak version: the 0.201 the tests run against needs Keycloak 26.6 or later.
 
 **Flow layout.** Put the step after the ones that identify the user:
 
