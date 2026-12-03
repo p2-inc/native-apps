@@ -301,11 +301,58 @@ class NativeLoginModelTest {
   }
 
   @Test
+  fun aMagicLinkIsSentThenPolledUntilItIsOpened() = runTest {
+    fun linkSet(sent: Boolean, error: String? = null) = set(
+      PASSWORD,
+      """{"type":"magic_link","id":"ml","required":false,"label":"Email me a sign-in link"${error?.let { ""","error":{"code":"$it","message":"m"}""" } ?: ""},""" +
+        """"params":{"sent":$sent,"email_masked":"b***@example.com","poll_interval":2""" +
+        (if (sent) ""","status":"pending","expires_at":1900000600,"resend_allowed_at":1900000030""" else "") + "}}",
+    )
+    val f = fixture(
+      { json(200, METADATA) }, { linkSet(sent = false) }, { linkSet(sent = true) }, { linkSet(sent = true, error = "resend_too_soon") },
+      { linkSet(sent = true) }, { json(200, AUTHORIZED) }, { tokens() },
+    )
+    f.model.startIfNeeded()
+    advanceUntilIdle()
+    assertEquals("the link is another way in", ChallengeType.Password, f.model.selected?.type)
+    val phase = f.model.state.value.phase as NativeLoginModel.Phase.Challenges
+    val link = phase.challenges.first { it.type == ChallengeType.MagicLink }
+    f.model.select(link)
+    assertEquals(R.string.nl_magic_link_send, magicLinkSendText(pending = false, wait = 0))
+
+    f.model.submit(ChallengeAnswer.MagicLinkSend, link)
+    advanceUntilIdle()
+    val sent = f.model.selected!!
+    assertEquals("the link stays on screen while waiting", ChallengeType.MagicLink, sent.type)
+    assertTrue(sent.magicLinkParams!!.isPending)
+    assertEquals(R.string.nl_magic_link_send_another, magicLinkSendText(pending = true, wait = 0))
+    assertEquals(R.string.nl_magic_link_send_another_in, magicLinkSendText(pending = true, wait = 12))
+
+    f.model.submit(ChallengeAnswer.MagicLinkSend, sent)
+    advanceUntilIdle()
+    val tooSoon = f.model.selected!!
+    assertEquals(R.string.nl_magic_link_too_soon, magicLinkErrorText(tooSoon.error?.code))
+    assertTrue("the first link still works", tooSoon.magicLinkParams!!.isPending)
+
+    f.model.submit(ChallengeAnswer.MagicLinkPoll, tooSoon)
+    advanceUntilIdle()
+    assertEquals(ChallengeType.MagicLink, f.model.selected?.type)
+    assertTrue(f.results.isEmpty())
+    f.model.submit(ChallengeAnswer.MagicLinkPoll, f.model.selected!!)
+    advanceUntilIdle()
+    assertTrue(f.results.single() is NativeLoginResult.Authorized)
+    assertEquals(listOf("resend", "resend", "poll", "poll"), (2..5).map { f.transport.field(it, "action") })
+    assertEquals("magic_link", f.transport.field(5, "challenge_type"))
+    assertEquals(R.string.nl_magic_link_expired, magicLinkErrorText("expired"))
+    assertNull("unknown codes keep the server's message", magicLinkErrorText("x-other"))
+  }
+
+  @Test
   fun everyStringHasAGermanTranslation() {
     fun names(dir: String): Set<String> =
       Regex("""<(?:string|plurals) name="([a-z_]+)"""").findAll(java.io.File("src/main/res/$dir/strings.xml").readText()).map { it.groupValues[1] }.toSet()
     val english = names("values")
-    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete", "nl_org_title", "nl_org_invalid")))
+    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete", "nl_org_title", "nl_org_invalid", "nl_magic_link_title", "nl_email_me_link")))
     assertEquals(emptySet<String>(), english - names("values-de"))
   }
 

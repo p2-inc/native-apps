@@ -2,7 +2,7 @@
 
 The Android counterpart of `ios/KeycloakNativeDemo`: an app (`io.phasetwo.keycloak.nativedemo`) that runs the native login against the demo realm with the SDK's default screens and shows what the SDK gives an app afterwards. It has four tabs:
 
-- **Login.** Pick a demo-realm client and start a login. `NativeLoginScreen` from the `ui` module renders whatever the server asks for: username, password, TOTP, push with number matching, email code, passkey, the required actions, and the browser fallback. A `push_enrollment` challenge registers the FCM token when the build has a Firebase config.
+- **Login.** Pick a demo-realm client and start a login. `NativeLoginScreen` from the `ui` module renders whatever the server asks for: username, password, TOTP, push with number matching, email code, passkey, PIN, organization choice, waiting for an emailed sign-in link, the required actions, and the browser fallback. A `push_enrollment` challenge registers the FCM token when the build has a Firebase config.
 - **Home.** The access token's claims, plus the session actions:
   - Transfer: the step-up demo API, which asks for acr 2 and opens a step-up flow on the Login tab.
   - Refresh tokens.
@@ -39,7 +39,7 @@ The defaults are Gradle properties, read at build time (`-Pdemo.<name>=…` or `
 | Property | Default |
 |---|---|
 | `demo.issuer` | `http://10.0.2.2:8080/realms/demo` (use `…:8089/…` if compose runs with `KC_PORT=8089`) |
-| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId`, `demo.orgClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin`, `demo-native-org` (the realm's native clients; they register `demoapp://auth/callback`) |
+| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId`, `demo.orgClientId`, `demo.magicLinkClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin`, `demo-native-org`, `demo-native-magic-link` (the realm's native clients; they register `demoapp://auth/callback`) |
 | `demo.resourceServer` | `http://10.0.2.2:8091` |
 | `demo.allowRpIdMismatch` | `false` |
 | `demo.deviceName` | `KeycloakNativeDemo Android` |
@@ -51,6 +51,7 @@ Logins to try:
 - **Required actions:** carol (update password), grace (email code in mailpit at `http://localhost:8025`), hank (terms), ivy (recovery code `IVY1-IVY1-IVY1`), and judy (push enrollment during sign-in).
 - **Browser fallback:** frank, who has to update his profile in the browser.
 - **Step-up:** sign in with the Step-up client's password, then Home → Transfer.
+- **Magic link:** with the Magic link client (flow `native-magic-link`, keycloak-magic-link), bob, then "Try another way" → "Email me a sign-in link". The link arrives in mailpit (`http://localhost:8025`) for b***@example.com; open it in any browser, on any device, and the next poll (every `poll_interval` seconds, or "Check now") signs bob in. A second send before `resend_allowed_at` is `resend_too_soon` (the first link still works); after `expires_at` the poll answers `expired` and a new link is needed. A link works once.
 
 ## 2. Push MFA over FCM
 

@@ -88,6 +88,7 @@ internal fun DefaultChallengeScreen(presentation: ChallengePresentationContext) 
     ChallengeType.PinSetup -> PinSetupScreen(presentation)
     ChallengeType.Registration -> RegistrationScreen(presentation)
     ChallengeType.OrganizationSelect -> OrganizationSelectScreen(presentation)
+    ChallengeType.MagicLink -> MagicLinkScreen(presentation)
     else -> UnsupportedScreen(presentation)
   }
 }
@@ -568,6 +569,69 @@ internal fun PushScreen(presentation: ChallengePresentationContext) {
   }
 }
 
+/** The string resource for a `magic_link` error code this SDK localizes, else `null` (the server's message is shown). */
+internal fun magicLinkErrorText(code: String?): Int? = when (code) {
+  ChallengeError.Code.EXPIRED -> R.string.nl_magic_link_expired
+  ChallengeError.Code.RESEND_TOO_SOON -> R.string.nl_magic_link_too_soon
+  else -> null
+}
+
+/** The send button's string resource: the first send, another one, or the countdown (with [wait] seconds as its argument). */
+internal fun magicLinkSendText(pending: Boolean, wait: Int): Int = when {
+  wait > 0 -> R.string.nl_magic_link_send_another_in
+  pending -> R.string.nl_magic_link_send_another
+  else -> R.string.nl_magic_link_send
+}
+
+/**
+ * `magic_link` (spec/03 §4.21): sends the link when the user asks (or shows the one already sent), then
+ * waits while it polls every `poll_interval` seconds; opening the link on any device signs the user in
+ * here. "Send another link" follows the server's `resend_allowed_at`; `expired` and `resend_too_soon`
+ * are shown localized.
+ */
+@Composable
+internal fun MagicLinkScreen(presentation: ChallengePresentationContext) {
+  val challenge = presentation.challenge
+  val params = challenge.magicLinkParams
+  val now by rememberNow()
+  val pending = params?.isPending ?: false
+  val wait = params?.let { seconds(it.resendWait(now)) } ?: 0
+  val destination = params?.emailMasked ?: stringResource(R.string.nl_your_email)
+  ChallengeFrame(
+    presentation,
+    stringResource(R.string.nl_magic_link_title),
+    stringResource(if (pending) R.string.nl_magic_link_sent else R.string.nl_magic_link_can_send, destination),
+    errorText = magicLinkErrorText(challenge.error?.code)?.let { stringResource(it) },
+  ) {
+    if (pending) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.nl_magic_link_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("magicLinkWaiting"))
+      }
+      OutlinedButton(onClick = { presentation.submit(ChallengeAnswer.MagicLinkPoll) }, enabled = !presentation.isSubmitting, modifier = Modifier.testTag("magicLinkPoll")) {
+        Text(stringResource(R.string.nl_check_now))
+      }
+    }
+    val sendText = if (wait > 0) stringResource(magicLinkSendText(pending, wait), wait) else stringResource(magicLinkSendText(pending, wait))
+    val send = { presentation.submit(ChallengeAnswer.MagicLinkSend) }
+    val enabled = wait <= 0 && !presentation.isSubmitting
+    if (pending) {
+      OutlinedButton(onClick = send, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("magicLinkSend")) { Text(sendText) }
+    } else {
+      Button(onClick = send, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("magicLinkSend")) { Text(sendText) }
+    }
+  }
+  // One poll per round trip while the link is pending, each on the latest challenge and interval; the
+  // server advances once the link was opened, and answers `expired` (sent: false) after expires_at,
+  // which ends the polling.
+  val latest by androidx.compose.runtime.rememberUpdatedState(presentation)
+  LaunchedEffect(challenge, presentation.isSubmitting) {
+    if (presentation.isSubmitting || params == null || !params.isPending) return@LaunchedEffect
+    delay(params.pollInterval * 1_000L)
+    if (!latest.isSubmitting) latest.submit(ChallengeAnswer.MagicLinkPoll)
+  }
+}
+
 /** The string resource for a `pin` / `pin_setup` error code this SDK localizes, else `null` (the server's message is shown). */
 internal fun pinErrorText(code: String?): Int? = when (code) {
   ChallengeError.Code.INVALID_CREDENTIAL -> R.string.nl_pin_incorrect
@@ -807,6 +871,7 @@ public fun chooserTitle(challenge: Challenge): String = when (challenge.type) {
   ChallengeType.RecoveryCode -> stringResource(R.string.nl_use_recovery_code)
   ChallengeType.Push -> stringResource(R.string.nl_approve_on_phone)
   ChallengeType.Pin -> stringResource(R.string.nl_use_pin)
+  ChallengeType.MagicLink -> stringResource(R.string.nl_email_me_link)
   else -> challenge.label ?: challenge.type.wire
 }
 

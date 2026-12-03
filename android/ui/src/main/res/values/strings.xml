@@ -123,4 +123,14 @@
   <string name="nl_org_subtitle">Select the organization to sign in to.</string>
   <string name="nl_org_choose_one">Choose an organization to continue.</string>
   <string name="nl_org_invalid">You are not a member of that organization. Choose another one.</string>
+  <string name="nl_email_me_link">Email me a sign-in link</string>
+  <string name="nl_magic_link_title">Sign in with a link</string>
+  <string name="nl_magic_link_sent">We emailed a sign-in link to %1$s. Open it on any device to continue here.</string>
+  <string name="nl_magic_link_can_send">We can email a sign-in link to %1$s.</string>
+  <string name="nl_magic_link_waiting">Waiting for you to open the link…</string>
+  <string name="nl_magic_link_send">Email me a link</string>
+  <string name="nl_magic_link_send_another">Send another link</string>
+  <string name="nl_magic_link_send_another_in">Send another link in %1$d s</string>
+  <string name="nl_magic_link_expired">The link expired. Send a new one.</string>
+  <string name="nl_magic_link_too_soon">Wait a moment before asking for another link.</string>
 </resources>

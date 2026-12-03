@@ -271,10 +271,11 @@ private fun SettingsScreen(current: DemoConfig, defaults: DemoConfig, onSave: (D
   var otpClientId by rememberSaveable { mutableStateOf(current.otpClientId) }
   var pinClientId by rememberSaveable { mutableStateOf(current.pinClientId) }
   var orgClientId by rememberSaveable { mutableStateOf(current.orgClientId) }
+  var magicLinkClientId by rememberSaveable { mutableStateOf(current.magicLinkClientId) }
   var resourceServer by rememberSaveable { mutableStateOf(current.resourceServer.toString()) }
   var confirming by rememberSaveable { mutableStateOf(false) }
 
-  val clientIds = listOf(clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId, orgClientId)
+  val clientIds = listOf(clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId, orgClientId, magicLinkClientId)
   val problem = DemoConfig.problemWithServerUrl(serverUrl)
     ?: "Enter the realm.".takeIf { realm.isBlank() }
     ?: "Every client ID needs a value.".takeIf { clientIds.any { it.isBlank() } }
@@ -288,6 +289,7 @@ private fun SettingsScreen(current: DemoConfig, defaults: DemoConfig, onSave: (D
       otpClientId = otpClientId.trim(),
       pinClientId = pinClientId.trim(),
       orgClientId = orgClientId.trim(),
+      magicLinkClientId = magicLinkClientId.trim(),
       resourceServer = java.net.URI(resourceServer.trim()),
     )
   }.getOrNull()
@@ -300,6 +302,7 @@ private fun SettingsScreen(current: DemoConfig, defaults: DemoConfig, onSave: (D
     otpClientId = config.otpClientId
     pinClientId = config.pinClientId
     orgClientId = config.orgClientId
+    magicLinkClientId = config.magicLinkClientId
     resourceServer = config.resourceServer.toString()
   }
   val uriHandler = LocalUriHandler.current
@@ -330,6 +333,7 @@ private fun SettingsScreen(current: DemoConfig, defaults: DemoConfig, onSave: (D
       SettingField("Email code", otpClientId, "settingsOtpClientId") { otpClientId = it }
       SettingField("PIN", pinClientId, "settingsPinClientId") { pinClientId = it }
       SettingField("Organizations", orgClientId, "settingsOrgClientId") { orgClientId = it }
+      SettingField("Magic link", magicLinkClientId, "settingsMagicLinkClientId") { magicLinkClientId = it }
       SettingField("Step-up demo API", resourceServer, "settingsResourceServer", KeyboardType.Uri) { resourceServer = it }
       Text(
         "Browser fallbacks return to demoapp://auth/callback, which each client must list as a redirect URI. Plain HTTP works for 10.0.2.2 and localhost in debug builds only; use https for any other host.",
