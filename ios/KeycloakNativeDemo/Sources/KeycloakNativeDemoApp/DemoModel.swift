@@ -59,7 +59,7 @@ public final class DemoModel {
   /// push enrolment belong to the old server, so they are cleared (locally: the old server may be
   /// unreachable), the SDK instances are dropped and rebuilt for the new configuration on first use.
   public func apply(_ newConfig: DemoConfig) async {
-    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId]) {
+    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId, config.orgClientId]) {
       try? await sdk(for: clientId).credentialsManager().clear()
     }
     try? push.forgetEnrollment()
@@ -86,6 +86,7 @@ public final class DemoModel {
     case .stepUp: config.stepUpClientId
     case .otp: config.otpClientId
     case .pin: config.pinClientId
+    case .org: config.orgClientId
     }
   }
 
@@ -255,7 +256,7 @@ public final class DemoModel {
 
   public func startLogin() async {
     await run("Starting login (\(activeClientId))") {
-      let flow = sdk.authentication().startLogin(LoginParameters(scope: "openid profile", deviceName: config.deviceName))
+      let flow = sdk.authentication().startLogin(LoginParameters(scope: "openid profile", prompt: scenario?.prompt, deviceName: config.deviceName))
       self.flow = flow
       let step = try await flow.start()
       self.apply(step)

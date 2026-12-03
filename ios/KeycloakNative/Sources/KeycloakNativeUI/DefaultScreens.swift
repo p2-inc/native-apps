@@ -21,6 +21,7 @@ struct DefaultChallengeScreen: View {
     case .pushEnrollment: PushEnrollmentScreen(presentation: presentation)
     case .pin: PinScreen(presentation: presentation)
     case .pinSetup: PinSetupScreen(presentation: presentation)
+    case .organizationSelect: OrganizationSelectScreen(presentation: presentation)
     case .registration: RegistrationScreen(presentation: presentation)
     case .select, .unknown: UnsupportedScreen(presentation: presentation)
     }
@@ -638,6 +639,54 @@ struct PinSetupScreen: View {
     case ChallengeError.Code.weakPin?: l("This PIN is too easy to guess. Choose another one.")
     case ChallengeError.Code.invalidFormat?: l("The PIN must be exactly %lld digits.", length)
     case ChallengeError.Code.missingCredential?: l("Enter your PIN.")
+    default: nil
+    }
+  }
+}
+
+/// `organization_select` (spec/03 §4.20): the user's organizations (display name, falling back to
+/// the name), the active one preselected, and Continue to answer. The server's `invalid_organization`
+/// and `missing_credential` are shown above the list.
+struct OrganizationSelectScreen: View {
+  let presentation: ChallengePresentationContext
+  @State private var selection: String?
+  @Environment(\.nativeLoginStrings) private var l
+
+  var body: some View {
+    let challenge = presentation.challenge
+    let params = challenge.organizationSelectParams
+    let organizations = params?.organizations ?? []
+    let selected = selection ?? params?.activeId
+    ChallengeFrame(presentation: presentation, title: l("Choose an organization"), subtitle: l("Select the organization to sign in to."), errorText: Self.errorText(challenge.error, l)) {
+      VStack(spacing: 8) {
+        ForEach(organizations) { organization in
+          Button { selection = organization.id } label: {
+            HStack {
+              Text(organization.label).frame(maxWidth: .infinity, alignment: .leading)
+              Image(systemName: organization.id == selected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(organization.id == selected ? Color.accentColor : Color.secondary)
+            }
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.bordered)
+          .accessibilityAddTraits(organization.id == selected ? .isSelected : [])
+          .accessibilityIdentifier("organization-\(organization.id)")
+        }
+      }
+      .disabled(presentation.isSubmitting)
+      Button(l("Continue")) {
+        if let selected { presentation.submit(.organizationSelect(organizationId: selected)) }
+      }
+      .buttonStyle(.borderedProminent)
+      .disabled(presentation.isSubmitting || selected == nil)
+      .accessibilityIdentifier("selectOrganization")
+    }
+  }
+
+  nonisolated static func errorText(_ error: ChallengeError?, _ l: NativeLoginStrings) -> String? {
+    switch error?.code {
+    case ChallengeError.Code.invalidOrganization?: l("You are not a member of that organization. Choose another one.")
+    case ChallengeError.Code.missingCredential?: l("Choose an organization.")
     default: nil
     }
   }

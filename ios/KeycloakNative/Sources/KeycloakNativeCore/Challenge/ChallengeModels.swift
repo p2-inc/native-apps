@@ -21,6 +21,9 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// advertise them only when the extension is installed.
   case pin
   case pinSetup
+  /// Organizations extension (spec/03 §4.20): choose the active organization. Servers advertise it
+  /// only when native-auth-orgs and keycloak-orgs are installed.
+  case organizationSelect
   /// New-user registration (spec/22 phase 3), with the native-auth-registration module.
   case registration
   case unknown(String)
@@ -42,6 +45,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case "push_enrollment": self = .pushEnrollment
     case "pin": self = .pin
     case "pin_setup": self = .pinSetup
+    case "organization_select": self = .organizationSelect
     case "registration": self = .registration
     default: self = .unknown(wire)
     }
@@ -64,6 +68,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case .pushEnrollment: "push_enrollment"
     case .pin: "pin"
     case .pinSetup: "pin_setup"
+    case .organizationSelect: "organization_select"
     case .registration: "registration"
     case .unknown(let value): value
     }
@@ -73,7 +78,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// §4.9) but no server-side authenticator emits it yet.
   public var isSupported: Bool {
     switch self {
-    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .registration: true
+    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .organizationSelect, .registration: true
     default: false
     }
   }
@@ -118,6 +123,8 @@ public struct ChallengeError: Sendable, Equatable {
     public static let invalidFormat = "invalid_format"
     /// `pin_setup`: rejected as easy to guess (all the same digit, a simple run).
     public static let weakPin = "weak_pin"
+    /// `organization_select`: `organization_id` is not one of the user's organizations (spec/03 §4.20).
+    public static let invalidOrganization = "invalid_organization"
   }
 
   public let code: String
@@ -197,6 +204,9 @@ public struct Challenge: Sendable, Identifiable, Equatable {
   public var pushEnrollmentParams: PushEnrollmentParams? { type == .pushEnrollment ? PushEnrollmentParams(json: params) : nil }
   public var pinParams: PinParams? { type == .pin ? PinParams(json: params) : nil }
   public var pinSetupParams: PinSetupParams? { type == .pinSetup ? PinSetupParams(json: params) : nil }
+  public var organizationSelectParams: OrganizationSelectParams? {
+    type == .organizationSelect ? OrganizationSelectParams(json: params) : nil
+  }
   public var registrationParams: RegistrationParams? { type == .registration ? RegistrationParams(json: params) : nil }
 
   /// `pin` with `credential_locked` (spec/03 §4.17): the PIN cannot be used until it is reset;
@@ -247,6 +257,47 @@ public struct RegistrationParams: Sendable, Equatable {
     passwordPolicy = json["password_policy"]?.objectValue ?? [:]
     emailAsUsername = json["email_as_username"]?.boolValue ?? false
     fieldErrors = (json["field_errors"]?.objectValue ?? [:]).mapValues { $0.stringArray ?? [] }
+  }
+}
+
+/// spec/03 §4.20 — choose the active organization (organizations extension). Answer with
+/// `.organizationSelect(organizationId:)`.
+public struct OrganizationSelectParams: Sendable, Equatable {
+  public struct Organization: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    /// The organization's display name, when it has one.
+    public let displayName: String?
+
+    /// What to show: `displayName`, falling back to `name`.
+    public var label: String {
+      if let displayName, !displayName.isEmpty { return displayName }
+      return name
+    }
+
+    public init(id: String, name: String, displayName: String? = nil) {
+      self.id = id
+      self.name = name
+      self.displayName = displayName
+    }
+
+    init?(json: JSONValue) {
+      guard let id = json["id"]?.stringValue, !id.isEmpty else { return nil }
+      self.id = id
+      name = json["name"]?.stringValue ?? id
+      displayName = json["display_name"]?.stringValue
+    }
+  }
+
+  /// The user's memberships, in the server's order.
+  public let organizations: [Organization]
+  /// The current active organization, when it is still one of `organizations`: preselect it.
+  public let activeId: String?
+
+  public init(json: JSONValue) {
+    organizations = (json["organizations"]?.arrayValue ?? []).compactMap(Organization.init(json:))
+    let active = json["active_id"]?.stringValue
+    activeId = organizations.contains { $0.id == active } ? active : nil
   }
 }
 
@@ -725,6 +776,8 @@ public enum ChallengeAnswer: Sendable, Equatable {
   case pin(String)
   /// `pin_setup` (spec/03 §4.18): the new PIN, sent as `pin` + `pin_confirm`.
   case pinSetup(pin: String, confirm: String)
+  /// `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`.
+  case organizationSelect(organizationId: String)
   /// `registration` (spec/22 phase 3): one value per user-profile attribute (several for a
   /// multivalued one) plus the password twice.
   case registration(attributes: [String: [String]], password: String, confirm: String)
@@ -755,6 +808,7 @@ public enum ChallengeAnswer: Sendable, Equatable {
     case .pushEnrollment, .pushEnrollmentCheck: .pushEnrollment
     case .pin: .pin
     case .pinSetup: .pinSetup
+    case .organizationSelect: .organizationSelect
     case .registration: .registration
     case .skip(let type): type
     case .custom(let type, _): type
@@ -806,6 +860,8 @@ public enum ChallengeAnswer: Sendable, Equatable {
       return [("pin", pin)]
     case .pinSetup(let pin, let confirm):
       return [("pin", pin), ("pin_confirm", confirm)]
+    case .organizationSelect(let organizationId):
+      return [("organization_id", organizationId)]
     case .registration(let attributes, let password, let confirm):
       var fields: [(name: String, value: String)] = []
       for name in attributes.keys.sorted() {
