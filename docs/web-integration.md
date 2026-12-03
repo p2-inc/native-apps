@@ -1,6 +1,6 @@
 # Integrating the web SDK
 
-[Index](README.md) · [Protocol](protocol-and-flows.md) · [React Native integration](react-native-integration.md) · [Plan and decisions (spec/22)](../spec/22-web-sdk.md)
+[Index](README.md) · [Protocol](protocol-and-flows.md) · [Vue, Angular, Svelte](web-frameworks.md) · [React Native integration](react-native-integration.md) · [Plan and decisions (spec/22)](../spec/22-web-sdk.md)
 
 `@p2-inc/keycloak-web` signs users in to Keycloak from a single-page app with the app's own screens: no redirect, no iframe. It speaks the same challenge protocol as the iOS, Android, React Native and Flutter SDKs, so the login flow you build in the admin console (passwords, passkeys, one-time codes, push approval, PINs, required actions, step-up) runs unchanged. `@p2-inc/keycloak-web-react` adds hooks and unstyled React components on top.
 
