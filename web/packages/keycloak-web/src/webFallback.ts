@@ -3,6 +3,7 @@ import type { NativeLoginFlow } from './flow';
 import type { MetadataClient } from './metadata';
 import type { RedirectToWebRequest } from './model';
 import type { Credentials, Tokens } from './tokens';
+import { submitForm, type SsoCookie } from './ssoCookie';
 import { encodeForm } from './transport';
 
 /**
@@ -14,6 +15,7 @@ export interface WebAuthenticationPresenter {
 }
 
 export const POPUP_MESSAGE_TYPE = 'keycloak-web:callback';
+const POPUP_NAME = 'keycloak-web-fallback';
 
 /**
  * Opens Keycloak's pages in a popup and waits for it to reach the `redirect_uri`, which must be on
@@ -33,15 +35,47 @@ export class PopupPresenter implements WebAuthenticationPresenter {
   /** Opens an empty popup now, inside the click handler; `authenticate` then navigates it. */
   prepare(): void {
     if (typeof window === 'undefined') return;
-    this.prepared = window.open('about:blank', 'keycloak-web-fallback', this.features);
+    this.prepared = window.open('about:blank', POPUP_NAME, this.features);
+  }
+
+  /** Closes a popup `prepare()` opened that is no longer needed. */
+  discard(): void {
+    try {
+      this.prepared?.close();
+    } catch {
+      // Already closed.
+    }
+    this.prepared = undefined;
   }
 
   authenticate(url: string, redirectUri: string): Promise<string> {
-    const popup =
-      this.prepared ??
-      (typeof window === 'undefined'
-        ? null
-        : window.open(url, 'keycloak-web-fallback', this.features));
+    return this.run(
+      (popup) => {
+        try {
+          if (popup.location.href !== url) popup.location.href = url;
+        } catch {
+          popup.location.href = url;
+        }
+      },
+      () => window.open(url, POPUP_NAME, this.features),
+      redirectUri
+    );
+  }
+
+  /**
+   * Posts `fields` to `action` in the popup (a form navigation, so the browser sends this page's
+   * `Origin`) and waits for it to reach `redirectUri`. The SSO cookie session uses it (spec/22 §6).
+   */
+  submit(action: string, fields: [string, string][], redirectUri: string): Promise<string> {
+    return this.run(
+      () => submitForm(action, fields, POPUP_NAME),
+      () => window.open('about:blank', POPUP_NAME, this.features),
+      redirectUri
+    );
+  }
+
+  private run(navigate: (popup: Window) => void, open: () => Window | null, redirectUri: string): Promise<string> {
+    const popup = this.prepared ?? (typeof window === 'undefined' ? null : open());
     this.prepared = undefined;
     if (popup === null) {
       return Promise.reject(
@@ -51,11 +85,7 @@ export class PopupPresenter implements WebAuthenticationPresenter {
         )
       );
     }
-    try {
-      if (popup.location.href !== url) popup.location.href = url;
-    } catch {
-      popup.location.href = url;
-    }
+    navigate(popup);
     const expected = new URL(redirectUri, window.location.href);
     return new Promise<string>((resolve, reject) => {
       const finish = (result: { url?: string; error?: NativeAuthError }) => {
@@ -140,8 +170,28 @@ export class WebFallback {
     private readonly issuer: string,
     private readonly metadata: MetadataClient,
     private readonly presenter: WebAuthenticationPresenter,
-    private readonly tokens: Tokens
+    private readonly tokens: Tokens,
+    /** Set when `KeycloakWebOptions.ssoCookie` is on: a signed-in user's fallback sets the cookie first. */
+    private readonly ssoCookie?: SsoCookie,
+    private readonly warn: (message: string) => void = () => {}
   ) {}
+
+  /**
+   * For a step-up or app-initiated action (the user is signed in) with the SSO cookie session on: a
+   * one-time code, so the navigation sets Keycloak's cookie on its way to the authorization endpoint
+   * and Keycloak's page does not ask for the password again (spec/22 §6.5). `undefined` otherwise or
+   * when the code cannot be had (the navigation then goes to Keycloak directly, as before).
+   */
+  private async ssoFields(request: RedirectToWebRequest, flow: NativeLoginFlow): Promise<{ action: string; fields: [string, string][] } | undefined> {
+    if (this.ssoCookie === undefined || flow.stepUpSession === undefined) return undefined;
+    try {
+      const code = await this.ssoCookie.code(flow.stepUpSession);
+      return { action: code.cookieEndpoint, fields: this.ssoCookie.fields(code, { requestUri: request.requestUri }) };
+    } catch (e) {
+      this.warn(`The browser fallback continues without the SSO cookie: ${String(e)}`);
+      return undefined;
+    }
+  }
 
   /** The URL the browser is sent to. */
   async authorizationUrl(request: RedirectToWebRequest): Promise<string> {
@@ -158,7 +208,11 @@ export class WebFallback {
   /** Runs the popup and exchanges the code. */
   async complete(request: RedirectToWebRequest, flow: NativeLoginFlow): Promise<Credentials> {
     const url = await this.authorizationUrl(request);
-    const callback = await this.presenter.authenticate(url, request.redirectUri);
+    const sso = this.presenter instanceof PopupPresenter ? await this.ssoFields(request, flow) : undefined;
+    const callback =
+      sso !== undefined && this.presenter instanceof PopupPresenter
+        ? await this.presenter.submit(sso.action, sso.fields, request.redirectUri)
+        : await this.presenter.authenticate(url, request.redirectUri);
     const code = callbackCode(callback, request.state);
     const credentials = await this.tokens.exchange(code, flow.pkce.verifier, {
       redirectUri: request.redirectUri,
@@ -178,8 +232,11 @@ export class WebFallback {
       redirectUri: request.redirectUri,
       returnTo,
     };
+    const url = await this.authorizationUrl(request);
+    const sso = await this.ssoFields(request, flow);
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
-    window.location.assign(await this.authorizationUrl(request));
+    if (sso !== undefined) submitForm(sso.action, sso.fields);
+    else window.location.assign(url);
     // The page is unloading.
     return new Promise<never>(() => {});
   }

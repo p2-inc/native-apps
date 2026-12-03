@@ -20,6 +20,15 @@ class NativeAuthException extends RuntimeException {
     this.authSession = authSession;
   }
 
+  /** The spec/03 §3.5 error code. */
+  String error() {
+    return error;
+  }
+
+  Response.Status status() {
+    return status;
+  }
+
   Response toResponse() {
     return Responses.error(status, error, getMessage(), authSession);
   }

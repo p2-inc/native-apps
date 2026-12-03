@@ -58,6 +58,12 @@ export interface LoginControllerOptions {
   pollMagicLink?: boolean;
   /** Store the credentials in the `CredentialsManager` once authorized. Default `true`. */
   storeCredentials?: boolean;
+  /**
+   * After a login, registration or password reset, set Keycloak's browser SSO cookie as
+   * `KeycloakWebOptions.ssoCookie` says (spec/22 §6). Default `true`; nothing happens while that option
+   * is `off`. In `redirect` mode the page leaves for Keycloak right after `onResult`.
+   */
+  ssoCookie?: boolean;
   /** Called once with the outcome (again after `restart()`). */
   onResult?: (result: LoginResult) => void;
 }
@@ -94,6 +100,8 @@ export class LoginController {
   private done = false;
   private inFlight = 0;
   private autofill: AbortController | undefined;
+  /** The login finished in Keycloak's pages, which set the browser cookie themselves. */
+  private viaBrowser = false;
   private pushTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly options: LoginControllerOptions;
 
@@ -179,6 +187,7 @@ export class LoginController {
     if (this.kc.presenter instanceof PopupPresenter) this.kc.presenter.prepare();
     return this.perform(async () => {
       const flow = this.requireFlow();
+      this.viaBrowser = true;
       const credentials = await this.kc.webFallback().complete(phase.request, flow);
       const kcActionStatus = flow.kcActionStatus;
       return {
@@ -301,6 +310,13 @@ export class LoginController {
           credentials: step.credentials,
           ...(step.kcActionStatus !== undefined && { kcActionStatus: step.kcActionStatus }),
         });
+        const kind = this.options.mode?.kind ?? 'login';
+        const newSession = kind === 'login' || kind === 'registration' || kind === 'resetPassword';
+        if (newSession && !this.viaBrowser && (this.options.storeCredentials ?? true) && (this.options.ssoCookie ?? true)) {
+          // spec/22 §6: a step-up keeps the user session, so a cookie set earlier stays valid. Not
+          // awaited: in redirect mode the page is leaving.
+          void this.kc.setSsoCookieAfterLogin();
+        }
         break;
       }
       case 'redirectToWeb':

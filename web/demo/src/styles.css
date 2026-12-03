@@ -87,6 +87,7 @@ h1 {
 }
 
 button,
+a.button,
 [data-kc-part='submit'],
 [data-kc-part='secondary'],
 [data-kc-part='alternative'],
@@ -99,6 +100,10 @@ button,
   background: transparent;
   color: var(--text);
   cursor: pointer;
+}
+
+a.button {
+  text-decoration: none;
 }
 
 button:disabled {

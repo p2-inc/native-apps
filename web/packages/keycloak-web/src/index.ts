@@ -11,6 +11,7 @@ export * from './flow';
 export * from './credentials';
 export * from './passkeys';
 export * from './webFallback';
+export * from './ssoCookie';
 export * from './keycloakWeb';
 export * from './loginController';
 export * from './strings';

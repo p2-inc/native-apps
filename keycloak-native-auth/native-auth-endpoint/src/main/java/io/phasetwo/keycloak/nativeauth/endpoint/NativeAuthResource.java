@@ -31,7 +31,8 @@ import org.keycloak.protocol.oidc.OIDCLoginProtocolService;
 /**
  * JAX-RS resource behind {@code /realms/{realm}/native-auth}: {@code GET /metadata}, {@code POST
  * /challenge} and the bearer-authenticated {@code POST /passkey/register/options|finish} (spec/03 §1,
- * §6) and {@code POST /push/enroll/start} (§7 b, when the push bridge is installed).
+ * §6), {@code POST /push/enroll/start} (§7 b, when the push bridge is installed) and the SSO cookie
+ * session's {@code POST /sso-cookie/code} and {@code POST /sso-cookie} (spec/22 §6).
  */
 public class NativeAuthResource {
 
@@ -95,6 +96,47 @@ public class NativeAuthResource {
     ChallengeFlowDriver driver = new ChallengeFlowDriver(session);
     Response response = driver.handle(form);
     return WebCors.apply(session, driver.requestClient(), response);
+  }
+
+  /**
+   * SSO cookie session, step 1 (spec/22 §6): trades a post-login {@code auth_session} for a one-time
+   * code. Called by the web SDK with {@code fetch} (CORS, DPoP proof).
+   */
+  @POST
+  @Path("sso-cookie/code")
+  @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response ssoCookieCode() {
+    SsoCookieEndpoint endpoint = new SsoCookieEndpoint(session);
+    Response response = unguarded(() -> endpoint.code(form()));
+    return WebCors.apply(session, endpoint.requestClient(), response);
+  }
+
+  /**
+   * SSO cookie session, step 2 (spec/22 §6): a top-level form POST from the app's origin that sets
+   * Keycloak's browser cookies and returns to the app. Not CORS: the browser navigates here.
+   */
+  @POST
+  @Path("sso-cookie")
+  @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+  public Response ssoCookie() {
+    return unguarded(() -> new SsoCookieEndpoint(session).cookie(form()));
+  }
+
+  /** SSO cookie session (spec/22 §6.6): signing out ends the whole user session, not only the app's part. */
+  @POST
+  @Path("sso-cookie/logout")
+  @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response ssoCookieLogout() {
+    SsoCookieEndpoint endpoint = new SsoCookieEndpoint(session);
+    Response response = unguarded(() -> endpoint.logout(form()));
+    return WebCors.apply(session, endpoint.requestClient(), response);
+  }
+
+  private MultivaluedMap<String, String> form() {
+    MultivaluedMap<String, String> form = session.getContext().getHttpRequest().getDecodedFormParameters();
+    return form == null ? new MultivaluedHashMap<>() : form;
   }
 
   /** Passkey registration for an already authenticated user (spec/03 §6 step 1). */
