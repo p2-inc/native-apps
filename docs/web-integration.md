@@ -36,6 +36,8 @@ npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-react
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-elements
 ```
 
+For shadcn/ui apps, see [With shadcn/ui](#with-shadcnui).
+
 ## Sign in with React
 
 ```tsx
@@ -82,6 +84,17 @@ function MyPassword({ challenge, submit, isSubmitting }: ChallengeProps<'passwor
 ```
 
 Or take the whole layout with `render`, or drive the flow yourself with `useLogin()` (a `LoginController` and its state). Strings are English by default; pass `strings` to `KeycloakProvider` or a component to replace some or all of them.
+
+### With shadcn/ui
+
+For apps on [shadcn/ui](https://ui.shadcn.com), a registry installs styled copies of the components into your code, where you own them:
+
+```bash
+npx shadcn@latest add https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry/public/r/keycloak-sign-in.json
+npx shadcn@latest add https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry/public/r/keycloak-account.json
+```
+
+`@/components/keycloak-sign-in` then has `SignIn`, `SignUp`, `ResetPassword`, `StepUp`, `RequiredAction` and `StepUpDialog` as shadcn cards and dialogs, and `@/components/keycloak-account` has `Profile`, `Credentials`, `Sessions` and `OrganizationSwitcher`. They take the same props as the package's components and use its hooks, so the flow still comes from Keycloak. See [the registry's README](../web/registry/README.md).
 
 ## Sign-up and forgot password
 
@@ -218,4 +231,4 @@ cd demo && docker compose up --wait
 cd ../../web && npm install && npm run dev --workspace keycloak-web-demo
 ```
 
-Open `http://localhost:5173` (React) or `http://localhost:5173/elements.html` (web components) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP.
+Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components) or `http://localhost:5173/shadcn.html` (the shadcn registry) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP.

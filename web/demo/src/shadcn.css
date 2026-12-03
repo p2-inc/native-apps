@@ -1,0 +1,4 @@
+/* The registry's theme (shadcn's CSS variables) and its components as Tailwind sources. */
+@import '../../registry/src/index.css';
+@source '../../registry/src';
+@source './shadcn.tsx';

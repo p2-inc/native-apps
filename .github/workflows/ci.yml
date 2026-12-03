@@ -327,7 +327,7 @@ jobs:
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    name: Web SDK (typecheck, transcript replay, React and web component tests, builds)
+    name: Web SDK (typecheck, transcript replay, React, web component and shadcn registry tests, builds)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -344,10 +344,12 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
-      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React and web components in jsdom)
+      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React, web components and the shadcn registry in jsdom)
         run: npm test
-      - name: Build the packages and the demo app
+      - name: Build the packages, the shadcn registry and the demo app
         run: npm run build
+      - name: The committed shadcn registry (registry/public/r) matches its sources
+        run: git diff --exit-code -- registry/public/r
 
   ci-passed:
     # The only required status check on main. Add every new job to `needs`.
