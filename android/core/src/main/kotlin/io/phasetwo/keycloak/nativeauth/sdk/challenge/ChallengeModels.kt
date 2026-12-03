@@ -51,6 +51,10 @@ public sealed class ChallengeType(public val wire: String) {
 
   // New-user registration (spec/22 phase 3), with the native-auth-registration module.
   public object Registration : ChallengeType("registration")
+
+  // Organizations (spec/03 §4.20): choose the active organization, with the native-auth-orgs module
+  // on Phase Two's keycloak-orgs. Servers advertise it only when both are installed.
+  public object OrganizationSelect : ChallengeType("organization_select")
   public class Unknown(wire: String) : ChallengeType(wire)
 
   /**
@@ -74,7 +78,7 @@ public sealed class ChallengeType(public val wire: String) {
 
   public companion object {
     private val known: Map<String, ChallengeType> by lazy {
-      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration)
+      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration, OrganizationSelect)
         .associateBy { it.wire }
     }
 
@@ -122,6 +126,12 @@ public data class ChallengeError(public val code: String, public val message: St
 
     /** `pin_setup`: rejected as easy to guess (all the same digit, a simple run). */
     public const val WEAK_PIN: String = "weak_pin"
+
+    /**
+     * `organization_select`: `organization_id` is not one of the user's organizations (spec/03
+     * §4.20); not a failed attempt. An empty `organization_id` is [MISSING_CREDENTIAL].
+     */
+    public const val INVALID_ORGANIZATION: String = "invalid_organization"
   }
 }
 
@@ -162,6 +172,8 @@ public class Challenge(
   public val pinParams: PinParams? get() = if (type == ChallengeType.Pin) PinParams(params) else null
   public val pinSetupParams: PinSetupParams? get() = if (type == ChallengeType.PinSetup) PinSetupParams(params) else null
   public val registrationParams: RegistrationParams? get() = if (type == ChallengeType.Registration) RegistrationParams(params) else null
+  public val organizationSelectParams: OrganizationSelectParams?
+    get() = if (type == ChallengeType.OrganizationSelect) OrganizationSelectParams(params) else null
 
   /**
    * `pin` with `credential_locked` (spec/03 §4.17): the PIN cannot be used until it is reset; another
@@ -299,6 +311,30 @@ public class PinSetupParams(json: JsonElement) {
    * validates (and also rejects weak PINs).
    */
   public fun isWellFormed(pin: String): Boolean = pin.length == length && pin.all { it in '0'..'9' }
+}
+
+/**
+ * spec/03 §4.20: the user's organizations to choose the active one from; answer with
+ * [ChallengeAnswer.OrganizationSelect].
+ */
+public class OrganizationSelectParams(json: JsonElement) {
+  public class Organization(json: JsonElement) {
+    public val id: String = json["id"].stringValue.orEmpty()
+    public val name: String = json["name"].stringValue.orEmpty()
+
+    /** The organization's display name, when it has one. */
+    public val displayName: String? = json["display_name"].stringValue?.takeIf { it.isNotEmpty() }
+
+    /** What to show: [displayName], else [name], else [id]. */
+    public val title: String get() = displayName ?: name.ifEmpty { id }
+  }
+
+  /** The user's memberships, in the server's order. */
+  public val organizations: List<Organization> =
+    json["organizations"].arrayValue.orEmpty().map(::Organization).filter { it.id.isNotEmpty() }
+
+  /** The current active organization when it is still one of [organizations]: preselect it. */
+  public val activeId: String? = json["active_id"].stringValue?.takeIf { id -> organizations.any { it.id == id } }
 }
 
 /** spec/03 §4.8: how many single-use recovery codes are left before this attempt. */
@@ -654,6 +690,9 @@ public sealed class ChallengeAnswer {
     override fun toString(): String = "Registration(${attributes.keys}, ***)"
   }
 
+  /** `organization_select` (spec/03 §4.20): the chosen organization's `id`, sent as `organization_id`. */
+  public data class OrganizationSelect(public val organizationId: String) : ChallengeAnswer()
+
   /**
    * `action=skip` (spec/03 §4.11): decline a required action whose challenge [Challenge.isSkippable]
    * ("Not now"); pass the challenge's type. The flow continues like after any answer.
@@ -687,6 +726,7 @@ public sealed class ChallengeAnswer {
       is Pin -> ChallengeType.Pin
       is PinSetup -> ChallengeType.PinSetup
       is Registration -> ChallengeType.Registration
+      is OrganizationSelect -> ChallengeType.OrganizationSelect
       is Skip -> type
       is Custom -> type
     }
@@ -716,6 +756,7 @@ public sealed class ChallengeAnswer {
       is PinSetup -> listOf("pin" to pin, "pin_confirm" to confirm)
       is Registration ->
         attributes.flatMap { (name, values) -> values.map { name to it } } + listOf("password" to password, "password_confirm" to confirm)
+      is OrganizationSelect -> listOf("organization_id" to organizationId)
       is Skip -> listOf("action" to "skip")
       is Custom -> fields.map { it.name to it.value }
     }

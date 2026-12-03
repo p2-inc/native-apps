@@ -119,4 +119,8 @@
   <string name="nl_create_your_account">Konto erstellen</string>
   <string name="nl_create_account">Konto erstellen</string>
   <string name="nl_confirm_password">Passwort bestätigen</string>
+  <string name="nl_org_title">Organisation auswählen</string>
+  <string name="nl_org_subtitle">Wählen Sie die Organisation, bei der Sie sich anmelden möchten.</string>
+  <string name="nl_org_choose_one">Wählen Sie eine Organisation, um fortzufahren.</string>
+  <string name="nl_org_invalid">Sie sind kein Mitglied dieser Organisation. Wählen Sie eine andere.</string>
 </resources>

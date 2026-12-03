@@ -274,11 +274,38 @@ class NativeLoginModelTest {
   }
 
   @Test
+  fun organizationSelectPreselectsTheActiveOneAndAnswersWithItsId() = runTest {
+    fun orgSet(error: String? = null) = set(
+      """{"type":"organization_select","id":"org-exec","required":true${error?.let { ""","error":{"code":"$it"}""" } ?: ""},""" +
+        """"params":{"organizations":[{"id":"a1","name":"acme","display_name":"Acme Inc."},{"id":"g1","name":"globex"}],"active_id":"g1"}}""",
+    )
+    val f = fixture({ json(200, METADATA) }, { orgSet() }, { orgSet(error = "invalid_organization") }, { json(200, AUTHORIZED) }, { tokens() })
+    f.model.startIfNeeded()
+    advanceUntilIdle()
+    val choose = f.model.selected!!
+    assertEquals(ChallengeType.OrganizationSelect, choose.type)
+    val params = choose.organizationSelectParams!!
+    assertEquals(listOf("Acme Inc.", "globex"), params.organizations.map { it.title })
+    assertEquals("g1", params.activeId)
+    f.model.submit(ChallengeAnswer.OrganizationSelect("x"), choose)
+    advanceUntilIdle()
+    val invalid = f.model.selected!!
+    assertEquals(R.string.nl_org_invalid, organizationErrorText(invalid.error?.code))
+    f.model.submit(ChallengeAnswer.OrganizationSelect("a1"), invalid)
+    advanceUntilIdle()
+    assertTrue(f.results.single() is NativeLoginResult.Authorized)
+    assertEquals(listOf("x", "a1"), (2..3).map { f.transport.field(it, "organization_id") })
+    assertEquals("organization_select", f.transport.field(3, "challenge_type"))
+    assertEquals(R.string.nl_org_choose_one, organizationErrorText("missing_credential"))
+    assertNull("unknown codes keep the server's message", organizationErrorText("x-other"))
+  }
+
+  @Test
   fun everyStringHasAGermanTranslation() {
     fun names(dir: String): Set<String> =
       Regex("""<(?:string|plurals) name="([a-z_]+)"""").findAll(java.io.File("src/main/res/$dir/strings.xml").readText()).map { it.groupValues[1] }.toSet()
     val english = names("values")
-    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete")))
+    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete", "nl_org_title", "nl_org_invalid")))
     assertEquals(emptySet<String>(), english - names("values-de"))
   }
 
