@@ -1,4 +1,4 @@
-# Publishes the React Native module to npm and the Flutter plugin to pub.dev when a release tag is pushed
+# Publishes the React Native module and the web packages to npm and the Flutter plugin to pub.dev when a release tag is pushed
 # (CONTRIBUTING "Releases"). `gh release create` pushes the tag, so this runs next to the Release workflow.
 # Both registries trust this workflow through GitHub's OIDC token, so the repository holds no npm or pub.dev
 # credentials: npm through the package's trusted publisher, pub.dev through the package's automated publishing
@@ -41,6 +41,36 @@ jobs:
           tag=latest
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
           npm publish --access public --tag "$tag"
+
+  npm-web:
+    name: Web packages to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      # Install before the stamp: the workspace's private packages (demo, registry) still pin the -dev versions.
+      - run: npm ci
+      - name: Stamp the release version
+        working-directory: .
+        run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
+      - name: Build
+        run: npm run build -w @p2-inc/keycloak-web -w @p2-inc/keycloak-web-react -w @p2-inc/keycloak-elements
+      # The core first: the others name its exact version as a peer dependency.
+      - name: Publish
+        run: |
+          tag=latest
+          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          for pkg in @p2-inc/keycloak-web @p2-inc/keycloak-web-react @p2-inc/keycloak-elements; do
+            npm publish --workspace "$pkg" --access public --tag "$tag"
+          done
 
   pub:
     name: Flutter plugin to pub.dev
