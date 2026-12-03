@@ -118,6 +118,8 @@ internal object BridgeJson {
       "pin" -> ChallengeAnswer.Pin(field("pin"))
       "pinSetup" -> ChallengeAnswer.PinSetup(field("pin"), field("confirm"))
       "organizationSelect" -> ChallengeAnswer.OrganizationSelect(field("organizationId"))
+      "magicLinkSend" -> ChallengeAnswer.MagicLinkSend
+      "magicLinkPoll" -> ChallengeAnswer.MagicLinkPoll
       "skip" -> ChallengeAnswer.Skip(type)
       "custom" -> ChallengeAnswer.Custom(
         type,

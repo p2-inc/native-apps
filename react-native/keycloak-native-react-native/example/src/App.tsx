@@ -34,6 +34,8 @@ const CLIENTS = [
   'demo-native-otp',
   'demo-native-pin',
   'demo-native-org',
+  // The magic link extension (spec/03 §4.21): bob's password screen offers "Email me a sign-in link".
+  'demo-native-magic-link',
 ];
 // demo-native-org (the organizations extension, spec/03 §4.20) asks which organization to sign in to
 // only with prompt=select_account; accountHint would pick one without asking.

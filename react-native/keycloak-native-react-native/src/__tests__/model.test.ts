@@ -3,6 +3,7 @@ import {
   NativeAuthError,
   answerChallengeType,
   isChallengeLocked,
+  isMagicLinkExpired,
   isWellFormedPin,
   millisUntil,
   organizationLabel,
@@ -179,6 +180,70 @@ describe('parseChallenge', () => {
         .params
     ).toEqual({ organizations: [], activeId: undefined });
     expect(answerChallengeType.organizationSelect).toBe('organization_select');
+  });
+
+  it('types magic_link params: not sent, pending, expired', () => {
+    const notSent = challenge('magic_link', {
+      type: 'magic_link',
+      id: 'm',
+      label: 'Email me a sign-in link',
+      required: false,
+      params: {
+        poll_interval: 2,
+        email_masked: 'b***@example.com',
+        sent: false,
+      },
+    });
+    expect(notSent.params).toEqual({
+      sent: false,
+      status: undefined,
+      emailMasked: 'b***@example.com',
+      pollInterval: 2,
+      expiresAt: undefined,
+      resendAllowedAt: undefined,
+      isPending: false,
+    });
+    expect(notSent.supported).toBe(true);
+    expect(notSent.requiredAction).toBe(false);
+    expect(isMagicLinkExpired(notSent.params)).toBe(false);
+
+    const pending = challenge('magic_link', {
+      type: 'magic_link',
+      id: 'm',
+      params: {
+        poll_interval: 0,
+        sent: true,
+        status: 'pending',
+        expires_at: 1796274912,
+        resend_allowed_at: 1796274317,
+      },
+    });
+    expect(pending.params).toMatchObject({
+      sent: true,
+      status: 'pending',
+      pollInterval: 1,
+      expiresAt: 1796274912000,
+      resendAllowedAt: 1796274317000,
+      isPending: true,
+    });
+    expect(isMagicLinkExpired(pending.params, 1796274911999)).toBe(false);
+    expect(isMagicLinkExpired(pending.params, 1796274912000)).toBe(true);
+    expect(millisUntil(pending.params.resendAllowedAt, 1796274316000)).toBe(
+      1000
+    );
+
+    const expired = challenge('magic_link', {
+      type: 'magic_link',
+      id: 'm',
+      error: { code: 'expired', message: 'No sign-in link is pending' },
+      params: { sent: false, status: 'something-else' },
+    });
+    expect(expired.error?.code).toBe('expired');
+    expect(expired.params.isPending).toBe(false);
+    expect(expired.params.status).toBeUndefined();
+    expect(expired.params.pollInterval).toBe(3);
+    expect(answerChallengeType.magicLinkSend).toBe('magic_link');
+    expect(answerChallengeType.magicLinkPoll).toBe('magic_link');
   });
 
   it('types otp params with instants in milliseconds', () => {
@@ -358,6 +423,14 @@ const MODELED_PARAMS: Record<string, string[]> = {
   pin: ['length'],
   pin_setup: ['length'],
   organization_select: ['organizations', 'active_id'],
+  magic_link: [
+    'sent',
+    'status',
+    'email_masked',
+    'poll_interval',
+    'expires_at',
+    'resend_allowed_at',
+  ],
   verify_email: ['email_masked', 'digits', 'ttl', 'sent', 'resend_allowed_at'],
   terms: ['text', 'url', 'version'],
   push: [

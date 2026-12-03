@@ -415,6 +415,91 @@ describe('organizations', () => {
   });
 });
 
+/**
+ * The magic link extension (spec/03 §4.21): `MagicLinkIT`'s recordings on client
+ * `demo-native-magic-link` (bob, whose password set also offers `magic_link`). The default screen
+ * polls on `poll_interval`; here the polls are sent directly. `theLinkWorksOnlyOnce` is not replayed:
+ * it ends at the authorization code, without the token exchange.
+ */
+describe('magic link', () => {
+  async function bobsSet(name: string) {
+    const { start, results, native } = setup(name);
+    const c = await start();
+    await c.submit({ kind: 'username', username: 'bob' }, shown(c));
+    expect(shown(c).type).toBe('password');
+    const link = offered(c, 'magic_link');
+    if (link.type !== 'magic_link') throw new Error(link.type);
+    expect(link.label).toBe('Email me a sign-in link');
+    expect(link.supported).toBe(true);
+    expect(link.params).toMatchObject({
+      sent: false,
+      emailMasked: 'b***@example.com',
+      pollInterval: 2,
+      isPending: false,
+    });
+    c.select(link);
+    expect(shown(c).id).toBe(link.id);
+    return { c, results, native };
+  }
+
+  function magicLink(c: LoginController) {
+    const challenge = shown(c);
+    if (challenge.type !== 'magic_link') throw new Error(challenge.type);
+    return challenge;
+  }
+
+  it('bob sends the link, polls while it is unopened, and is signed in once it was opened', async () => {
+    const { c, results } = await bobsSet(
+      'MagicLinkIT.bobSignsInWithTheEmailedLink'
+    );
+    await c.submit({ kind: 'magicLinkSend' }, shown(c));
+    const pending = magicLink(c);
+    expect(pending.params).toEqual({
+      sent: true,
+      status: 'pending',
+      emailMasked: 'b***@example.com',
+      pollInterval: 2,
+      expiresAt: 1796274912000,
+      resendAllowedAt: 1796274317000,
+      isPending: true,
+    });
+    expect(pending.error).toBeUndefined();
+    await c.submit({ kind: 'magicLinkPoll' }, pending);
+    expect(magicLink(c).params.isPending).toBe(true);
+    expect(results).toEqual([]);
+    await c.submit({ kind: 'magicLinkPoll' }, shown(c));
+    expect(
+      results.map((r) => (r.kind === 'failed' ? r.error.message : r.kind))
+    ).toEqual(['authorized']);
+  });
+
+  it('polling before a link was sent is expired; the set stays', async () => {
+    const { c, results } = await bobsSet(
+      'MagicLinkIT.pollingBeforeALinkWasSentIsExpired'
+    );
+    await c.submit({ kind: 'magicLinkPoll' }, shown(c));
+    const expired = magicLink(c);
+    expect(expired.error?.code).toBe('expired');
+    expect(expired.params.sent).toBe(false);
+    expect(expired.params.isPending).toBe(false);
+    expect(results).toEqual([]);
+  });
+
+  it('another link before resend_allowed_at is resend_too_soon; the first link stays pending', async () => {
+    const { c, results } = await bobsSet(
+      'MagicLinkIT.anotherLinkWaitsForTheCooldown'
+    );
+    await c.submit({ kind: 'magicLinkSend' }, shown(c));
+    expect(magicLink(c).params.isPending).toBe(true);
+    await c.submit({ kind: 'magicLinkSend' }, shown(c));
+    const tooSoon = magicLink(c);
+    expect(tooSoon.error?.code).toBe('resend_too_soon');
+    expect(tooSoon.params.isPending).toBe(true);
+    expect(tooSoon.params.resendAllowedAt).toBe(1796274317000);
+    expect(results).toEqual([]);
+  });
+});
+
 describe('passkeys', () => {
   it('registers a passkey on the required action through the native ceremony', async () => {
     const { start, results, native } = setup(

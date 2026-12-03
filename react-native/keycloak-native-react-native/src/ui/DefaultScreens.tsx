@@ -108,6 +108,8 @@ export function DefaultChallengeScreen(props: ChallengePresentationProps) {
       return <PinSetupScreen {...p} />;
     case 'organization_select':
       return <OrganizationSelectScreen {...p} />;
+    case 'magic_link':
+      return <MagicLinkScreen {...p} />;
     default:
       return <UnsupportedScreen {...props} />;
   }
@@ -1315,6 +1317,99 @@ function organizationErrorText(
   }
 }
 
+/**
+ * `magic_link` (spec/03 §4.21): sends the link when the user asks (or shows the one already sent),
+ * then waits while it polls every `poll_interval` seconds, one poll per round trip; opening the link on
+ * any device signs the user in here. "Send another link" follows the server's `resend_allowed_at`;
+ * `expired` and `resend_too_soon` are shown localized.
+ */
+export function MagicLinkScreen(
+  presentation: ChallengePresentationProps<'magic_link'>
+) {
+  const { challenge, isSubmitting, strings, submit } = presentation;
+  const params = challenge.params;
+  const now = useNow(params.resendAllowedAt !== undefined);
+  const wait = secondsUntil(params.resendAllowedAt, now);
+  const destination = params.emailMasked ?? strings.yourEmail;
+  // One poll per round trip while the link is pending: each wait starts from the latest challenge and
+  // interval. The server advances once the link was opened and answers `expired` (sent: false) after
+  // expires_at, which ends the polling.
+  const latest = useRef(presentation);
+  latest.current = presentation;
+  useEffect(() => {
+    if (isSubmitting || !params.isPending) return undefined;
+    const timer = setTimeout(() => {
+      if (!latest.current.isSubmitting)
+        latest.current.submit({ kind: 'magicLinkPoll' });
+    }, params.pollInterval * 1000);
+    return () => clearTimeout(timer);
+  }, [challenge, isSubmitting, params.isPending, params.pollInterval]);
+  const sendTitle =
+    wait > 0
+      ? strings.sendAnotherLinkIn(wait)
+      : params.isPending
+        ? strings.sendAnotherLink
+        : strings.sendLink;
+  return (
+    <ChallengeFrame
+      presentation={presentation as ChallengePresentationProps}
+      title={strings.magicLinkTitle}
+      subtitle={
+        params.isPending
+          ? strings.magicLinkSent(destination)
+          : strings.magicLinkCanSend(destination)
+      }
+      errorText={magicLinkErrorText(challenge.error?.code, strings)}
+    >
+      {params.isPending ? (
+        <>
+          <View style={styles.row}>
+            <ActivityIndicator size="small" />
+            <Text style={styles.caption} testID="kc-magic-link-waiting">
+              {strings.magicLinkWaiting}
+            </Text>
+          </View>
+          <SecondaryButton
+            title={strings.checkNow}
+            onPress={() => submit({ kind: 'magicLinkPoll' })}
+            disabled={isSubmitting}
+            testID="kc-magic-link-poll"
+          />
+          <SecondaryButton
+            title={sendTitle}
+            onPress={() => submit({ kind: 'magicLinkSend' })}
+            disabled={wait > 0 || isSubmitting}
+            testID="kc-magic-link-send"
+          />
+        </>
+      ) : (
+        <PrimaryButton
+          title={sendTitle}
+          onPress={() => submit({ kind: 'magicLinkSend' })}
+          disabled={wait > 0 || isSubmitting}
+          busy={isSubmitting}
+          testID="kc-magic-link-send"
+        />
+      )}
+    </ChallengeFrame>
+  );
+}
+
+/** The localized text for a `magic_link` error code, else `undefined` (the server's message is shown). */
+function magicLinkErrorText(
+  code: string | undefined,
+  strings: NativeLoginStrings
+): string | undefined {
+  switch (code) {
+    case ChallengeErrorCode.expired:
+      return strings.magicLinkExpired;
+    case ChallengeErrorCode.resendTooSoon:
+      return strings.magicLinkTooSoon;
+    default:
+      return undefined;
+  }
+}
+
 /** Shown for `select` and unknown types: offer the alternatives or the web. */
 export function UnsupportedScreen(presentation: ChallengePresentationProps) {
   const { strings, challenge } = presentation;
@@ -1349,6 +1444,8 @@ export function chooserTitle(
       return strings.approveOnPhone;
     case 'pin':
       return strings.usePin;
+    case 'magic_link':
+      return strings.emailMeLink;
     default:
       return challenge.label ?? challenge.wireType;
   }
