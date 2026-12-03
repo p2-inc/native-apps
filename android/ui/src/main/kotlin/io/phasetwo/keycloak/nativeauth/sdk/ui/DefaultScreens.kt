@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +26,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +87,7 @@ internal fun DefaultChallengeScreen(presentation: ChallengePresentationContext) 
     ChallengeType.Pin -> PinScreen(presentation)
     ChallengeType.PinSetup -> PinSetupScreen(presentation)
     ChallengeType.Registration -> RegistrationScreen(presentation)
+    ChallengeType.OrganizationSelect -> OrganizationSelectScreen(presentation)
     else -> UnsupportedScreen(presentation)
   }
 }
@@ -720,6 +725,57 @@ internal fun PinKeypad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -
         }
       }
     }
+  }
+}
+
+/** The string resource for an `organization_select` error code this SDK localizes, else `null` (the server's message is shown). */
+internal fun organizationErrorText(code: String?): Int? = when (code) {
+  ChallengeError.Code.MISSING_CREDENTIAL -> R.string.nl_org_choose_one
+  ChallengeError.Code.INVALID_ORGANIZATION -> R.string.nl_org_invalid
+  else -> null
+}
+
+/**
+ * `organization_select` (spec/03 §4.20): the user's organizations (display name, else name) as a
+ * single-choice list with `active_id` preselected, and Continue to answer with the chosen id.
+ */
+@Composable
+internal fun OrganizationSelectScreen(presentation: ChallengePresentationContext) {
+  val challenge = presentation.challenge
+  val params = challenge.organizationSelectParams
+  val organizations = params?.organizations.orEmpty()
+  var selected by rememberSaveable(challenge.id) { mutableStateOf(params?.activeId) }
+  ChallengeFrame(
+    presentation,
+    stringResource(R.string.nl_org_title),
+    stringResource(R.string.nl_org_subtitle),
+    errorText = organizationErrorText(challenge.error?.code)?.let { stringResource(it) },
+  ) {
+    Column(Modifier.fillMaxWidth().selectableGroup().testTag("organizations")) {
+      organizations.forEach { organization ->
+        Row(
+          Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(
+              selected = organization.id == selected,
+              enabled = !presentation.isSubmitting,
+              role = Role.RadioButton,
+              onClick = { selected = organization.id },
+            )
+            .testTag("organization-${organization.id}"),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          RadioButton(selected = organization.id == selected, onClick = null, enabled = !presentation.isSubmitting)
+          Text(organization.title, style = MaterialTheme.typography.bodyLarge)
+        }
+      }
+    }
+    Button(
+      onClick = { selected?.let { presentation.submit(ChallengeAnswer.OrganizationSelect(it)) } },
+      enabled = selected != null && !presentation.isSubmitting,
+      modifier = Modifier.fillMaxWidth().testTag("selectOrganization"),
+    ) { Text(stringResource(R.string.nl_continue)) }
   }
 }
 

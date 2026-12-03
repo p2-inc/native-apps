@@ -44,6 +44,10 @@ enum class DemoClient(val title: String, val description: String) {
   STEP_UP("Step-up (S6)", "Password for acr 1; Home → Transfer asks for acr 2 (TOTP)."),
   OTP("Email code (S4)", "bob / bob-password gets an email code; read it in mailpit on the host (http://localhost:8025)."),
   PIN("PIN", "pia / pia-password, then her PIN 2580; pete / pete-password sets a PIN on his first login."),
+  ORGANIZATIONS(
+    "Organizations",
+    "Username and password, then choose the active organization (prompt=select_account). Needs keycloak-orgs organizations with members; one membership is chosen without asking.",
+  ),
 }
 
 enum class DemoTab { LOGIN, HOME, PUSH, DIAGNOSTICS }
@@ -98,6 +102,7 @@ class DemoModel(
     DemoClient.STEP_UP -> config.stepUpClientId
     DemoClient.OTP -> config.otpClientId
     DemoClient.PIN -> config.pinClientId
+    DemoClient.ORGANIZATIONS -> config.orgClientId
   }
 
   @Synchronized
@@ -145,7 +150,9 @@ class DemoModel(
 
   fun startLogin() {
     val client = state.value.client
-    val flow = sdk(client).authentication().startLogin(LoginParameters(scope = "openid profile", deviceName = config.deviceName))
+    // The organizations client asks every time (spec/03 §4.20); `accountHint` would pick one instead.
+    val prompt = if (client == DemoClient.ORGANIZATIONS) "select_account" else null
+    val flow = sdk(client).authentication().startLogin(LoginParameters(scope = "openid profile", prompt = prompt, deviceName = config.deviceName))
     mutableState.update { it.copy(flow = flow, flowClient = client, tab = DemoTab.LOGIN, status = "Login with ${clientId(client)}…") }
   }
 
