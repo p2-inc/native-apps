@@ -86,6 +86,16 @@
       <groupId>io.phasetwo.keycloak</groupId>
       <artifactId>native-auth-orgs</artifactId>
     </dependency>
+    <dependency>
+      <groupId>io.phasetwo.keycloak</groupId>
+      <artifactId>native-auth-magic-link</artifactId>
+    </dependency>
+    <!-- Phase Two's magic-link extension, for the demo and the ITs only (release.yml leaves it out of the zip). -->
+    <dependency>
+      <groupId>io.phasetwo.keycloak</groupId>
+      <artifactId>keycloak-magic-link</artifactId>
+      <scope>runtime</scope>
+    </dependency>
     <!-- Phase Two's organizations extension and its one runtime library, for the demo and the ITs only: the
          release's providers zip leaves them out (release.yml), since deployments install keycloak-orgs themselves. -->
     <dependency>

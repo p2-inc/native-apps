@@ -31,6 +31,7 @@
     <module>native-auth-push-apns</module>
     <module>native-auth-pin</module>
     <module>native-auth-orgs</module>
+    <module>native-auth-magic-link</module>
     <module>demo</module>
     <!-- Later: native-auth-events, conformance (see spec/04 §1). -->
   </modules>
@@ -49,6 +50,9 @@
          integration tests deploy it (with dnsjava, its one runtime library), the providers zip does not. -->
     <keycloak-orgs.version>0.201</keycloak-orgs.version>
     <dnsjava.version>3.6.5</dnsjava.version>
+    <!-- Phase Two's magic-link extension (spec/03 §4.21): compiled against by native-auth-magic-link; the demo and
+         the ITs deploy it, the providers zip does not. -->
+    <keycloak-magic-link.version>0.96</keycloak-magic-link.version>
     <keycloak.image>quay.io/keycloak/keycloak:${keycloak.version}</keycloak.image>
 
     <maven.compiler.release>21</maven.compiler.release>
@@ -175,6 +179,17 @@
         <groupId>io.phasetwo.keycloak</groupId>
         <artifactId>keycloak-orgs</artifactId>
         <version>${keycloak-orgs.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>native-auth-magic-link</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>keycloak-magic-link</artifactId>
+        <version>${keycloak-magic-link.version}</version>
         <scope>provided</scope>
       </dependency>
       <dependency>

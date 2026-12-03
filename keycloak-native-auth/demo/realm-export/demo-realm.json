@@ -314,6 +314,30 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "demo-native-magic-link",
+      "name": "Demo app (magic link)",
+      "description": "Bound to the native-magic-link flow: password or an emailed link (spec/03 \u00a74.21, keycloak-magic-link)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "demoapp://auth/callback",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "native-auth.enabled": "true",
+        "native-auth.flow-alias": "native-magic-link"
+      }
     }
   ],
   "users": [
@@ -1407,6 +1431,53 @@
           "authenticator": "native-select-org"
         }
       ]
+    },
+    {
+      "alias": "native-magic-link",
+      "description": "Native flow with a magic link (spec/03 \u00a74.21, keycloak-magic-link): username -> password or an emailed link the app waits for; client demo-native-magic-link",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "native-username"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "flowAlias": "native-magic-link - factor"
+        }
+      ]
+    },
+    {
+      "alias": "native-magic-link - factor",
+      "description": "Password or magic link",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "native-password"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "native-magic-link",
+          "authenticatorConfig": "native-magic-link - timing"
+        }
+      ]
     }
   ],
   "authenticatorConfig": [
@@ -1456,6 +1527,14 @@
       "alias": "native-pin - attempts",
       "config": {
         "max-attempts": "3"
+      }
+    },
+    {
+      "alias": "native-magic-link - timing",
+      "config": {
+        "TIMEOUT": "10",
+        "poll-interval": "2",
+        "resend-cooldown": "5"
       }
     }
   ],

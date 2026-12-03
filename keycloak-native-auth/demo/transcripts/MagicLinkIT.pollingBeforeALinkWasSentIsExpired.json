@@ -1,0 +1,191 @@
+{
+  "test": "MagicLinkIT.pollingBeforeALinkWasSentIsExpired",
+  "recorded_at": "2026-12-03T05:05:10.801728Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:49925",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-magic-link",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "H_B4hcKRP4hL5x-Xo6lvb1sLQl28yKzbZNzlDE3rLl4",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYzIwNGY0NzYtNmMzMS00YzRmLWJmZDMtZWM1NzU3ZjU2MGJhIn0..jNhMefJKwzrTJTU2.VuBZ2iT1O4cOSsu4ZoyjfNSJM6jvQUsQAgNhYNQ8G7s0HIcbbcP_ZrgMuXq1flQC80WofViFy5gxn-5Ct-ZHMV_S8iPhOBlh1bArnyczKgvEJrIteVybbGPzhkrE7L-ru-2D7vA9QrxE-ng1e-5WApJ4jYY2Z_3JaCus9vs9TzeE-iq8sziU5u_7Gu0wx610b6jHssd1EaEqAzvsZ6iC.CmTDPDyo7JFeVrZ80N8gtw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "bd0d8dc9-e4cc-4ba1-accd-2f8bdbf72613",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (magic link)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYzIwNGY0NzYtNmMzMS00YzRmLWJmZDMtZWM1NzU3ZjU2MGJhIn0..jNhMefJKwzrTJTU2.VuBZ2iT1O4cOSsu4ZoyjfNSJM6jvQUsQAgNhYNQ8G7s0HIcbbcP_ZrgMuXq1flQC80WofViFy5gxn-5Ct-ZHMV_S8iPhOBlh1bArnyczKgvEJrIteVybbGPzhkrE7L-ru-2D7vA9QrxE-ng1e-5WApJ4jYY2Z_3JaCus9vs9TzeE-iq8sziU5u_7Gu0wx610b6jHssd1EaEqAzvsZ6iC.CmTDPDyo7JFeVrZ80N8gtw",
+          "challenge_type": "username",
+          "challenge_id": "bd0d8dc9-e4cc-4ba1-accd-2f8bdbf72613",
+          "username": "bob"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYzIwNGY0NzYtNmMzMS00YzRmLWJmZDMtZWM1NzU3ZjU2MGJhIn0..i1bAYSHOZN7Z7u5q.HvGoc_qyVDXBgXJUIqh087T36fx8PILFz7MDyJd3n0gcQ6jDuXYap1zTgB1HqVOmB2HimUZLTYuJicpxNaVqFXxhmL-lkhZCt5P6Hte6-_8t9gbFhhkwgSWuzE2KEhbIDeSIytV1xHQiHzO7Spq3zZUMMPzY9w2I6CkqyK0Z-82SqehCelImD5ympur-HkB4QQld_c0ns7fuN4sf4G5F.iL8ILL2fwqaIUbBj2TWyVg",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "58b52793-f348-45ae-aaaf-947a0f6c9195",
+              "label": "Password",
+              "required": false,
+              "params": {
+                "username_known": true
+              }
+            },
+            {
+              "type": "magic_link",
+              "id": "a2bcbcbd-bcb9-4571-a233-b61ff8441232",
+              "label": "Email me a sign-in link",
+              "required": false,
+              "params": {
+                "poll_interval": 2,
+                "email_masked": "b***@example.com",
+                "sent": false
+              }
+            }
+          ],
+          "context": {
+            "username": "bob",
+            "display_name": "Bob Passwordonly",
+            "client_name": "Demo app (magic link)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYzIwNGY0NzYtNmMzMS00YzRmLWJmZDMtZWM1NzU3ZjU2MGJhIn0..i1bAYSHOZN7Z7u5q.HvGoc_qyVDXBgXJUIqh087T36fx8PILFz7MDyJd3n0gcQ6jDuXYap1zTgB1HqVOmB2HimUZLTYuJicpxNaVqFXxhmL-lkhZCt5P6Hte6-_8t9gbFhhkwgSWuzE2KEhbIDeSIytV1xHQiHzO7Spq3zZUMMPzY9w2I6CkqyK0Z-82SqehCelImD5ympur-HkB4QQld_c0ns7fuN4sf4G5F.iL8ILL2fwqaIUbBj2TWyVg",
+          "challenge_type": "magic_link",
+          "challenge_id": "a2bcbcbd-bcb9-4571-a233-b61ff8441232",
+          "action": "poll"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYzIwNGY0NzYtNmMzMS00YzRmLWJmZDMtZWM1NzU3ZjU2MGJhIn0..a4PTEE792GL7sXaI.zyXYkadGhlv_NwHNWMTrZHfxz9_PfMLHlXgHz4wE8Vv1baH8Qu-ypj4Tme3yCqMurGl1d6H-jdINt6H7BoeyYTZS82d2Ep1jyWHqQdJuI6inEbRTfdkm-pwci6fWjrna1ZSEldOYMqsNq1WHN-IPozdncmNIidie1rP6CmO5Xb1PDcoWFOL-WFJv3TXViR3s4IpY9Q039mgPuW6X6Oiq.9Xkzkx4IDo2Jz6uvcc2l_A",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "58b52793-f348-45ae-aaaf-947a0f6c9195",
+              "label": "Password",
+              "required": false,
+              "params": {
+                "username_known": true
+              }
+            },
+            {
+              "type": "magic_link",
+              "id": "a2bcbcbd-bcb9-4571-a233-b61ff8441232",
+              "label": "Email me a sign-in link",
+              "required": false,
+              "error": {
+                "code": "expired",
+                "message": "No sign-in link is pending; request a new one"
+              },
+              "params": {
+                "poll_interval": 2,
+                "email_masked": "b***@example.com",
+                "sent": false
+              }
+            }
+          ],
+          "context": {
+            "username": "bob",
+            "display_name": "Bob Passwordonly",
+            "client_name": "Demo app (magic link)"
+          }
+        }
+      }
+    }
+  ]
+}

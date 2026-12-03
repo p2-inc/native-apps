@@ -33,6 +33,11 @@ public enum ChallengeType {
    * memberships. Advertised only when {@code native-auth-orgs} and keycloak-orgs are installed.
    */
   ORGANIZATION_SELECT("organization_select"),
+  /**
+   * Magic-link extension (spec/03 §4.21): an emailed link approves the sign-in, the client polls.
+   * Advertised only when {@code native-auth-magic-link} and keycloak-magic-link are installed.
+   */
+  MAGIC_LINK("magic_link"),
   REDIRECT_TO_WEB("redirect_to_web");
 
   private final String wire;
