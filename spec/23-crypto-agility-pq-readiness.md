@@ -1,6 +1,6 @@
 # 23 — Crypto agility and post-quantum readiness
 
-**Status:** draft for discussion (4 December 2026). Nothing here is implemented yet; §5 lists the decisions still open.
+**Status:** decided (4 December 2026). §1 and §5 record the decisions; D8 shipped in 0.6.0 (#66). The rest is not implemented yet.
 **Audience:** implementers of the SDKs and the Keycloak extensions, and deployers who need to answer "what cryptography does this use, and what is the plan?"
 
 The trigger is NSA's Cybersecurity Advisory *Immediate Actions to Push Toward Post-Quantum* (PP-26-4956, December 2026). Its first step is an inventory of where cryptography is used, recording the algorithms for key establishment, signatures and certificates, and flagging anything outside CNSA 2.0 or CNSA 1.0, naming "elliptic curves other than P-384 or P-521 for ECDH or ECDSA, EdDSA" explicitly. Its later steps are TLS 1.3 with post-quantum hybrid key exchange (RFC 10024), roots of trust on RSA 3072 or P-384, and replacing or reissuing certificates and credentials that rely on deprecated algorithms. Its appendix lists CNSA 2.0 (AES-256, ML-KEM-1024, ML-DSA-87, SHA-384/512) and the CNSA 1.0 interim set (AES-256, P-384 ECDH/ECDSA, SHA-384, RSA and DH at 3072 bits or more).
@@ -9,13 +9,13 @@ Filippo Valsorda's commentary on the advisory ([words.filippo.io/nsa-advisory](h
 
 CNSA is written for national security systems. Most deployments of this project are not one, but the advisory is what procurement and security reviews will now ask about, and the work it asks for (an inventory, no hard-coded algorithms, a path to ML-DSA) is worth doing anyway. One point frames the whole plan: **no elliptic curve is post-quantum**. Moving from P-256 to P-384 satisfies CNSA 1.0 and adds classical margin; a cryptographically relevant quantum computer breaks both. The durable goal is agility, so that ML-DSA can replace ECDSA by configuration and a release, not by a protocol change.
 
-## 1. Decisions (proposed)
+## 1. Decisions
 
 | # | Decision | Why |
 | --- | --- | --- |
 | D1 | No SDK or extension hard-codes a signature algorithm where the protocol lets the parties negotiate. DPoP keys follow the server's `dpop_signing_alg_values_supported` and a deployer-set preference list; passkey algorithms follow the realm's WebAuthn policy; token signature checks, if the SDKs ever add them, follow the JWKS `alg`, never a pinned value. | Algorithm agility is what lets ML-DSA arrive later as a configuration change. Today every SDK signs DPoP proofs with ES256 and nothing else (§2). |
 | D2 | Where a protocol fixes the algorithm (SHA-256 in PKCE S256, in the DPoP `ath` claim and in the RFC 7638 `jkt` thumbprint; HMAC-SHA1 in most TOTP deployments; ES256 for the APNs provider token), we follow the protocol and record it as an interoperability constraint, not a defect. | Changing these unilaterally breaks interop with Keycloak, authenticator apps or Apple. |
-| D3 | DPoP keys gain ES384 (P-384) wherever the platform can hold one: the web SDK (WebCrypto), Android (Keystore in the TEE; StrongBox is P-256 only) and iOS (a CryptoKit software key in the Keychain; the Secure Enclave is P-256 only). ES256 stays available and stays the default for hardware-backed keys until §5 Q1 is settled. | CNSA 1.0 names P-384. The iOS trade-off (§4.1) means the choice belongs to the deployer, not to us. |
+| D3 | DPoP keys gain ES384 (P-384) wherever the platform can hold one: the web SDK (WebCrypto), Android (Keystore in the TEE; StrongBox is P-256 only) and iOS (a CryptoKit software key in the Keychain; the Secure Enclave is P-256 only). ES256 stays available and stays the default for hardware-backed keys (§5 Q1). | CNSA 1.0 names P-384. The iOS trade-off (§4.1) means the choice belongs to the deployer, not to us. |
 | D4 | The SDK option is an ordered preference list (`dpopAlgorithms`, default `["ES256"]`), intersected with the server's advertised list and with what the chosen key storage supports; the first match wins. With no match the SDK fails with `dpop_key_error` rather than silently falling back. | One rule for five SDKs; a deployer who asked for P-384 learns at once that the server or the storage cannot do it. |
 | D5 | An algorithm change takes effect at the next interactive sign-in. A DPoP-bound refresh token stays bound to its key's thumbprint, so the SDK keeps using the existing key until that session ends; it never forces a sign-out to migrate. Push devices whose device key is the DPoP key move with ba-itsys' `PUT /push-mfa/device/rotate-key`. | Forced re-authentication across a user base for a classical-to-classical change is not worth the support load. |
 | D6 | The realm's WebAuthn Passwordless policy stays the single source of `pub_key_cred_params`. We publish a recommended order (ES384, ES256, Ed25519, RS256), stop passing `RS1` (RSASSA-PKCS1-v1_5 with SHA-1) even when a realm lists it, and align the web SDK's fallback list with the recommendation. | The list and its order are ours to influence; what an authenticator actually produces is not (§4.2). |
@@ -137,9 +137,11 @@ What stands out:
 - **APNs requires ES256; FCM authenticates with RS256.** Both are server-to-vendor credentials outside our protocol.
 - **Keycloak's DPoP list is global.** Stock Keycloak accepts every asymmetric algorithm it has a provider for; narrowing needs our extension (§4.1) or disabling providers server-wide.
 
-## 5. Open questions
+## 5. Settled questions
 
-| # | Question | Recommendation |
+Decided on 4 December 2026, each as recommended in the draft.
+
+| # | Question | Decision |
 | --- | --- | --- |
 | Q1 | Should the default DPoP algorithm on iOS and Android stay ES256 (hardware-bound P-256) or become ES384? | Keep ES256 with hardware keys as the default; ES384 is an explicit opt-in. Hardware binding protects against token theft today; P-384 matters for compliance, not for the quantum threat. Revisit when ML-DSA is available in the Secure Enclave. |
 | Q2 | Should the web SDK default to ES384? | Yes, in the next minor release, with a release note. The web key is a software key either way, every supported Keycloak version verifies ES384, and the only risk is a resource server whose DPoP validator lacks it, which `dpopAlgorithms: ['ES256']` restores. |
