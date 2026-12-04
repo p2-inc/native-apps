@@ -34,6 +34,10 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      # Reads the Gradle cache main's CI wrote; a release never writes one.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
       - name: Keycloak providers
         working-directory: keycloak-native-auth
         run: |

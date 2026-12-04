@@ -169,7 +169,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      # Caches dependencies and wrappers for every later Gradle build in the job (Maven Central 429s); only main writes.
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build + tests (transcript replay from keycloak-native-auth/demo/transcripts)
         run: ./gradlew --no-daemon --console=plain :core:build
       # The runner image has the Android SDK with its licenses accepted; AGP downloads a missing platform.
@@ -202,7 +203,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      # Caches dependencies and wrappers for every later Gradle build in the job (Maven Central 429s); only main writes.
+      - uses: gradle/actions/setup-gradle@v6
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.47.9"
@@ -267,7 +269,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      # Caches dependencies and wrappers for every later Gradle build in the job (Maven Central 429s); only main writes.
+      - uses: gradle/actions/setup-gradle@v6
       - name: Example app (assembleDebug; the Android SDK is built from ../../android through a composite build)
         working-directory: react-native/keycloak-native-react-native/example/android
         run: ./gradlew --no-daemon --console=plain :app:assembleDebug -PreactNativeArchitectures=x86_64
@@ -329,7 +332,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      # Caches dependencies and wrappers for every later Gradle build in the job (Maven Central 429s); only main writes.
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build the floor app
         run: scripts/floor-build.sh ${{ matrix.platform }} "$RUNNER_TEMP/rn-floor"
 
