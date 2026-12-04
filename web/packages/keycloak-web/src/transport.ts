@@ -6,6 +6,11 @@ export interface HttpRequest {
   url: string;
   headers: Record<string, string>;
   body?: string;
+  /**
+   * `include` sends and keeps the browser's cookies for the request's origin. Only the SSO cookie
+   * session's fetch form and status check use it (spec/22 §6); every other request omits cookies.
+   */
+  credentials?: 'include';
 }
 
 export interface HttpResponse {
@@ -57,8 +62,8 @@ export function decodeForm(body: string): [string, string][] {
 
 /**
  * `fetch` without cookies (`credentials: "omit"`) or HTTP caching, with a timeout. The native
- * endpoint uses no cookies (spec/03 §2), so nothing here needs them; the SSO cookie session (spec/22
- * phase 6) is set by a top-level navigation, never by these requests.
+ * endpoint uses no cookies (spec/03 §2); the exception is the SSO cookie session (spec/22 §6), whose
+ * two requests ask for `credentials: "include"` (`HttpRequest.credentials`).
  */
 export class FetchTransport implements Transport {
   constructor(
@@ -75,7 +80,7 @@ export class FetchTransport implements Transport {
         method: request.method,
         headers: request.headers,
         body: request.body,
-        credentials: 'omit',
+        credentials: request.credentials ?? 'omit',
         cache: 'no-store',
         redirect: 'manual',
         signal: controller.signal,

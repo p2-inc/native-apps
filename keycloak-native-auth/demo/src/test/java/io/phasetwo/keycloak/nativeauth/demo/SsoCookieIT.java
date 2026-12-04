@@ -172,21 +172,30 @@ class SsoCookieIT {
       return cookies.containsKey("KEYCLOAK_IDENTITY");
     }
 
-    private HttpResponse<String> send(HttpRequest.Builder request) {
-      if (!cookies.isEmpty()) {
-        request.header("Cookie", String.join("; ", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList()));
+    /** The {@code Cookie} header this browser sends to Keycloak, {@code null} without cookies. */
+    String cookieHeader() {
+      return cookies.isEmpty() ? null : String.join("; ", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList());
+    }
+
+    /** Keeps the cookies of a response, as a browser that accepts them does. */
+    void keep(List<String> setCookies) {
+      for (String header : setCookies) {
+        String pair = header.split(";", 2)[0];
+        int eq = pair.indexOf('=');
+        if (eq <= 0) continue;
+        String name = pair.substring(0, eq).trim();
+        String value = pair.substring(eq + 1).trim();
+        if (value.isEmpty() || header.contains("Max-Age=0")) cookies.remove(name);
+        else cookies.put(name, value);
       }
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder request) {
+      String cookie = cookieHeader();
+      if (cookie != null) request.header("Cookie", cookie);
       try {
         HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        for (String header : response.headers().allValues("set-cookie")) {
-          String pair = header.split(";", 2)[0];
-          int eq = pair.indexOf('=');
-          if (eq <= 0) continue;
-          String name = pair.substring(0, eq).trim();
-          String value = pair.substring(eq + 1).trim();
-          if (value.isEmpty() || header.contains("Max-Age=0")) cookies.remove(name);
-          else cookies.put(name, value);
-        }
+        keep(response.headers().allValues("set-cookie"));
         return response;
       } catch (IOException e) {
         throw new java.io.UncheckedIOException(e);
@@ -203,6 +212,59 @@ class SsoCookieIT {
         minted.getString("cookie_endpoint"),
         params("client_id", CLIENT, "sso_code", minted.getString("sso_code"), "code_verifier", pkce.verifier(), "redirect_uri", minted.getString("redirect_uri"), "state", state),
         origin);
+  }
+
+  static String statusUrl() {
+    return realmUrl() + "/native-auth/sso-cookie/status";
+  }
+
+  /**
+   * The SDK's credentialed {@code fetch} (recorded): a form POST from {@code origin} ({@code null}
+   * sends none) that carries the browser's cookies and keeps the ones the response sets. The {@code
+   * Cookie} and {@code Set-Cookie} headers are not part of the transcript.
+   */
+  static Response credentialedPost(Browser browser, String url, Map<String, String> form, String origin) {
+    var request = given().accept("application/json").contentType("application/x-www-form-urlencoded; charset=UTF-8").formParams(form);
+    if (origin != null) request = request.header("Origin", origin);
+    String cookie = browser.cookieHeader();
+    if (cookie != null) request = request.header("Cookie", cookie);
+    Response response = request.post(url).andReturn();
+    browser.keep(response.headers().getValues("Set-Cookie"));
+    return response;
+  }
+
+  /** The fetch form of the cookie request ({@code response_mode=json}). */
+  static Response fetchCookie(Browser browser, JsonPath minted, Pkce pkce, String origin) {
+    return credentialedPost(
+        browser,
+        minted.getString("cookie_endpoint"),
+        params("client_id", CLIENT, "sso_code", minted.getString("sso_code"), "code_verifier", pkce.verifier(), "redirect_uri", minted.getString("redirect_uri"), "response_mode", "json"),
+        origin);
+  }
+
+  /** The status check: does the browser carry Keycloak's cookie for {@code sid}? */
+  static Response status(Browser browser, String sid, String origin) {
+    return credentialedPost(browser, statusUrl(), params("client_id", CLIENT, "sid", sid), origin);
+  }
+
+  /** A credentialed CORS answer readable by the app's origin only. */
+  static void assertReadableByTheApp(Response r) {
+    assertEquals(ORIGIN, r.header("Access-Control-Allow-Origin"), r.headers().toString());
+    assertEquals("true", r.header("Access-Control-Allow-Credentials"));
+    assertTrue(r.headers().getValues("Vary").stream().anyMatch(v -> v.contains("Origin")), r.headers().toString());
+  }
+
+  /** The cookies' attributes without their values or lifetimes, to compare two ways of setting them. */
+  static List<String> cookieAttributes(List<String> setCookies) {
+    return setCookies.stream()
+        .map(h -> {
+          String[] parts = h.split(";");
+          String name = parts[0].split("=", 2)[0].trim();
+          return name + java.util.Arrays.stream(parts).skip(1).map(String::trim).filter(a -> !a.startsWith("Max-Age") && !a.startsWith("Expires")).sorted().toList();
+        })
+        .filter(c -> c.startsWith("KEYCLOAK_"))
+        .sorted()
+        .toList();
   }
 
   static String location(HttpResponse<String> response) {
@@ -497,5 +559,148 @@ class SsoCookieIT {
     assertTrue(userSessions(HANA).stream().noneMatch(s -> hana.sid().equals(s.get("id"))), "the user session ended");
     Response afterwards = mint(CLIENT, hana, Pkce.s256(), hana.key());
     assertEquals("invalid_session", afterwards.jsonPath().getString("error"), afterwards.asString());
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The fetch form (spec/22 §6.3, the SDK's default) and the status check (§6.4)
+
+  @Test
+  void theFetchFormSetsTheCookieOfTheSameUserSessionWithoutANavigation() {
+    Session hana = login(CLIENT, HANA, "hana-password");
+    Browser browser = new Browser();
+    Response before = status(browser, hana.sid(), ORIGIN);
+    assertEquals(200, before.statusCode(), before.asString());
+    assertFalse(before.jsonPath().getBoolean("active"), "no cookie yet");
+    assertReadableByTheApp(before);
+
+    Pkce pkce = Pkce.s256();
+    JsonPath minted = mint(CLIENT, hana, pkce, hana.key()).jsonPath();
+    Response set = fetchCookie(browser, minted, pkce, ORIGIN);
+    assertEquals(200, set.statusCode(), set.asString());
+    assertEquals("set", set.jsonPath().getString("sso_cookie"));
+    assertEquals("no-store", set.header("Cache-Control"));
+    assertReadableByTheApp(set);
+    assertTrue(browser.signedIn(), "KEYCLOAK_IDENTITY set: " + browser.cookies.keySet());
+    assertTrue(browser.cookies.containsKey("KEYCLOAK_SESSION"), browser.cookies.keySet().toString());
+
+    // The browser kept it: the status check says so for this session.
+    Response after = status(browser, hana.sid(), ORIGIN);
+    assertEquals(200, after.statusCode(), after.asString());
+    assertTrue(after.jsonPath().getBoolean("active"));
+    assertReadableByTheApp(after);
+
+    // The same cookies, with the same attributes, as the navigation form sets.
+    Pkce nav = Pkce.s256();
+    HttpResponse<String> navigation = setCookie(new Browser(), mint(CLIENT, hana, nav, hana.key()).jsonPath(), nav, "s8", ORIGIN);
+    assertEquals(303, navigation.statusCode(), navigation.body());
+    assertEquals(cookieAttributes(navigation.headers().allValues("set-cookie")), cookieAttributes(set.headers().getValues("Set-Cookie")));
+
+    // Another app of the realm joins the same user session without a prompt: no second session.
+    int sessionsBefore = userSessions(HANA).size();
+    JsonPath other = otherAppSignsIn(browser);
+    assertNull(other.getString("error"), other.prettify());
+    assertEquals(hana.sid(), claims(other.getString("access_token")).getString("sid"));
+    List<Map<String, Object>> sessions = userSessions(HANA);
+    assertEquals(sessionsBefore, sessions.size(), "no second user session: " + sessions);
+    @SuppressWarnings("unchecked")
+    Map<String, String> clients =
+        (Map<String, String>) sessions.stream().filter(x -> hana.sid().equals(x.get("id"))).findFirst().orElseThrow().get("clients");
+    assertTrue(clients.containsValue(CLIENT) && clients.containsValue(OTHER_APP), "both apps in the session: " + clients);
+  }
+
+  @Test
+  void theFetchFormRefusesAnotherOriginAndAUsedCodeWithErrorsOnlyTheAppCanRead() {
+    Session ivan = login(CLIENT, IVAN, "ivan-password");
+    Pkce pkce = Pkce.s256();
+    JsonPath minted = mint(CLIENT, ivan, pkce, ivan.key()).jsonPath();
+
+    // Another origin, an opaque origin, none, another port: refused before the code is touched, and
+    // the answer has no CORS headers, so the other page cannot read it.
+    for (String origin : new String[] {WebClientIT.OTHER_ORIGIN, "null", null, "http://localhost:5174"}) {
+      Browser victim = new Browser();
+      Response r = fetchCookie(victim, minted, pkce, origin);
+      assertEquals(403, r.statusCode(), "Origin " + origin + ": " + r.asString());
+      assertEquals("access_denied", r.jsonPath().getString("error"));
+      assertNull(r.header("Access-Control-Allow-Origin"), "Origin " + origin);
+      assertNull(r.header("Access-Control-Allow-Credentials"), "Origin " + origin);
+      assertFalse(victim.signedIn(), "no cookie for Origin " + origin);
+    }
+
+    // The code survived those (they never reached it): the app's own request uses it...
+    Browser browser = new Browser();
+    Response wrongVerifier = fetchCookie(browser, minted, Pkce.s256(), ORIGIN);
+    assertEquals(400, wrongVerifier.statusCode(), wrongVerifier.asString());
+    assertEquals("invalid_grant", wrongVerifier.jsonPath().getString("error"));
+    assertReadableByTheApp(wrongVerifier);
+    assertFalse(browser.signedIn());
+    // ...and the failed attempt burnt it.
+    Response reused = fetchCookie(browser, minted, pkce, ORIGIN);
+    assertEquals(400, reused.statusCode(), reused.asString());
+    assertEquals("invalid_grant", reused.jsonPath().getString("error"));
+    assertReadableByTheApp(reused);
+    assertFalse(browser.signedIn());
+
+    // A used code after a success.
+    Pkce second = Pkce.s256();
+    JsonPath again = mint(CLIENT, ivan, second, ivan.key()).jsonPath();
+    assertEquals(200, fetchCookie(browser, again, second, ORIGIN).statusCode());
+    Response replay = fetchCookie(new Browser(), again, second, ORIGIN);
+    assertEquals("invalid_grant", replay.jsonPath().getString("error"), replay.asString());
+    assertReadableByTheApp(replay);
+
+    // Only the exact fallback redirect URI, and request_uri only in the navigation form.
+    Map<String, String> otherUri =
+        params("client_id", CLIENT, "sso_code", "x", "code_verifier", pkce.verifier(), "redirect_uri", ORIGIN + "/other.html", "response_mode", "json");
+    Response r = credentialedPost(new Browser(), cookieUrl(), otherUri, ORIGIN);
+    assertEquals(400, r.statusCode(), r.asString());
+    assertEquals("invalid_request", r.jsonPath().getString("error"));
+    assertNull(r.header("Location"));
+
+    // A client with the setting off: refused, and the app can read why.
+    Map<String, String> off = params("client_id", CLIENT_OFF, "sso_code", "x", "code_verifier", pkce.verifier(), "redirect_uri", CALLBACK, "response_mode", "json");
+    Response offAnswer = credentialedPost(new Browser(), cookieUrl(), off, ORIGIN);
+    assertEquals(403, offAnswer.statusCode(), offAnswer.asString());
+    assertEquals("unauthorized_client", offAnswer.jsonPath().getString("error"));
+  }
+
+  @Test
+  void theStatusCheckAnswersOnlyTheAppsOriginAndOnlyForItsOwnSession() {
+    Session hana = login(CLIENT, HANA, "hana-password");
+    Session ivan = login(CLIENT, IVAN, "ivan-password");
+    Pkce pkce = Pkce.s256();
+    Browser browser = new Browser();
+    assertEquals(200, fetchCookie(browser, mint(CLIENT, ivan, pkce, ivan.key()).jsonPath(), pkce, ORIGIN).statusCode());
+    assertTrue(status(browser, ivan.sid(), ORIGIN).jsonPath().getBoolean("active"));
+
+    // The browser carries ivan's cookie: for hana's session the answer is false, and nothing names ivan.
+    Response another = status(browser, hana.sid(), ORIGIN);
+    assertEquals(200, another.statusCode(), another.asString());
+    assertEquals(Map.of("active", false), another.jsonPath().getMap("$"));
+    assertFalse(another.asString().contains(ivan.sid()) || another.asString().contains(IVAN));
+
+    // Another origin, or none: refused before the cookie is read, with no CORS headers.
+    for (String origin : new String[] {WebClientIT.OTHER_ORIGIN, "null", null}) {
+      Response r = status(browser, ivan.sid(), origin);
+      assertEquals(403, r.statusCode(), "Origin " + origin + ": " + r.asString());
+      assertEquals("access_denied", r.jsonPath().getString("error"));
+      assertNull(r.header("Access-Control-Allow-Origin"), "Origin " + origin);
+    }
+    // A client with the setting off has no status check.
+    Response off = credentialedPost(browser, statusUrl(), params("client_id", CLIENT_OFF, "sid", ivan.sid()), ORIGIN);
+    assertEquals(403, off.statusCode(), off.asString());
+    assertEquals("unauthorized_client", off.jsonPath().getString("error"));
+    assertNull(off.header("Access-Control-Allow-Origin"));
+
+    // A credentialed preflight is allowed for the app's exact origin only.
+    Response preflight = given().header("Origin", ORIGIN).header("Access-Control-Request-Method", "POST").options(statusUrl()).andReturn();
+    assertEquals(ORIGIN, preflight.header("Access-Control-Allow-Origin"));
+    assertEquals("true", preflight.header("Access-Control-Allow-Credentials"));
+    Response foreign = given().header("Origin", WebClientIT.OTHER_ORIGIN).header("Access-Control-Request-Method", "POST").options(cookieUrl()).andReturn();
+    assertNull(foreign.header("Access-Control-Allow-Origin"));
+    assertNull(foreign.header("Access-Control-Allow-Credentials"));
+
+    // Once the session ends, the cookie no longer counts.
+    assertEquals(204, post(logoutUrl(), params("client_id", CLIENT, "auth_session", ivan.authSession()), ivan.key()).statusCode());
+    assertFalse(status(browser, ivan.sid(), ORIGIN).jsonPath().getBoolean("active"));
   }
 }

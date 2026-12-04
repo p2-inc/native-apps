@@ -60,8 +60,10 @@ export interface LoginControllerOptions {
   storeCredentials?: boolean;
   /**
    * After a login, registration or password reset, set Keycloak's browser SSO cookie as
-   * `KeycloakWebOptions.ssoCookie` says (spec/22 §6). Default `true`; nothing happens while that option
-   * is `off`. In `redirect` mode the page leaves for Keycloak right after `onResult`.
+   * `KeycloakWebOptions.ssoCookie` says (spec/22 §6), and report the outcome to
+   * `KeycloakWebOptions.onSsoCookie`. Default `true`; nothing happens while that option is `off`. In
+   * `fetch` mode it runs in the background after `onResult`; in `redirect` mode the page leaves for
+   * Keycloak right after `onResult`.
    */
   ssoCookie?: boolean;
   /** Called once with the outcome (again after `restart()`). */

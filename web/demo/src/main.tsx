@@ -1,6 +1,6 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { KeycloakWeb, NativeAuthError, type SsoCookieMode } from '@p2-inc/keycloak-web';
+import { KeycloakWeb, NativeAuthError, type SsoCookieMode, type SsoCookieResult } from '@p2-inc/keycloak-web';
 import {
   Credentials,
   KeycloakProvider,
@@ -17,13 +17,13 @@ import { urlLoginParameters } from './parameters';
 import './styles.css';
 
 // The SSO cookie session (spec/22 §6) is a toggle at the bottom of the page, kept in localStorage so
-// it survives the navigation through Keycloak: `redirect` or `popup` use the `demo-web-sso` client,
-// whose native-auth.web-sso-cookie is on.
+// it survives the navigation through Keycloak: `fetch`, `redirect` or `popup` use the `demo-web-sso`
+// client, whose native-auth.web-sso-cookie is on.
 const SSO_KEY = 'keycloak-web-demo:sso-cookie';
 function storedSsoMode(): SsoCookieMode {
   try {
     const value = localStorage.getItem(SSO_KEY);
-    return value === 'redirect' || value === 'popup' ? value : 'off';
+    return value === 'fetch' || value === 'redirect' || value === 'popup' ? value : 'off';
   } catch {
     return 'off';
   }
@@ -33,10 +33,25 @@ const issuer = import.meta.env.VITE_KEYCLOAK_ISSUER ?? 'http://localhost:8080/re
 
 // The demo realm (keycloak-native-auth/demo): `docker compose up` serves it on :8080, with the
 // `demo-web` client (and `demo-web-sso`) allowing this page's origin.
+// The last SSO cookie outcome (`onSsoCookie`), shown under the buttons.
+let ssoOutcome: SsoCookieResult | undefined;
+const ssoListeners = new Set<() => void>();
+function setSsoOutcome(result: SsoCookieResult) {
+  ssoOutcome = result;
+  for (const l of ssoListeners) l();
+}
+function useSsoOutcome(): SsoCookieResult | undefined {
+  return useSyncExternalStore(
+    (l) => (ssoListeners.add(l), () => ssoListeners.delete(l)),
+    () => ssoOutcome
+  );
+}
+
 const kc = KeycloakWeb.configure({
   issuer,
   clientId: ssoCookie !== 'off' ? 'demo-web-sso' : (import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'demo-web'),
   ssoCookie,
+  onSsoCookie: setSsoOutcome,
 });
 
 // For poking at the SDK from the console during development.
@@ -51,6 +66,7 @@ function Home() {
   const { isAuthenticated, restoring, user, signOut, credentials } = useKeycloak();
   const [panel, setPanel] = useState<Panel>({ kind: 'none' });
   const [message, setMessage] = useState<string>();
+  const sso = useSsoOutcome();
 
   if (restoring) return <p className="muted">Restoring your session…</p>;
   if (!isAuthenticated) {
@@ -115,10 +131,9 @@ function Home() {
           <>
             <button
               onClick={() =>
-                void kc.setSsoCookie({ mode: 'popup' }).then(
-                  () => setMessage('Keycloak now knows this browser: open the account console.'),
-                  (e) => setMessage(NativeAuthError.from(e).errorDescription ?? String(e))
-                )
+                void kc
+                  .setSsoCookie({ mode: 'popup' })
+                  .then((r) => r.status === 'set' && setMessage('Keycloak now knows this browser: open the account console.'))
               }
             >
               Sign in the browser too
@@ -132,6 +147,15 @@ function Home() {
           Sign out
         </button>
       </div>
+      {sso && (
+        <p className="muted small" id="sso-cookie-outcome" data-status={sso.status} data-reason={sso.status === 'refused' ? sso.reason : ''}>
+          SSO cookie ({sso.mode}): {sso.status}
+          {sso.status === 'refused' && ` (${sso.reason})`}
+          {sso.status === 'refused' &&
+            sso.reason === 'cross_site_blocked' &&
+            ': Keycloak is on another site than this app. A custom domain on the app’s domain fixes it; “Sign in the browser too” works now.'}
+        </p>
+      )}
       {message && <p className="notice">{message}</p>}
       {panel.kind === 'action' && (
         <div className="panel">
@@ -177,6 +201,7 @@ function SsoToggle() {
         Keycloak browser session (SSO cookie, spec/22 §6){' '}
         <select value={ssoCookie} onChange={(e) => choose(e.target.value as SsoCookieMode)}>
           <option value="off">off (demo-web)</option>
+          <option value="fetch">after sign-in, in the background (demo-web-sso, recommended)</option>
           <option value="redirect">after sign-in, through a redirect (demo-web-sso)</option>
           <option value="popup">after sign-in, in a popup (demo-web-sso)</option>
         </select>

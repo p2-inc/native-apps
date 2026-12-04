@@ -7,20 +7,52 @@ import { asObject, int, str } from './json';
 import { FORM_CONTENT_TYPE, encodeForm, responseJson, type HttpResponse, type Transport } from './transport';
 
 /**
- * Whether the SDK sets Keycloak's browser SSO cookie for the signed-in session (spec/22 §6). The
- * client needs `native-auth.web-sso-cookie=true`.
+ * Whether and how the SDK sets Keycloak's browser SSO cookie for the signed-in session (spec/22 §6).
+ * The client needs `native-auth.web-sso-cookie=true`.
  *
  * - `off` (default): only the app is signed in; the IndexedDB refresh token keeps its session.
- * - `redirect`: after each login the page posts a one-time code to Keycloak in a top-level navigation
- *   and comes back (through the web fallback redirect URI, `KeycloakWeb.handleRedirectCallback()`).
- * - `popup`: no navigation after the login; a small popup sets the cookie when the browser still
- *   counts the login click as user activation, the browser fallback's popup sets it on its way to
- *   Keycloak's page, and `KeycloakWeb.setSsoCookie()` sets it from a click.
+ * - `fetch` (recommended): after each login the SDK posts a one-time code to Keycloak with a background
+ *   credentialed `fetch`, with no navigation, then asks Keycloak whether the browser kept the cookie.
+ *   This works when Keycloak and the app share a registrable domain (`auth.example.com` and
+ *   `app.example.com`, the custom domain setup): the request is same-site and the browser stores the
+ *   cookie first-party. On a deployment without a matching custom domain the browser may drop it; the
+ *   outcome (`onSsoCookie`) then says `refused` with `cross_site_blocked`, and the app can offer
+ *   `KeycloakWeb.setSsoCookie({ mode: 'popup' })` from a click.
+ * - `redirect` (fallback for deployments without a matching custom domain): after each login the page
+ *   posts the code in a top-level navigation and comes back through the web fallback redirect URI
+ *   (`KeycloakWeb.handleRedirectCallback()`).
+ * - `popup` (fallback for deployments without a matching custom domain): a small popup posts the code
+ *   when the browser still counts the login click as user activation; otherwise `setSsoCookie()` from
+ *   a click sets it.
  *
- * With any mode but `off`, `signOut()` ends the whole Keycloak session (every app in it), not only the
- * app's part.
+ * In every mode the browser fallback's popup sets the cookie on its way to Keycloak's page, and
+ * `signOut()` ends the whole Keycloak session (every app in it), not only the app's part.
  */
-export type SsoCookieMode = 'off' | 'redirect' | 'popup';
+export type SsoCookieMode = 'off' | 'fetch' | 'redirect' | 'popup';
+
+/** Why the SDK reports `refused`: the browser did not keep the cookie despite Keycloak setting it. */
+export const SSO_COOKIE_CROSS_SITE_BLOCKED = 'cross_site_blocked';
+
+/**
+ * The outcome of setting the SSO cookie, reported to `KeycloakWebOptions.onSsoCookie` and returned by
+ * `KeycloakWeb.setSsoCookie()`. The app's own session is never affected.
+ */
+export type SsoCookieResult =
+  | { status: 'set'; mode: 'fetch' | 'redirect' | 'popup' }
+  | {
+      status: 'refused';
+      mode: 'fetch' | 'redirect' | 'popup';
+      /**
+       * `cross_site_blocked`: Keycloak set the cookie but the browser did not keep it (Keycloak is on
+       * another site than the app; a custom domain on the app's domain fixes it, `popup` or `redirect`
+       * work around it). Otherwise the error code: Keycloak's (`unauthorized_client` when the client
+       * setting is off, `access_denied`, `invalid_grant`, `invalid_session`, `invalid_dpop_proof`) or
+       * the SDK's (`credentials_not_found`, `network_error`, `web_fallback_failed` for a blocked popup,
+       * `web_fallback_cancelled`).
+       */
+      reason: string;
+      error?: NativeAuthError;
+    };
 
 /** A one-time code from `POST /native-auth/sso-cookie/code` and the verifier it is bound to. */
 export interface SsoCookieCode {
@@ -52,7 +84,8 @@ export const SSO_COOKIE_PENDING_KEY = 'keycloak-web:pending-sso-cookie';
 
 /**
  * The server half of the SSO cookie session (spec/22 §6): mints the one-time code with the
- * post-login `auth_session` and the DPoP key, builds the navigation's form, reads the return, and ends
+ * post-login `auth_session` and the DPoP key, posts it with a credentialed `fetch` or builds the
+ * navigation's form, confirms that the browser kept the cookie, reads a navigation's return, and ends
  * the whole session on sign-out.
  */
 export class SsoCookie {
@@ -135,6 +168,46 @@ export class SsoCookie {
     if (callback.state !== pending.state) return undefined;
     sessionStorage.removeItem(SSO_COOKIE_PENDING_KEY);
     return { ...callback, returnTo: pending.returnTo };
+  }
+
+  /**
+   * The fetch form (spec/22 §6.3): posts the code with `credentials: 'include'` and
+   * `response_mode=json`, so Keycloak's answer sets the cookie in the background. No DPoP proof: the
+   * code and its verifier are the credential, and the request stays a CORS simple request. Resolves
+   * when Keycloak set the cookie; whether the browser kept it is `status()`'s question. Errors:
+   * Keycloak's (`access_denied`, `invalid_grant`, `unauthorized_client`), `network_error`.
+   */
+  async fetchCookie(code: SsoCookieCode): Promise<void> {
+    const response = await this.transport.send({
+      method: 'POST',
+      url: code.cookieEndpoint,
+      headers: { Accept: 'application/json', 'Content-Type': FORM_CONTENT_TYPE },
+      body: encodeForm([...this.fields(code), ['response_mode', 'json']]),
+      credentials: 'include',
+    });
+    const json = asObject(responseJson(response));
+    if (response.status !== 200 || json?.sso_cookie !== 'set') throw NativeAuthError.fromResponse(response);
+  }
+
+  /**
+   * Whether the browser carries Keycloak's cookie for the user session `sid` (the `sid` of the app's
+   * tokens): `POST /native-auth/sso-cookie/status`, credentialed. Keycloak answers only the app's own
+   * origin, and only with a boolean.
+   */
+  async status(sid: string): Promise<boolean> {
+    const response = await this.transport.send({
+      method: 'POST',
+      url: this.endpoint('sso-cookie/status'),
+      headers: { Accept: 'application/json', 'Content-Type': FORM_CONTENT_TYPE },
+      body: encodeForm([
+        ['client_id', this.clientId],
+        ['sid', sid],
+      ]),
+      credentials: 'include',
+    });
+    const json = asObject(responseJson(response));
+    if (response.status !== 200 || json === undefined || typeof json.active !== 'boolean') throw NativeAuthError.fromResponse(response);
+    return json.active;
   }
 
   /**

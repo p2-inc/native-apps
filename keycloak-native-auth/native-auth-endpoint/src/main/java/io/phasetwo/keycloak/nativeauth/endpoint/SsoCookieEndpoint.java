@@ -40,16 +40,20 @@ import org.keycloak.services.messages.Messages;
 /**
  * The SSO cookie session (spec/22 §6): a web client whose {@code native-auth.web-sso-cookie} is on
  * trades its post-login {@code auth_session} for a one-time code ({@link #code}, an XHR with the SDK's
- * DPoP proof), then the browser posts the code to {@link #cookie} in a top-level navigation, which sets
- * Keycloak's {@code KEYCLOAK_IDENTITY} / {@code KEYCLOAK_SESSION} cookies for the <em>same</em> user
- * session and returns to the client's exact web fallback redirect URI.
+ * DPoP proof), then the browser posts the code to {@link #cookie}, which sets Keycloak's {@code
+ * KEYCLOAK_IDENTITY} / {@code KEYCLOAK_SESSION} cookies for the <em>same</em> user session. The SDK's
+ * default posts it with a credentialed {@code fetch} ({@code response_mode=json}, answered with JSON)
+ * and confirms with {@link #status} that the browser kept the cookie; a top-level navigation (page or
+ * popup, answered with a {@code 303} to the client's exact web fallback redirect URI) is the fallback
+ * when Keycloak and the app are on different sites.
  *
  * <p>Login CSRF: the cookie request must carry an {@code Origin} equal to the redirect URI's origin
  * (a browser sets it on every cross-origin form POST and a page cannot forge it), and the code is
  * bound to a PKCE verifier the SDK keeps. With {@code request_uri} (a pending {@code redirect_to_web}
  * of a signed-in user) the navigation continues to the authorization endpoint once the cookie is set,
  * so Keycloak's page does not ask for the password again (§6.5). Seventh class allowed to use Keycloak-internal APIs
- * (spec/08 R2): {@code AuthenticationManager.createLoginCookie} / {@code isSessionValid}, {@code
+ * (spec/08 R2): {@code AuthenticationManager.createLoginCookie} / {@code isSessionValid} / {@code
+ * authenticateIdentityCookie}, {@code
  * RedirectUtils} and {@code ErrorPage}, all with the same signatures on 26.4, 26.6 and 26.8.
  */
 final class SsoCookieEndpoint {
@@ -206,35 +210,52 @@ final class SsoCookieEndpoint {
   // POST /native-auth/sso-cookie (top-level form navigation from the SPA's origin)
 
   Response cookie(MultivaluedMap<String, String> form) {
-    EventBuilder event = event().event(EventType.CODE_TO_TOKEN).detail(DETAIL_SSO_COOKIE, "cookie");
+    // spec/22 §6.3: response_mode=json is the credentialed fetch form (the SDK's default), answered
+    // with JSON; without it the request is a top-level navigation, answered with a 303.
+    boolean json = Protocol.RESPONSE_MODE_JSON.equals(form.getFirst(Protocol.RESPONSE_MODE));
+    EventBuilder event = event().event(EventType.CODE_TO_TOKEN).detail(DETAIL_SSO_COOKIE, json ? "cookie_fetch" : "cookie");
     String clientId = form.getFirst(Protocol.CLIENT_ID);
     ClientModel client = clientId == null ? null : realm.getClientByClientId(clientId);
     if (client == null || !client.isEnabled() || !NativeAuthConfig.isNativeEnabled(client)) {
       event.error(Errors.CLIENT_NOT_FOUND);
-      return errorPage(Messages.CLIENT_NOT_FOUND);
+      return json
+          ? jsonError(null, Response.Status.UNAUTHORIZED, Protocol.ERR_INVALID_CLIENT, "Client not found or not enabled for native authentication")
+          : errorPage(Messages.CLIENT_NOT_FOUND);
     }
     event.client(client);
     // Nothing is sent back to a URI that is not the client's own exact one.
     String redirectUri = form.getFirst(Protocol.REDIRECT_URI);
     String expected = returnUri(client);
+    // The fetch form's answers are readable only by the app's exact origin (credentialed CORS).
+    String corsOrigin = json ? appOrigin(expected) : null;
     if (redirectUri == null || expected == null || !expected.equals(redirectUri)) {
       event.detail(Details.REDIRECT_URI, redirectUri).error(Errors.INVALID_REDIRECT_URI);
-      return errorPage(Messages.INVALID_REDIRECT_URI);
+      return json
+          ? jsonError(corsOrigin, Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "redirect_uri is not the client's web fallback redirect URI")
+          : errorPage(Messages.INVALID_REDIRECT_URI);
     }
     event.detail(Details.REDIRECT_URI, redirectUri);
     String state = form.getFirst(Protocol.STATE);
     if (state != null && state.length() > MAX_STATE_LENGTH) {
       event.error(Errors.INVALID_REQUEST);
-      return errorPage(Messages.INVALID_REQUEST);
+      return json ? jsonError(corsOrigin, Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "state is too long") : errorPage(Messages.INVALID_REQUEST);
     }
     // spec/22 §6.5: the browser fallback of a signed-in user posts here first and continues to the
     // authorization endpoint with the pushed request, whatever happens to the cookie.
     String requestUri = form.getFirst(Protocol.REQUEST_URI);
+    if (json && requestUri != null) {
+      event.error(Errors.INVALID_REQUEST);
+      return jsonError(corsOrigin, Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "request_uri needs the navigation form (no response_mode)");
+    }
     if (requestUri != null && (!requestUri.startsWith(KeycloakCompat.PAR_REQUEST_URI_PREFIX) || requestUri.length() > MAX_STATE_LENGTH)) {
       event.error(Errors.INVALID_REQUEST);
       return errorPage(Messages.INVALID_REQUEST);
     }
     Outcome outcome = setCookie(form, client, redirectUri, event);
+    if (json) {
+      if (outcome.error() != null) return jsonError(corsOrigin, statusOf(outcome.error()), outcome.error(), outcome.description());
+      return WebCors.credentialed(Responses.json(Response.Status.OK, Map.of(Protocol.SSO_COOKIE, Protocol.SSO_COOKIE_SET)), corsOrigin);
+    }
     if (requestUri != null) {
       String authorize =
           OIDCLoginProtocolService.authUrl(UriBuilder.fromUri(session.getContext().getUri().getBaseUri())).build(realm.getName()).toString()
@@ -244,6 +265,48 @@ final class SsoCookieEndpoint {
     }
     if (outcome.error() != null) return back(redirectUri, state, outcome.error(), outcome.description());
     return redirect(redirectUri, state, Map.of(Protocol.SSO_COOKIE, Protocol.SSO_COOKIE_SET));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // POST /native-auth/sso-cookie/status (credentialed fetch from the SPA's origin)
+
+  /**
+   * Whether the browser kept Keycloak's identity cookie for the app's own user session (spec/22
+   * §6.4): the SDK asks right after the fetch form, because a browser that blocks third-party cookies
+   * drops the {@code Set-Cookie} of a cross-site response without telling the page.
+   *
+   * <p>Not a login oracle: only the exact origin of a client with the setting on gets an answer (any
+   * other origin, or none, is refused before the cookie is read, and gets no CORS headers), the
+   * answer is a boolean for a {@code sid} the caller must already hold, and it never names the user
+   * or the session the cookie belongs to.
+   */
+  Response status(MultivaluedMap<String, String> form) {
+    String clientId = form.getFirst(Protocol.CLIENT_ID);
+    ClientModel client = clientId == null ? null : realm.getClientByClientId(clientId);
+    if (client == null || !client.isEnabled() || !NativeAuthConfig.isNativeEnabled(client)) {
+      return Responses.error(Response.Status.UNAUTHORIZED, Protocol.ERR_INVALID_CLIENT, "Client not found or not enabled for native authentication");
+    }
+    String expected = NativeAuthConfig.webSsoCookieEnabled(client) ? returnUri(client) : null;
+    if (expected == null) {
+      return Responses.error(Response.Status.FORBIDDEN, Protocol.ERR_UNAUTHORIZED_CLIENT, Protocol.CLIENT_ATTR_WEB_SSO_COOKIE + " is not enabled for this client");
+    }
+    String corsOrigin = appOrigin(expected);
+    if (corsOrigin == null) {
+      // Refused before the cookie is read: another origin learns nothing, not even by timing.
+      return vary(Responses.error(Response.Status.FORBIDDEN, Protocol.ERR_ACCESS_DENIED, "the request did not come from the application's origin"));
+    }
+    String sid = form.getFirst(Protocol.SID);
+    if (sid == null || sid.isBlank() || sid.length() > MAX_STATE_LENGTH) {
+      return jsonError(corsOrigin, Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "sid is required");
+    }
+    AuthenticationManager.AuthResult cookie = AuthenticationManager.authenticateIdentityCookie(session, realm, true);
+    boolean active =
+        cookie != null
+            && cookie.getSession() != null
+            && cookie.getUser() != null
+            && cookie.getUser().isEnabled()
+            && MessageDigest.isEqual(sid.getBytes(StandardCharsets.UTF_8), cookie.getSession().getId().getBytes(StandardCharsets.UTF_8));
+    return WebCors.credentialed(Responses.json(Response.Status.OK, Map.of(Protocol.ACTIVE, active)), corsOrigin);
   }
 
   /** {@code error} is {@code null} once the cookie is set. */
@@ -306,6 +369,23 @@ final class SsoCookieEndpoint {
     return uri.equals(verified) ? uri : null;
   }
 
+  /**
+   * Whether {@code origin} is exactly the app origin (the web fallback redirect URI's origin) of an
+   * enabled native client with the SSO cookie setting on: the only origins a credentialed preflight
+   * allows.
+   */
+  static boolean isAppOrigin(KeycloakSession session, String origin) {
+    String wanted = origin.toLowerCase(Locale.ROOT);
+    SsoCookieEndpoint endpoint = new SsoCookieEndpoint(session);
+    return endpoint.realm
+        .getClientsStream()
+        .filter(ClientModel::isEnabled)
+        .filter(NativeAuthConfig::isNativeEnabled)
+        .filter(NativeAuthConfig::webSsoCookieEnabled)
+        .map(endpoint::returnUri)
+        .anyMatch(uri -> uri != null && origin(uri).equals(wanted));
+  }
+
   private ClientModel nativeClient(String clientId) {
     if (clientId == null || clientId.isBlank()) {
       throw new NativeAuthException(Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "client_id is required");
@@ -331,6 +411,31 @@ final class SsoCookieEndpoint {
 
   private EventBuilder event() {
     return new EventBuilder(realm, session, session.getContext().getConnection()).event(EventType.CODE_TO_TOKEN);
+  }
+
+  /** The request's {@code Origin} when it is exactly the origin of {@code returnUri}, else {@code null}. */
+  private String appOrigin(String returnUri) {
+    if (returnUri == null) return null;
+    String origin = WebCors.origin(session);
+    String expected = origin(returnUri);
+    return origin != null && origin.toLowerCase(Locale.ROOT).equals(expected) ? expected : null;
+  }
+
+  /** A JSON error of the fetch form or the status check, readable by {@code corsOrigin} when it is set. */
+  private static Response jsonError(String corsOrigin, Response.Status status, String error, String description) {
+    Response response = Responses.error(status, error, description);
+    return corsOrigin == null ? vary(response) : WebCors.credentialed(response, corsOrigin);
+  }
+
+  private static Response vary(Response response) {
+    return Response.fromResponse(response).header("Vary", "Origin").build();
+  }
+
+  private static Response.Status statusOf(String error) {
+    return switch (error) {
+      case Protocol.ERR_UNAUTHORIZED_CLIENT, Protocol.ERR_ACCESS_DENIED -> Response.Status.FORBIDDEN;
+      default -> Response.Status.BAD_REQUEST;
+    };
   }
 
   private Response errorPage(String message) {

@@ -1,0 +1,557 @@
+{
+  "test": "SsoCookieIT.theFetchFormRefusesAnotherOriginAndAUsedCodeWithErrorsOnlyTheAppCanRead",
+  "recorded_at": "2026-12-04T00:00:34.071521Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:62968",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "UbmbaB0VjKDFaqbu_o-wCQv6Z0SF2an6Dqk9LLae6Fc",
+          "code_challenge_method": "S256"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..7DH-Kai_hsGwLJOU.JlUnW92N8x2O8UV6lE-JfLtxhajAqi6Q2Bzms3zT7p5ptbd-6c4jE6xIMBWwlAwzIlKGlFiZQ1HWcNCEyyYlVCG2vWxl0ZHK3QDzA5eHKzsf4dsllvfO02XP1XmQZeZiBG859o9_KllD7tCytiUn6D4oAtcsHkoPyfcSvS_E_GfdDsIOjlTGy5qyDs-8JeJrijuaSilHYhpubB6tLbRZG9lndM0xwkc9R3N5uvv4dFwdnZEM5nFLgHEM1SllgAhUY-TJ5K6rkAzw.-v_e4yC4kTQm6BNPHMF-yg",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "387bd361-906e-4fe5-ba5f-249213536772",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo Web App (SSO cookie)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..7DH-Kai_hsGwLJOU.JlUnW92N8x2O8UV6lE-JfLtxhajAqi6Q2Bzms3zT7p5ptbd-6c4jE6xIMBWwlAwzIlKGlFiZQ1HWcNCEyyYlVCG2vWxl0ZHK3QDzA5eHKzsf4dsllvfO02XP1XmQZeZiBG859o9_KllD7tCytiUn6D4oAtcsHkoPyfcSvS_E_GfdDsIOjlTGy5qyDs-8JeJrijuaSilHYhpubB6tLbRZG9lndM0xwkc9R3N5uvv4dFwdnZEM5nFLgHEM1SllgAhUY-TJ5K6rkAzw.-v_e4yC4kTQm6BNPHMF-yg",
+          "challenge_type": "username",
+          "challenge_id": "387bd361-906e-4fe5-ba5f-249213536772",
+          "username": "sso-ivan"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..DsuAPk4b7bCjLC9f.LPxm6Y2DcF1GVog7y8WIT4WqdY8nxPqBhYJKzaIRT7sXYMqisptZbn8lAB-c8Wpx9bXqro6ecO4GbsN-UVTwlzO-mMW7eNAhXjdqQcgMPljw1i5YSdYmXHRuAe5FT7aI6hEPIbwZHzZzoThxlbR5GI4jAMzU5EBH3C-PiiEmSX694j_yamhQflQVRSFf07Nkx_bauWHyVPVKoSqWqZ3rVrjvRLSz9O3u6MMw2SywuTIApmXxl4YuPace5xhvcHPLU8NJslqIdiEl.gkyJy8KtIEdFUDgFqBouKw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "6af8f8e7-f657-4fba-9d6b-1278a0a3131c",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "sso-ivan",
+            "display_name": "Ivan Example",
+            "client_name": "Demo Web App (SSO cookie)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..DsuAPk4b7bCjLC9f.LPxm6Y2DcF1GVog7y8WIT4WqdY8nxPqBhYJKzaIRT7sXYMqisptZbn8lAB-c8Wpx9bXqro6ecO4GbsN-UVTwlzO-mMW7eNAhXjdqQcgMPljw1i5YSdYmXHRuAe5FT7aI6hEPIbwZHzZzoThxlbR5GI4jAMzU5EBH3C-PiiEmSX694j_yamhQflQVRSFf07Nkx_bauWHyVPVKoSqWqZ3rVrjvRLSz9O3u6MMw2SywuTIApmXxl4YuPace5xhvcHPLU8NJslqIdiEl.gkyJy8KtIEdFUDgFqBouKw",
+          "challenge_type": "password",
+          "challenge_id": "6af8f8e7-f657-4fba-9d6b-1278a0a3131c",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "a825dc05-ca7f-e4f3-cb0c-69e689c00c23.ok-YECzBHt0W1rfidqs5FXG1.061c4196-1bc0-495e-9839-debfcb388b12",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..V0oP_nr-dWTaJQvW.jRU7TskP8uRpkLwzYdRGQcKKd0X6nuwizoLOzoVTuAv5qx2HPPWYuz2qY8IEvNYlfEINxpvT8Q4kpyuT3G5A7_dH6QRmpEEtnAnlTzEi9AwJHpx-Y2b4S9UQ-rCQyBaK2f-0fakCqTKfNelxdiA4rWuI6KCft2KFt5zLJcifjlFBXFSvFkH5RuH2V4tXSOMDrnxKQs2EOVF0l1VtPD93NA1UXNOpLKmWxfo80mpMD5m0tcTrRxrplblDdsI7X_QqAXYz.9x0LE1RGAPmb42RH9dpeWg"
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-web-sso",
+          "code": "a825dc05-ca7f-e4f3-cb0c-69e689c00c23.ok-YECzBHt0W1rfidqs5FXG1.061c4196-1bc0-495e-9839-debfcb388b12",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJoYVZ0Z0VHMVFkR19uakFrenNrN283RnZKLTVfTGVWRXpSdEFDcVVCWk9JIn0.eyJleHAiOjE3OTYzNDI3MzMsImlhdCI6MTc5NjM0MjQzMywiYXV0aF90aW1lIjoxNzk2MzQyNDMzLCJqdGkiOiJvbnJ0YWM6NzhmZmRiNTktMzE1OS1kZDZkLWFhMjItMjE5NmZiOTQ2ZDFlIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo2Mjk2OC9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiI3ZGI1NmQ2NS1iNGYzLTQ4MjEtOGNjYS00MzMxYjU5NTUxMDgiLCJ0eXAiOiJEUG9QIiwiYXpwIjoiZGVtby13ZWItc3NvIiwic2lkIjoib2stWUVDekJIdDBXMXJmaWRxczVGWEcxIiwiYWNyIjoiMSIsImFsbG93ZWQtb3JpZ2lucyI6WyJodHRwOi8vbG9jYWxob3N0OjUxNzMiXSwicmVhbG1fYWNjZXNzIjp7InJvbGVzIjpbIm9mZmxpbmVfYWNjZXNzIiwidW1hX2F1dGhvcml6YXRpb24iLCJkZWZhdWx0LXJvbGVzLWRlbW8iXX0sInJlc291cmNlX2FjY2VzcyI6eyJhY2NvdW50Ijp7InJvbGVzIjpbIm1hbmFnZS1hY2NvdW50IiwibWFuYWdlLWFjY291bnQtbGlua3MiLCJ2aWV3LXByb2ZpbGUiXX19LCJjbmYiOnsiamt0IjoiWG1xZHZlQ0wtZVEzeEFqbmQ3Y2Zmb3ctQ1VzTXRSWEFzNXQ5V2RBWndiOCIsImtjLWprdC10eXBlIjoiRFBvUCJ9LCJzY29wZSI6Im9wZW5pZCBlbWFpbCBwcm9maWxlIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJJdmFuIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJzc28taXZhbiIsImdpdmVuX25hbWUiOiJJdmFuIiwiZmFtaWx5X25hbWUiOiJFeGFtcGxlIiwiZW1haWwiOiJzc28taXZhbkBleGFtcGxlLmNvbSJ9.JTzph2Gx0Ure-EPcRSLi-kM2bD_RiB1ECPx0-tfG4coLIFoMii3DsjCZag9RUNwPQAd96CV-j5FjMOHRtIw4XqchyfyBJl3zWPKlxKXSDkHx93YoaRRHK77LtatWL5YP5XAKZN9n9imGvMFu8gz9ihbSgeYlIK31i8gPJbruP66UhEReUGLbRSZfvTJvm-TvuXkxB02uawns38CmkE8NwGqZa3CIey_3edX038FrK9Ga4SIuKyEkAfADXy39L8I-IMeUWCl7pasgaW1-NsSlWZQQCSrTxbkhbeDqwNEvRJ91LEIWt1daBx-lFqKzOb_yLP0RGUekl9x_3zEQPh1dEA",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJjZDdkOTg3Mi0yZWRmLTQyYzEtYmJhZi00ZGRjYTcwODI5NDUifQ.eyJleHAiOjE3OTYzNDQyMzMsImlhdCI6MTc5NjM0MjQzMywianRpIjoiZDM0M2FlM2MtY2M5MC05NTg3LTk2NjEtNDg5YTIwNDA1NTQ4IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo2Mjk2OC9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjI5NjgvcmVhbG1zL2RlbW8iLCJzdWIiOiI3ZGI1NmQ2NS1iNGYzLTQ4MjEtOGNjYS00MzMxYjU5NTUxMDgiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby13ZWItc3NvIiwic2lkIjoib2stWUVDekJIdDBXMXJmaWRxczVGWEcxIiwiY25mIjp7ImprdCI6IlhtcWR2ZUNMLWVRM3hBam5kN2NmZm93LUNVc010UlhBczV0OVdkQVp3YjgiLCJrYy1qa3QtdHlwZSI6IkRQb1AifSwic2NvcGUiOiJvcGVuaWQgcm9sZXMgYWNyIGJhc2ljIGVtYWlsIHdlYi1vcmlnaW5zIHByb2ZpbGUiLCJhdWRfeCI6ImFjY291bnQiLCJwcm92IjoiZGVmYXVsdCJ9.s4sc2-CXm8ubVhexkcz0yPqFGLYlfqbk1J1OhP_9jPD31m9dLqpqRo35cbeGQL7cwOpyVS9xUP-VrbL2E8wfxA",
+          "token_type": "DPoP",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJoYVZ0Z0VHMVFkR19uakFrenNrN283RnZKLTVfTGVWRXpSdEFDcVVCWk9JIn0.eyJleHAiOjE3OTYzNDI3MzMsImlhdCI6MTc5NjM0MjQzMywiYXV0aF90aW1lIjoxNzk2MzQyNDMzLCJqdGkiOiI3NmU2MTczZi0yM2Y0LThiOTUtNjViMC04ZmRmZjJhODYxZGIiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjYyOTY4L3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby13ZWItc3NvIiwic3ViIjoiN2RiNTZkNjUtYjRmMy00ODIxLThjY2EtNDMzMWI1OTU1MTA4IiwidHlwIjoiSUQiLCJhenAiOiJkZW1vLXdlYi1zc28iLCJzaWQiOiJvay1ZRUN6Qkh0MFcxcmZpZHFzNUZYRzEiLCJhdF9oYXNoIjoiX3pJWXF3c1gzN3pockZKSDN3YUFrdyIsImFjciI6IjEiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6Ikl2YW4gRXhhbXBsZSIsInByZWZlcnJlZF91c2VybmFtZSI6InNzby1pdmFuIiwiZ2l2ZW5fbmFtZSI6Ikl2YW4iLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6InNzby1pdmFuQGV4YW1wbGUuY29tIn0.UIX0kuto4scY3QsnYHorVSq2NyXS_9DygO9NnYt6clOYaqlG6G5VgwPEotOM5G-F4r43FT9doIroRNXSOJEtvmC5uxVtaGCjDsIYb98XkUSYrdX8sRRLWKvj_rCBJwUkwg_3Ov0yU8B5Hpik5qqvB3R6_eNcjuZtKKpCLzk67QvzAP05xQVWz8R0gwlOaelE_3CrFJNWu1A1Qgvglb87L1a10-MjyQDmNtJJVchlPoPkMtM6S7cHkwIaeP5Sia391nxPXILe-0fCT-tE1wIwfxd6PdrFPy8inT3PMYStfcrjScLqFkeJwjtzqtAVtds37-wXvh6mHNwbgoDa7rND8Q",
+          "not-before-policy": 0,
+          "session_state": "ok-YECzBHt0W1rfidqs5FXG1",
+          "scope": "openid email profile"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie/code",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..V0oP_nr-dWTaJQvW.jRU7TskP8uRpkLwzYdRGQcKKd0X6nuwizoLOzoVTuAv5qx2HPPWYuz2qY8IEvNYlfEINxpvT8Q4kpyuT3G5A7_dH6QRmpEEtnAnlTzEi9AwJHpx-Y2b4S9UQ-rCQyBaK2f-0fakCqTKfNelxdiA4rWuI6KCft2KFt5zLJcifjlFBXFSvFkH5RuH2V4tXSOMDrnxKQs2EOVF0l1VtPD93NA1UXNOpLKmWxfo80mpMD5m0tcTrRxrplblDdsI7X_QqAXYz.9x0LE1RGAPmb42RH9dpeWg",
+          "code_challenge": "a_YOZFAdpxqJS_FimfnRECHNoQf2ZdFUxA3G91TxOeQ",
+          "code_challenge_method": "S256"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "expires_in": 60,
+          "cookie_endpoint": "http://localhost:62968/realms/demo/native-auth/sso-cookie",
+          "redirect_uri": "http://localhost:5173/callback.html"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "the request did not come from the application's origin",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "the request did not come from the application's origin",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 8,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "the request did not come from the application's origin",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "the request did not come from the application's origin",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 10,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_grant",
+          "error_description": "code_verifier does not match",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "9d4dff4c-dc5c-4ac5-0f40-c7871295f880",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_grant",
+          "error_description": "sso_code is unknown, expired or already used",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 12,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie/code",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "DPoP": "***"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNmZiMWIxOTktNzk0ZC00NTc5LWE3YjYtZGQ5YzhhZjkyZGVjIn0..V0oP_nr-dWTaJQvW.jRU7TskP8uRpkLwzYdRGQcKKd0X6nuwizoLOzoVTuAv5qx2HPPWYuz2qY8IEvNYlfEINxpvT8Q4kpyuT3G5A7_dH6QRmpEEtnAnlTzEi9AwJHpx-Y2b4S9UQ-rCQyBaK2f-0fakCqTKfNelxdiA4rWuI6KCft2KFt5zLJcifjlFBXFSvFkH5RuH2V4tXSOMDrnxKQs2EOVF0l1VtPD93NA1UXNOpLKmWxfo80mpMD5m0tcTrRxrplblDdsI7X_QqAXYz.9x0LE1RGAPmb42RH9dpeWg",
+          "code_challenge": "ErnPX-fujNSAB_8fVVeoHaAyK0txvEpdyTolSx4uvz4",
+          "code_challenge_method": "S256"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "sso_code": "a5f4ab93-3cc9-4598-51b4-d60f4424dde6",
+          "expires_in": 60,
+          "cookie_endpoint": "http://localhost:62968/realms/demo/native-auth/sso-cookie",
+          "redirect_uri": "http://localhost:5173/callback.html"
+        }
+      }
+    },
+    {
+      "seq": 13,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "a5f4ab93-3cc9-4598-51b4-d60f4424dde6",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "sso_cookie": "set"
+        }
+      }
+    },
+    {
+      "seq": 14,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "a5f4ab93-3cc9-4598-51b4-d60f4424dde6",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_grant",
+          "error_description": "sso_code is unknown, expired or already used",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 15,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web-sso",
+          "sso_code": "x",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/other.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_request",
+          "error_description": "redirect_uri is not the client's web fallback redirect URI",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 16,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/sso-cookie",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-web",
+          "sso_code": "x",
+          "code_verifier": "***",
+          "redirect_uri": "http://localhost:5173/callback.html",
+          "response_mode": "json"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "unauthorized_client",
+          "error_description": "native-auth.web-sso-cookie is not enabled for this client",
+          "protocol_version": "1"
+        }
+      }
+    }
+  ]
+}

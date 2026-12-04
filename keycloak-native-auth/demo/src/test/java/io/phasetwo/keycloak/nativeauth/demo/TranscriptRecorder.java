@@ -147,7 +147,8 @@ public final class TranscriptRecorder implements Filter, BeforeEachCallback, Aft
     Response response = ctx.next(requestSpec, responseSpec);
     Scenario scenario = CURRENT.get();
     String path = URI.create(requestSpec.getURI()).getRawPath();
-    if (scenario != null && isRecordable(path)) {
+    // CORS preflights are the browser's, not the SDK's: never part of the contract.
+    if (scenario != null && isRecordable(path) && !"OPTIONS".equalsIgnoreCase(requestSpec.getMethod())) {
       Map<String, Object> exchange = new LinkedHashMap<>();
       exchange.put("seq", scenario.exchanges.size() + 1);
       exchange.put("request", request(requestSpec, path));

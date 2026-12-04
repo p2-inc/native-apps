@@ -115,6 +115,16 @@ public final class Protocol {
   /** Query parameter on the return to the app: {@code set} once the cookie is set. */
   public static final String SSO_COOKIE = "sso_cookie";
   public static final String SSO_COOKIE_SET = "set";
+  /**
+   * {@code response_mode=json} on the cookie request: the credentialed {@code fetch} form (spec/22
+   * §6.3), answered with JSON and credentialed CORS instead of a {@code 303}.
+   */
+  public static final String RESPONSE_MODE = "response_mode";
+  public static final String RESPONSE_MODE_JSON = "json";
+  /** The user session id ({@code sid} of the app's ID token) the status check compares the browser's cookie with. */
+  public static final String SID = "sid";
+  /** The status check's answer: whether the browser's Keycloak cookie belongs to that user session. */
+  public static final String ACTIVE = "active";
 
   // ---- error codes (spec/03 §3) ----
   public static final String ERR_INSUFFICIENT_AUTHORIZATION = "insufficient_authorization";

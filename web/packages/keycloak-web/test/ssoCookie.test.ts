@@ -5,16 +5,19 @@
  * them); `ssoCookie.dom.test.ts` checks the form the SDK posts.
  */
 import { describe, expect, it } from 'vitest';
-import { NativeAuthErrorCode, PopupPresenter, accessTokenClaims, parseSsoCookieCallback } from '../src';
+import { FetchTransport, NativeAuthErrorCode, PopupPresenter, accessTokenClaims, decodeForm, parseSsoCookieCallback, type SsoCookieResult } from '../src';
 import { authorized, expectError, exchange, loadTranscript, replay, usernamePassword } from './support';
 
 const CLIENT = 'demo-web-sso';
 const CALLBACK = 'http://localhost:5173/callback.html';
 const PARAMETERS = { scope: 'openid profile' };
+const IVAN = ['sso-ivan', 'ivan-password'] as const;
 const SIGN_IN = 'SsoCookieIT.aSignedInWebAppSetsTheBrowserSessionOfItsOwnUserSession';
 const SIGN_OUT = 'SsoCookieIT.signingOutEndsTheBrowserSessionToo';
 const SETTING_OFF = 'SsoCookieIT.theSettingIsOffByDefaultAndTheCodeNeedsTheSessionsKey';
 const FALLBACK = 'SsoCookieIT.theBrowserFallbackSkipsTheLoginOnceTheCookieIsSet';
+const FETCH_SET = 'SsoCookieIT.theFetchFormSetsTheCookieOfTheSameUserSessionWithoutANavigation';
+const FETCH_REFUSED = 'SsoCookieIT.theFetchFormRefusesAnotherOriginAndAUsedCodeWithErrorsOnlyTheAppCanRead';
 
 /** A popup that records what it was asked to do and answers with a scripted callback. */
 class ScriptedPopup extends PopupPresenter {
@@ -156,5 +159,82 @@ describe('SSO cookie session', () => {
     expect(failed.error?.code).toBe('invalid_grant');
     // An authorization response is not an SSO cookie return.
     expect(parseSsoCookieCallback(`${CALLBACK}?code=c&state=s3`)).toBeUndefined();
+  });
+});
+
+describe('SSO cookie session, fetch mode', () => {
+  async function signedIn(seqs: number[], name = FETCH_SET, user: readonly [string, string] = ['sso-hana', 'hana-password']) {
+    const results: SsoCookieResult[] = [];
+    const harness = replay([name], CLIENT, { seqs, configure: { ssoCookie: 'fetch', onSsoCookie: (r) => results.push(r) } });
+    const credentials = authorized(await usernamePassword(await harness.kc.authentication().startLogin(PARAMETERS), user[0], user[1])).credentials;
+    await harness.kc.credentialsManager().store(credentials);
+    return { ...harness, credentials, results };
+  }
+
+  it('posts the code with a credentialed fetch, then confirms with the status check', async () => {
+    // #5 is the status check before the cookie was set; the SDK asks only after (#8).
+    const { kc, transport, credentials, results } = await signedIn([1, 2, 3, 4, 6, 7, 8]);
+    const result = await kc.setSsoCookie();
+    expect(result).toEqual({ status: 'set', mode: 'fetch' });
+    expect(results).toEqual([result]);
+
+    const [mint, cookie, status] = transport.sent.slice(-3);
+    // The mint is a plain CORS request with the DPoP proof and no cookies.
+    expect(mint!.credentials).toBeUndefined();
+    expect(mint!.headers.DPoP).toBeDefined();
+    // The fetch form carries the browser's cookies, no DPoP proof (a simple request), and asks for JSON.
+    expect(cookie!.credentials).toBe('include');
+    expect(cookie!.headers.DPoP).toBeUndefined();
+    expect(cookie!.headers['Content-Type']).toBe('application/x-www-form-urlencoded; charset=UTF-8');
+    const fields = new Map(decodeForm(cookie!.body!));
+    expect(fields.get('response_mode')).toBe('json');
+    expect(fields.get('code_verifier')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(fields.has('state')).toBe(false);
+    // The status check asks about the app's own user session only.
+    expect(status!.credentials).toBe('include');
+    expect(new Map(decodeForm(status!.body!)).get('sid')).toBe(accessTokenClaims(credentials)?.sid);
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('reports cross_site_blocked when Keycloak set the cookie but the browser did not keep it', async () => {
+    // The status check answers false (#5): what a browser that blocks third-party cookies leads to.
+    const { kc, transport, results } = await signedIn([1, 2, 3, 4, 6, 7, 5]);
+    const result = await kc.setSsoCookie();
+    expect(result).toEqual({ status: 'refused', mode: 'fetch', reason: 'cross_site_blocked' });
+    expect(results).toEqual([result]);
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('reports Keycloak’s refusal with its error', async () => {
+    const denied = await signedIn([1, 2, 3, 4, 5, 6], FETCH_REFUSED, IVAN);
+    const r1 = await denied.kc.setSsoCookie();
+    expect(r1).toMatchObject({ status: 'refused', mode: 'fetch', reason: 'access_denied' });
+    expect(r1.status === 'refused' && r1.error?.statusCode).toBe(403);
+
+    const used = await signedIn([1, 2, 3, 4, 5, 11], FETCH_REFUSED, IVAN);
+    expect(await used.kc.setSsoCookie()).toMatchObject({ status: 'refused', reason: 'invalid_grant' });
+    expect(used.transport.remaining).toBe(0);
+  });
+
+  it('reports the client setting being off, and a signed-out user', async () => {
+    const results: SsoCookieResult[] = [];
+    const { kc } = replay([SETTING_OFF], 'demo-web', { seqs: [1, 2, 3, 4, 5], configure: { ssoCookie: 'fetch', onSsoCookie: (r) => results.push(r) } });
+    expect(await kc.setSsoCookie()).toMatchObject({ status: 'refused', reason: NativeAuthErrorCode.credentialsNotFound });
+    await kc.credentialsManager().store(
+      authorized(await usernamePassword(await kc.authentication().startLogin(PARAMETERS), 'sso-hana', 'hana-password')).credentials
+    );
+    expect(await kc.setSsoCookie()).toMatchObject({ status: 'refused', mode: 'fetch', reason: 'unauthorized_client' });
+    expect(results.map((r) => r.status)).toEqual(['refused', 'refused']);
+  });
+
+  it('FetchTransport sends cookies only when a request asks for them', async () => {
+    const seen: RequestInit[] = [];
+    const transport = new FetchTransport(1000, async (_url, init) => {
+      seen.push(init!);
+      return new Response('{}', { status: 200 });
+    });
+    await transport.send({ method: 'POST', url: 'https://auth.example.com/x', headers: {} });
+    await transport.send({ method: 'POST', url: 'https://auth.example.com/x', headers: {}, credentials: 'include' });
+    expect(seen.map((i) => i.credentials)).toEqual(['omit', 'include']);
   });
 });
