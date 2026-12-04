@@ -108,8 +108,10 @@ describe('organization_select', () => {
   it('switching revokes the token set the switch endpoint returns and keeps the client’s own', async () => {
     const t = loadTranscript('OrganizationIT.olgaSwitchesHerActiveOrganization');
     const revoked: HttpRequest[] = [];
+    const switches: string[] = [];
     const { kc, transport } = replay(['OrganizationIT.olgaSwitchesHerActiveOrganization'], ORG_CLIENT, {
       intercept: (r) => {
+        if (r.url.includes('/users/switch-organization')) switches.push(r.url);
         if (!r.url.endsWith('/protocol/openid-connect/revoke')) return undefined;
         revoked.push(r);
         return { status: 200, headers: {}, body: '' };
@@ -124,6 +126,10 @@ describe('organization_select', () => {
     const globex = (exchange(t, 7).request.json as { id: string }).id;
     await organizations.switchTo(globex);
 
+    // keycloak-orgs 0.203+ answers 204 to tokens=false; the recording is from an older version that
+    // still returned tokens, which the client revokes.
+    expect(switches).toHaveLength(1);
+    expect(new URL(switches[0]!).searchParams.get('tokens')).toBe('false');
     const issued = (exchange(t, 7).response.json as { refresh_token: string }).refresh_token;
     expect(revoked).toHaveLength(1);
     const fields = Object.fromEntries(decodeForm(revoked[0]!.body ?? ''));
