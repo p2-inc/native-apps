@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../answers.dart';
@@ -67,9 +69,9 @@ final class NativeLoginFinished extends NativeLoginPhase {
 final Set<ChallengeType> answerableChallengeTypes = Set.unmodifiable(ChallengeType.known.where((t) => t.isSupported));
 
 /// State behind `NativeLoginView`, the twin of the native UI layers' `NativeLoginModel`: drives the
-/// flow, picks the screen, runs the passkey, saved-password, push-enrollment and browser ceremonies,
-/// and offers to save a typed password. A [ChangeNotifier], so it is tested without widgets and can
-/// drive an app's own screens.
+/// flow, picks the screen, runs the passkey, saved-password, push-enrollment, captcha and browser
+/// ceremonies, and offers to save a typed password. A [ChangeNotifier], so it is tested without
+/// widgets and can drive an app's own screens.
 class NativeLoginController extends ChangeNotifier {
   NativeLoginController({
     required this.kc,
@@ -105,6 +107,15 @@ class NativeLoginController extends ChangeNotifier {
 
   int _inFlight = 0;
   bool get isSubmitting => _inFlight > 0;
+
+  /// `true` while a `captcha` puzzle is being solved (spec/03 §4.22): the screen shows a short
+  /// "Verifying…" status; the answer is submitted as soon as the number is found.
+  bool get isVerifying => _verifying;
+  bool _verifying = false;
+
+  /// The running captcha solve, so the next one waits for it to settle (a re-solve stops and restarts).
+  Future<void>? _captchaRun;
+  int _captchaGeneration = 0;
 
   /// A user-facing error not attached to a challenge (network, passkey or browser failure…).
   String? _message;
@@ -150,6 +161,51 @@ class NativeLoginController extends ChangeNotifier {
     return flow.enrollPush(challenge, deviceLabel: deviceLabel, registration: registration);
   });
 
+  /// Solves a `captcha` challenge's puzzle in the native SDK and submits it (spec/03 §4.22), with
+  /// [isVerifying] on meanwhile. The default `CaptchaScreen` calls it when it appears and for every new
+  /// set (the fresh puzzle after `invalid_captcha`, `expired` or `missing_credential`), and from "Try
+  /// again" after `captcha_failed`, which stays on the screen. [cancelCaptcha] (the screen going away)
+  /// stops the native search without an error; `slow_down`, `access_denied` and `server_error` end
+  /// the flow. One solve runs at a time: a new one waits for the one it replaces to settle.
+  Future<void> solveCaptcha(CaptchaChallenge challenge) {
+    if (_done) return Future.value();
+    final previous = _captchaRun;
+    final generation = ++_captchaGeneration;
+    _verifying = true;
+    Future<void> run() async {
+      if (previous != null) {
+        await flow.cancelCaptcha();
+        await previous;
+      }
+      if (generation != _captchaGeneration) return;
+      if (_done) {
+        _verifying = false;
+        return;
+      }
+      try {
+        await _perform(() => flow.solveCaptcha(challenge), dismissed: () => generation != _captchaGeneration);
+      } finally {
+        if (generation == _captchaGeneration) {
+          _verifying = false;
+          _notify();
+        }
+      }
+    }
+
+    final current = run();
+    _captchaRun = current;
+    return current;
+  }
+
+  /// Stops the running [solveCaptcha]; it ends without an error and the set stays. Does not notify
+  /// listeners, so a screen can call it while it is disposed.
+  void cancelCaptcha() {
+    if (_captchaRun == null) return;
+    _captchaGeneration += 1;
+    _verifying = false;
+    unawaited(flow.cancelCaptcha().catchError((Object _) {}));
+  }
+
   /// Shows the saved-password sheet. On the `username` step the picked username is answered and its
   /// password kept for the `password` challenge that follows; on the `password` step the password is
   /// answered directly. A picked password is saved already, so it is not offered again.
@@ -180,6 +236,9 @@ class NativeLoginController extends ChangeNotifier {
   Future<void> cancel() async {
     if (_done) return;
     _done = true;
+    // flow.cancel stops the native search; its flow_state is not a failure.
+    _captchaGeneration += 1;
+    _verifying = false;
     try {
       await flow.cancel();
     } on NativeAuthException {
@@ -196,15 +255,18 @@ class NativeLoginController extends ChangeNotifier {
     if (username != null) _typedPassword = SavedPassword(username, password);
   }
 
-  Future<void> _perform(Future<FlowStep> Function() body) async {
+  /// Runs [body] and applies its step; an error is ignored when [dismissed] says the caller gave up.
+  Future<void> _perform(Future<FlowStep> Function() body, {bool Function()? dismissed}) async {
     if (_done) return;
     _inFlight += 1;
     _message = null;
     _notify();
     try {
+      // A step is applied even when the caller gave up: the server has moved on.
       await _apply(await body());
     } on NativeAuthException catch (e) {
       _pendingSavedPassword = null;
+      if (dismissed?.call() ?? false) return;
       switch (e.code) {
         // Not a flow failure: the set stays, the user may pick another way.
         case NativeAuthErrorCode.webFallbackCancelled || NativeAuthErrorCode.passkeyCancelled || NativeAuthErrorCode.savedPasswordCancelled:
@@ -216,7 +278,9 @@ class NativeLoginController extends ChangeNotifier {
             NativeAuthErrorCode.rpIdMismatch ||
             NativeAuthErrorCode.savedPasswordUnavailable ||
             NativeAuthErrorCode.dpopKeyError ||
-            NativeAuthErrorCode.unsupportedChallenge:
+            NativeAuthErrorCode.unsupportedChallenge ||
+            // spec/03 §4.22: this device could not solve the puzzle; the screen offers "Try again".
+            NativeAuthErrorCode.captchaFailed:
           _message = e.description ?? e.code;
         default:
           // Terminal (invalid_session, access_denied, …): the flow is over.

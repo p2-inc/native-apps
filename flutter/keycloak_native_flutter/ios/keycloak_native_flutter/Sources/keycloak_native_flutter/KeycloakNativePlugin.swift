@@ -25,6 +25,12 @@ public final class KeycloakNativePlugin: NSObject, FlutterPlugin, KeycloakNative
     let flow: NativeLoginFlow
     var redirect: RedirectToWebRequest?
     var handles: Set<String> = []
+    /// The running `respondWithCaptcha` (its solve id and task), stopped by `cancelCaptcha`, `cancel`
+    /// and `disposeFlow`. Guarded by the plugin's lock.
+    var captcha: (solveId: String, task: Task<FlowStepMessage, Error>)?
+    /// Solves `cancelCaptcha` reached before they started: Pigeon runs `respondWithCaptcha` in a task,
+    /// after the synchronous `cancelCaptcha` that may follow it. Guarded by the plugin's lock.
+    var cancelledSolves: Set<String> = []
 
     init(instance: KeycloakNative, flow: NativeLoginFlow) {
       self.instance = instance
@@ -110,15 +116,17 @@ public final class KeycloakNativePlugin: NSObject, FlutterPlugin, KeycloakNative
 
   func cancel(flow: String) async throws {
     let record = lock.withLock { flows[flow] }
+    if let record { stopCaptcha(record, solveId: nil) }
     await record?.flow.cancel()
   }
 
   func disposeFlow(flow: String) throws {
-    lock.withLock {
-      if let record = flows.removeValue(forKey: flow) {
-        for handle in record.handles { pendingCredentials.removeValue(forKey: handle) }
-      }
+    let record: FlowRecord? = lock.withLock {
+      guard let record = flows.removeValue(forKey: flow) else { return nil }
+      for handle in record.handles { pendingCredentials.removeValue(forKey: handle) }
+      return record
     }
+    if let record { stopCaptcha(record, solveId: nil) }
   }
 
   func completeWebFallback(flow: String) async throws -> CredentialsMessage {
@@ -230,6 +238,63 @@ public final class KeycloakNativePlugin: NSObject, FlutterPlugin, KeycloakNative
       if !(step.challenges ?? []).contains(where: { $0.type == .pushEnrollment && $0.error != nil }) { try push.commit(prepared) }
       return await message(step, record)
     }
+  }
+
+  /// Solves the pending `captcha` puzzle with the SDK's `LoginFlow.solveCaptcha` (`Altcha.solve` in a
+  /// detached task, spec/03 §4.22) and answers it. The solve runs in a task of its own, registered for
+  /// the flow under the lock, so `cancelCaptcha`, `cancel` and `disposeFlow` stop the search; the call
+  /// then fails with `flow_state` and nothing is sent. `captcha_failed`, `slow_down`, `access_denied`
+  /// and `server_error` fail with their codes.
+  func respondWithCaptcha(flow: String, challengeId: String, solveId: String) async throws -> FlowStepMessage {
+    let record = try bridged { try self.flow(flow) }
+    let (task, previous): (Task<FlowStepMessage, Error>?, Task<FlowStepMessage, Error>?) = lock.withLock {
+      if record.cancelledSolves.remove(solveId) != nil { return (nil, nil) }
+      let task = Task<FlowStepMessage, Error> {
+        try await bridgedAsync {
+          let challenge = try await self.pending(record, challengeId, .captcha)
+          let step: FlowStep
+          do {
+            step = try await record.flow.solveCaptcha(challenge)
+          } catch {
+            if Task.isCancelled || error is CancellationError { throw Self.captchaCancelled }
+            throw error
+          }
+          return await self.message(step, record)
+        }
+      }
+      let previous = record.captcha?.task
+      record.captcha = (solveId, task)
+      return (task, previous)
+    }
+    previous?.cancel()
+    guard let task else { throw Self.captchaCancelled.pigeonError }
+    defer { lock.withLock { if record.captcha?.solveId == solveId { record.captcha = nil } } }
+    do {
+      return try await task.value
+    } catch is CancellationError {
+      throw Self.captchaCancelled.pigeonError
+    }
+  }
+
+  func cancelCaptcha(flow: String, solveId: String) throws {
+    guard let record = lock.withLock({ flows[flow] }) else { return }
+    stopCaptcha(record, solveId: solveId)
+  }
+
+  private static var captchaCancelled: NativeAuthError { NativeAuthError(code: NativeAuthError.Code.flowState, description: "Cancelled") }
+
+  /// Cancels the flow's running solve ([solveId], or any when nil); a [solveId] that has not started
+  /// yet is remembered, so it fails as soon as it starts.
+  private func stopCaptcha(_ record: FlowRecord, solveId: String?) {
+    let task: Task<FlowStepMessage, Error>? = lock.withLock {
+      if let running = record.captcha, solveId == nil || running.solveId == solveId {
+        record.captcha = nil
+        return running.task
+      }
+      if let solveId { record.cancelledSolves.insert(solveId) }
+      return nil
+    }
+    task?.cancel()
   }
 
   // MARK: - Passkeys and passwords outside a flow

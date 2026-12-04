@@ -48,11 +48,17 @@ void main() {
       });
     });
 
-    test('captcha is modeled but not supported yet, and answers with payload', () {
+    test('captcha is supported, solvable for ALTCHA only, and answers with payload', () {
       final challenge = challengeFromMessage(
         _message('captcha', '{"vendor":"altcha","algorithm":"SHA-512","challenge":"ab","salt":"s?max=1000&","maxnumber":1000,"signature":"sig"}'),
       ) as CaptchaChallenge;
-      expect(challenge.type.isSupported, isFalse);
+      expect(challenge.type.isSupported, isTrue);
+      expect(challenge.isSolvable, isTrue);
+      CaptchaChallenge other(String params) => challengeFromMessage(_message('captcha', params)) as CaptchaChallenge;
+      expect(other('{"vendor":"hcaptcha","sitekey":"k"}').isSolvable, isFalse);
+      expect(other('{"vendor":"altcha","algorithm":"SHA-1","challenge":"ab","salt":"s&","maxnumber":1,"signature":"sig"}').isSolvable, isFalse);
+      expect(other('{"algorithm":"SHA-256","challenge":"ab","salt":"s&","maxnumber":1,"signature":"sig"}').isSolvable, isTrue);
+      expect(other('{"vendor":"altcha","algorithm":"SHA-256","challenge":"ab","salt":"s&","signature":"sig"}').isSolvable, isFalse);
       expect([challenge.vendor, challenge.algorithm, challenge.challenge, challenge.salt, challenge.maxNumber, challenge.signature],
           ['altcha', 'SHA-512', 'ab', 's?max=1000&', 1000, 'sig']);
       final answer = ChallengeAnswer.captcha('eyJ9') as CustomAnswer;

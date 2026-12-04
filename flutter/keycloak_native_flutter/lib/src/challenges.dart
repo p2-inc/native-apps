@@ -42,8 +42,7 @@ final class ChallengeType {
 
   // Captcha extension (spec/03 §4.22): an ALTCHA proof of work before the username step. Servers
   // advertise it only when native-auth-captcha and keycloak-bot-protection are installed and the
-  // realm's vendor is altcha. Modeled so apps can read it; this version does not solve it yet (see
-  // [isSupported]).
+  // realm's vendor is altcha. Solved natively with `NativeLoginFlow.solveCaptcha`.
   static const captcha = ChallengeType._('captcha');
 
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
@@ -64,7 +63,7 @@ final class ChallengeType {
   /// Whether the native SDKs have an answer for the type (their `isSupported`). `select` is specified
   /// (spec/03 §4.9) but no server-side authenticator emits it yet; `registration` has no Flutter answer
   /// yet.
-  bool get isSupported => isKnown && this != select && this != registration && this != captcha;
+  bool get isSupported => isKnown && this != select && this != registration;
 
   /// A required action served in-band (spec/03 §4.11): the single entry of its set, whose `id` is
   /// the native required action's provider id.
@@ -498,11 +497,23 @@ final class MagicLinkChallenge extends Challenge {
 }
 
 /// spec/03 §4.22: an ALTCHA proof of work before the username step (captcha extension): find the
-/// number `n` in `[0, maxNumber]` with `hex(hash(salt + n)) == challenge`, then answer with
-/// `ChallengeAnswer.captcha(payload)`, ALTCHA's `base64({"algorithm","challenge","number","salt",
-/// "signature"})`. Modeled only: this version does not solve it ([ChallengeType.isSupported] is false).
+/// number `n` in `[0, maxNumber]` with `hex(hash(salt + n)) == challenge`, then answer with ALTCHA's
+/// `base64({"algorithm","challenge","number","salt","signature"})`. `NativeLoginFlow.solveCaptcha`
+/// does both in the native SDK, off the UI thread; `ChallengeAnswer.captcha(payload)` sends a payload
+/// solved elsewhere.
 final class CaptchaChallenge extends Challenge {
   CaptchaChallenge(super.descriptor);
+
+  /// Whether this version can solve the puzzle: the vendor is `altcha`, the algorithm `SHA-512` or
+  /// `SHA-256`, and the params are complete. Otherwise `solveCaptcha` fails with `captcha_failed`
+  /// and the default screen asks to update the app.
+  bool get isSolvable =>
+      vendor == 'altcha' &&
+      (algorithm == 'SHA-512' || algorithm == 'SHA-256') &&
+      challenge != null &&
+      salt != null &&
+      signature != null &&
+      (maxNumber ?? -1) >= 0;
 
   /// The vendor; `altcha` is the only one served.
   String get vendor => _string(params['vendor']) ?? 'altcha';

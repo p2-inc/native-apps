@@ -143,6 +143,11 @@ class NativeLoginStrings {
   String sendAnotherLinkIn(int seconds) => 'Send another link in $seconds s';
   String get magicLinkExpired => 'The link expired. Send a new one.';
   String get magicLinkTooSoon => 'Wait a moment before asking for another link.';
+  String get captchaTitle => 'Security check';
+  String get captchaVerifying => 'Verifying you’re not a bot…';
+  String get captchaFailedRetrying => 'The check did not pass. Trying again…';
+  String get captchaExpiredRetrying => 'The check expired. Trying again…';
+  String get tryAgain => 'Try again';
 
   /// The label of an alternative in the "Try another way" list.
   String chooserTitle(String type, {String? otpChannel}) => switch (type) {
@@ -433,6 +438,16 @@ class NativeLoginStringsDe extends NativeLoginStrings {
   String get magicLinkExpired => 'Der Link ist abgelaufen. Fordern Sie einen neuen an.';
   @override
   String get magicLinkTooSoon => 'Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.';
+  @override
+  String get captchaTitle => 'Sicherheitsprüfung';
+  @override
+  String get captchaVerifying => 'Wir prüfen, dass Sie kein Bot sind …';
+  @override
+  String get captchaFailedRetrying => 'Die Prüfung ist fehlgeschlagen. Neuer Versuch …';
+  @override
+  String get captchaExpiredRetrying => 'Die Prüfung ist abgelaufen. Neuer Versuch …';
+  @override
+  String get tryAgain => 'Erneut versuchen';
 
   @override
   List<String> passwordPolicyHints(Map<String, Object?> policy) => [

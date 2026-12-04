@@ -1350,6 +1350,13 @@ protocol KeycloakNativeHostApi {
   /// Enrolls this device for push from the pending `push_enrollment` challenge, answers it and keeps
   /// the enrollment once the server accepted it.
   func enrollPush(flow: String, challengeId: String, deviceLabel: String, pushProviderType: String, pushProviderId: String?) async throws -> FlowStepMessage
+  /// Solves the pending `captcha` challenge's ALTCHA puzzle with the native SDK's
+  /// `LoginFlow.solveCaptcha` (off the main thread) and answers it (spec/03 §4.22). [solveId] names
+  /// this solve for `cancelCaptcha`; a solve that was cancelled, also before it started, fails with
+  /// `flow_state` and sends nothing.
+  func respondWithCaptcha(flow: String, challengeId: String, solveId: String) async throws -> FlowStepMessage
+  /// Stops the solve [solveId] of `respondWithCaptcha`, running or not started yet.
+  func cancelCaptcha(flow: String, solveId: String) throws
   /// Registers a new passkey for the signed-in user (spec/03 §6) with the stored credentials.
   func registerNewPasskey(instance: String, label: String?) async throws -> RegisteredPasskeyMessage
   /// The system sheet of saved passwords.
@@ -1764,6 +1771,46 @@ class KeycloakNativeHostApiSetup {
       }
     } else {
       enrollPushChannel.setMessageHandler(nil)
+    }
+    /// Solves the pending `captcha` challenge's ALTCHA puzzle with the native SDK's
+    /// `LoginFlow.solveCaptcha` (off the main thread) and answers it (spec/03 §4.22). [solveId] names
+    /// this solve for `cancelCaptcha`; a solve that was cancelled, also before it started, fails with
+    /// `flow_state` and sends nothing.
+    let respondWithCaptchaChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.respondWithCaptcha\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      respondWithCaptchaChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let flowArg = args[0] as! String
+        let challengeIdArg = args[1] as! String
+        let solveIdArg = args[2] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.respondWithCaptcha(flow: flowArg, challengeId: challengeIdArg, solveId: solveIdArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      respondWithCaptchaChannel.setMessageHandler(nil)
+    }
+    /// Stops the solve [solveId] of `respondWithCaptcha`, running or not started yet.
+    let cancelCaptchaChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.cancelCaptcha\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      cancelCaptchaChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let flowArg = args[0] as! String
+        let solveIdArg = args[1] as! String
+        do {
+          try api.cancelCaptcha(flow: flowArg, solveId: solveIdArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      cancelCaptchaChannel.setMessageHandler(nil)
     }
     /// Registers a new passkey for the signed-in user (spec/03 §6) with the stored credentials.
     let registerNewPasskeyChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.registerNewPasskey\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)

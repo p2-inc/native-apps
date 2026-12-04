@@ -183,16 +183,61 @@ final class NativeLoginFlow {
     PushProviderRegistration registration = PushProviderRegistration.none,
   }) => _step(() => _api.enrollPush(handle, challenge.id, deviceLabel, registration.type, registration.id));
 
-  /// `action=cancel`: the server invalidates the session. Safe to call at any point.
+  int _captchaSolves = 0;
+  String? _captchaSolve;
+
+  /// Solves a `captcha` challenge's ALTCHA puzzle in the native SDK, off the UI thread, and answers it
+  /// (spec/03 §4.22). Returns the next step: normally the username step; after a refused answer
+  /// (`invalid_captcha`, `expired`, `missing_credential`) the set again with a fresh puzzle, which is
+  /// solved the same way. The server caps the puzzles of one login (`access_denied`) and per address
+  /// (`slow_down` with `retryAfter`); both end the flow and are thrown, like `server_error`.
+  ///
+  /// Throws `captcha_failed` when this version cannot solve the puzzle (see
+  /// [CaptchaChallenge.isSolvable]); nothing is sent and the set stays. [cancelCaptcha], [cancel] and
+  /// [dispose] stop the search: the call then fails with `flow_state` and nothing is sent. A new
+  /// solve stops the one still running.
+  Future<FlowStep> solveCaptcha(CaptchaChallenge challenge) async {
+    if (!challenge.isSolvable) {
+      throw NativeAuthException(
+        NativeAuthErrorCode.captchaFailed,
+        description: "The captcha vendor '${challenge.vendor}' or its puzzle is not supported by this SDK version",
+      );
+    }
+    final solveId = '${++_captchaSolves}';
+    final previous = _captchaSolve;
+    _captchaSolve = solveId;
+    if (previous != null && !_disposed) await bridged(() => _api.cancelCaptcha(handle, previous));
+    try {
+      return await _step(() => _api.respondWithCaptcha(handle, challenge.id, solveId));
+    } finally {
+      if (_captchaSolve == solveId) _captchaSolve = null;
+    }
+  }
+
+  /// Stops the running [solveCaptcha], which then fails with `flow_state` without sending anything;
+  /// the challenge set stays. Does nothing when no solve is running.
+  Future<void> cancelCaptcha() async {
+    final solveId = _captchaSolve;
+    _captchaSolve = null;
+    if (solveId == null || _disposed) return;
+    await bridged(() => _api.cancelCaptcha(handle, solveId));
+  }
+
+  /// `action=cancel`: the server invalidates the session. Safe to call at any point; stops a running
+  /// [solveCaptcha].
   Future<void> cancel() async {
     _pending = const [];
     if (_disposed) return;
+    await cancelCaptcha();
     await bridged(() => _api.cancel(handle));
   }
 
-  /// Releases the native flow and any credentials it produced that were not stored.
+  /// Releases the native flow and any credentials it produced that were not stored; stops a running
+  /// [solveCaptcha].
   Future<void> dispose() async {
     if (_disposed) return;
+    // The native flow stops its solve when disposed; one that has not started finds no flow.
+    _captchaSolve = null;
     _disposed = true;
     await bridged(() => _api.disposeFlow(handle));
   }

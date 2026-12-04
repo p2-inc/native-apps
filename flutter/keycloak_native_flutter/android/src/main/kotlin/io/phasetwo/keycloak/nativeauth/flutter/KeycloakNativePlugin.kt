@@ -19,6 +19,7 @@ import io.phasetwo.keycloak.nativeauth.sdk.challenge.FormField
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.LoginParameters
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.NativeLoginFlow
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.RedirectToWebRequest
+import io.phasetwo.keycloak.nativeauth.sdk.challenge.solveCaptcha
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.DPoPMode
 import io.phasetwo.keycloak.nativeauth.sdk.errors.NativeAuthError
 import io.phasetwo.keycloak.nativeauth.sdk.push.PushApprovalAction
@@ -35,8 +36,13 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -66,6 +72,39 @@ public class KeycloakNativePlugin : FlutterPlugin, ActivityAware, KeycloakNative
     @Volatile
     var redirect: RedirectToWebRequest? = null
     val handles: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** The running `respondWithCaptcha` (its solve id and job), stopped by `cancelCaptcha`, `cancel` and `disposeFlow`. */
+    private var captcha: Pair<String, Deferred<FlowStepMessage>>? = null
+
+    /**
+     * Solves `cancelCaptcha` reached before they started: Pigeon dispatches `respondWithCaptcha` to
+     * the main thread after the synchronous `cancelCaptcha` that may follow it.
+     */
+    private val cancelledSolves = mutableSetOf<String>()
+
+    /** Registers [job] as the running solve, stopping the previous one; `null` when [solveId] was cancelled already. */
+    @Synchronized
+    fun startCaptcha(solveId: String, job: () -> Deferred<FlowStepMessage>): Deferred<FlowStepMessage>? {
+      if (cancelledSolves.remove(solveId)) return null
+      captcha?.second?.cancel()
+      return job().also { captcha = solveId to it }
+    }
+
+    @Synchronized
+    fun finishCaptcha(solveId: String) {
+      if (captcha?.first == solveId) captcha = null
+    }
+
+    @Synchronized
+    fun cancelCaptcha(solveId: String?) {
+      val running = captcha
+      if (running != null && (solveId == null || running.first == solveId)) {
+        running.second.cancel()
+        captcha = null
+      } else if (solveId != null) {
+        cancelledSolves += solveId
+      }
+    }
   }
 
   private val instances = ConcurrentHashMap<String, KeycloakNative>()
@@ -207,11 +246,15 @@ public class KeycloakNativePlugin : FlutterPlugin, ActivityAware, KeycloakNative
   }
 
   override suspend fun cancel(flow: String) {
-    flows[flow]?.flow?.cancel()
+    val record = flows[flow] ?: return
+    record.cancelCaptcha(null)
+    record.flow.cancel()
   }
 
   override fun disposeFlow(flow: String) {
-    flows.remove(flow)?.handles?.forEach(pendingCredentials::remove)
+    val record = flows.remove(flow) ?: return
+    record.cancelCaptcha(null)
+    record.handles.forEach(pendingCredentials::remove)
   }
 
   override suspend fun completeWebFallback(flow: String): CredentialsMessage = bridgedSuspend {
@@ -291,6 +334,41 @@ public class KeycloakNativePlugin : FlutterPlugin, ActivityAware, KeycloakNative
     if (step.challenges.orEmpty().none { it.type == ChallengeType.PushEnrollment && it.error != null }) push.commit(prepared)
     record.message(step)
   }
+
+  /**
+   * Solves the pending `captcha` puzzle with the SDK's `LoginFlow.solveCaptcha` (`Altcha.solve` on
+   * `Dispatchers.Default`, spec/03 §4.22) and answers it. The solve runs as a job of its own, kept on
+   * the flow, so `cancelCaptcha`, `cancel` and `disposeFlow` stop the search; the call then fails with
+   * `flow_state` and nothing is sent. It starts undispatched, so it is registered before anything
+   * else runs on the main thread. `captcha_failed`, `slow_down`, `access_denied` and `server_error`
+   * fail with their codes.
+   */
+  override suspend fun respondWithCaptcha(flow: String, challengeId: String, solveId: String): FlowStepMessage {
+    val record = bridged { flow(flow) }
+    val job = record.startCaptcha(solveId) {
+      mainScope.async(start = CoroutineStart.UNDISPATCHED) {
+        bridgedSuspend {
+          val challenge = record.pending(challengeId, ChallengeType.Captcha)
+          record.message(record.flow.solveCaptcha(challenge))
+        }
+      }
+    } ?: throw captchaCancelled()
+    return try {
+      job.await()
+    } catch (e: CancellationException) {
+      // This call itself was cancelled (the engine went away), not only the solve.
+      if (!currentCoroutineContext().isActive) throw e
+      throw captchaCancelled()
+    } finally {
+      record.finishCaptcha(solveId)
+    }
+  }
+
+  override fun cancelCaptcha(flow: String, solveId: String) {
+    flows[flow]?.cancelCaptcha(solveId)
+  }
+
+  private fun captchaCancelled() = NativeAuthError(NativeAuthError.Code.FLOW_STATE, errorDescription = "Cancelled").toFlutterError()
 
   // Passkeys and passwords outside a flow
 

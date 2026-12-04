@@ -19,6 +19,8 @@ dependencies:
   meta: ^1.15.0
 
 dev_dependencies:
+  # The transcript tests solve the recorded ALTCHA puzzles (spec/03 §4.22) as the native SDKs do.
+  crypto: ^3.0.6
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
