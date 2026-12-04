@@ -40,6 +40,12 @@ final class ChallengeType {
   // it only when native-auth-magic-link and Phase Two's keycloak-magic-link are installed.
   static const magicLink = ChallengeType._('magic_link');
 
+  // Captcha extension (spec/03 §4.22): an ALTCHA proof of work before the username step. Servers
+  // advertise it only when native-auth-captcha and keycloak-bot-protection are installed and the
+  // realm's vendor is altcha. Modeled so apps can read it; this version does not solve it yet (see
+  // [isSupported]).
+  static const captcha = ChallengeType._('captcha');
+
   // New-user registration (spec/22 phase 3), when the native-auth-registration module is installed.
   // Modeled so apps can read it; this version has no answer for it yet (see [isSupported]).
   static const registration = ChallengeType._('registration');
@@ -47,7 +53,7 @@ final class ChallengeType {
   static const List<ChallengeType> known = [
     username, password, passkey, passkeyRegistration, totp, otp, push, recoveryCode, select, //
     updatePassword, verifyEmail, terms, pushEnrollment, pin, pinSetup, organizationSelect, magicLink, //
-    registration,
+    registration, captcha,
   ];
 
   static ChallengeType fromWire(String wire) =>
@@ -58,7 +64,7 @@ final class ChallengeType {
   /// Whether the native SDKs have an answer for the type (their `isSupported`). `select` is specified
   /// (spec/03 §4.9) but no server-side authenticator emits it yet; `registration` has no Flutter answer
   /// yet.
-  bool get isSupported => isKnown && this != select && this != registration;
+  bool get isSupported => isKnown && this != select && this != registration && this != captcha;
 
   /// A required action served in-band (spec/03 §4.11): the single entry of its set, whose `id` is
   /// the native required action's provider id.
@@ -123,6 +129,10 @@ final class ChallengeError {
   /// `organization_select`: `organization_id` is not one of the user's organizations (spec/03
   /// §4.20); not a failed attempt. An empty `organization_id` is [missingCredential].
   static const invalidOrganization = 'invalid_organization';
+
+  /// `captcha`: the solution was wrong, tampered with, used before or issued for another login; the
+  /// descriptor carries a fresh puzzle (spec/03 §4.22).
+  static const invalidCaptcha = 'invalid_captcha';
 
   @override
   bool operator ==(Object other) => other is ChallengeError && other.code == code && other.message == message;
@@ -206,6 +216,7 @@ sealed class Challenge {
     if (type == ChallengeType.organizationSelect) return OrganizationSelectChallenge(descriptor);
     if (type == ChallengeType.magicLink) return MagicLinkChallenge(descriptor);
     if (type == ChallengeType.registration) return RegistrationChallenge(descriptor);
+    if (type == ChallengeType.captcha) return CaptchaChallenge(descriptor);
     return UnknownChallenge(descriptor);
   }
 
@@ -484,6 +495,32 @@ final class MagicLinkChallenge extends Challenge {
     final expires = expiresAt;
     return expires != null && !expires.isAfter(now ?? DateTime.now());
   }
+}
+
+/// spec/03 §4.22: an ALTCHA proof of work before the username step (captcha extension): find the
+/// number `n` in `[0, maxNumber]` with `hex(hash(salt + n)) == challenge`, then answer with
+/// `ChallengeAnswer.captcha(payload)`, ALTCHA's `base64({"algorithm","challenge","number","salt",
+/// "signature"})`. Modeled only: this version does not solve it ([ChallengeType.isSupported] is false).
+final class CaptchaChallenge extends Challenge {
+  CaptchaChallenge(super.descriptor);
+
+  /// The vendor; `altcha` is the only one served.
+  String get vendor => _string(params['vendor']) ?? 'altcha';
+
+  /// `SHA-512` (the default) or `SHA-256`.
+  String? get algorithm => _string(params['algorithm']);
+
+  /// Hex digest of [salt] followed by the secret number.
+  String? get challenge => _string(params['challenge']);
+
+  /// The signed parameters, ending in `&`; echoed back unchanged.
+  String? get salt => _string(params['salt']);
+
+  /// Upper bound of the secret number.
+  int? get maxNumber => _int(params['maxnumber']);
+
+  /// The server's signature; echoed back unchanged.
+  String? get signature => _string(params['signature']);
 }
 
 /// spec/22 phase 3: the registration form, from the realm's declarative user profile.

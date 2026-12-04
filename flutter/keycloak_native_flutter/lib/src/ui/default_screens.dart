@@ -33,7 +33,8 @@ class DefaultChallengeScreen extends StatelessWidget {
     OrganizationSelectChallenge() => OrganizationSelectScreen(presentation: presentation),
     MagicLinkChallenge() => MagicLinkScreen(presentation: presentation),
     // Modeled, not answerable from Flutter yet (no registration answer): the browser takes over.
-    RegistrationChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
+    // Modeled, not answerable from Flutter yet (no captcha solver either): the browser takes over.
+    RegistrationChallenge() || CaptchaChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
   };
 }
 

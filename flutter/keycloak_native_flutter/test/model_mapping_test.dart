@@ -37,6 +37,7 @@ void main() {
         'pin_setup': PinSetupChallenge,
         'organization_select': OrganizationSelectChallenge,
         'magic_link': MagicLinkChallenge,
+        'captcha': CaptchaChallenge,
         'select': UnknownChallenge,
         'x_face_scan': UnknownChallenge,
       };
@@ -45,6 +46,18 @@ void main() {
         expect(challenge.runtimeType, type, reason: wire);
         expect(challenge.type.wire, wire);
       });
+    });
+
+    test('captcha is modeled but not supported yet, and answers with payload', () {
+      final challenge = challengeFromMessage(
+        _message('captcha', '{"vendor":"altcha","algorithm":"SHA-512","challenge":"ab","salt":"s?max=1000&","maxnumber":1000,"signature":"sig"}'),
+      ) as CaptchaChallenge;
+      expect(challenge.type.isSupported, isFalse);
+      expect([challenge.vendor, challenge.algorithm, challenge.challenge, challenge.salt, challenge.maxNumber, challenge.signature],
+          ['altcha', 'SHA-512', 'ab', 's?max=1000&', 1000, 'sig']);
+      final answer = ChallengeAnswer.captcha('eyJ9') as CustomAnswer;
+      expect(answer.challengeType, ChallengeType.captcha);
+      expect(answer.fields, [('payload', 'eyJ9')]);
     });
 
     test('unknown types keep their wire value and are unsupported', () {

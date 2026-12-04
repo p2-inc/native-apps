@@ -387,6 +387,9 @@ void _readEveryGetter(Challenge challenge) {
         [a.name, a.displayName, a.required, a.multivalued, a.group, a.defaultValue, a.inputType, a.options, a.validators, a.annotations];
       }
       expect(c.attributes.map((a) => a.name), contains('email'));
+    case CaptchaChallenge c:
+      [c.vendor, c.algorithm, c.challenge, c.salt, c.maxNumber, c.signature];
+      expect(c.salt, endsWith('&'));
     case UnknownChallenge():
       break;
   }

@@ -8,6 +8,7 @@ import {
   millisUntil,
   organizationLabel,
   parseChallenge,
+  captchaAnswer,
   parseCredentials,
   parseFlowStep,
   type ChallengeOf,
@@ -27,6 +28,40 @@ function challenge<T extends ChallengeOf<any>['type']>(
   expect(parsed?.type).toBe(type);
   return parsed as ChallengeOf<T>;
 }
+
+describe('captcha (spec/03 §4.22)', () => {
+  it('models the ALTCHA puzzle but is not supported yet', () => {
+    const c = parseChallenge({
+      type: 'captcha',
+      id: 'e',
+      params: {
+        vendor: 'altcha',
+        algorithm: 'SHA-512',
+        challenge: 'ab',
+        salt: 's?alg=SHA-512&max=1000&',
+        maxnumber: 1000,
+        signature: 'sig',
+      },
+    });
+    expect(c?.type).toBe('captcha');
+    expect(c?.supported).toBe(false);
+    if (c?.type !== 'captcha') throw new Error('not captcha');
+    expect(c.params.puzzle).toEqual({
+      algorithm: 'SHA-512',
+      challenge: 'ab',
+      salt: 's?alg=SHA-512&max=1000&',
+      maxNumber: 1000,
+      signature: 'sig',
+    });
+  });
+
+  it('answers with payload as a custom answer', () => {
+    expect(captchaAnswer('eyJ9')).toEqual({
+      kind: 'custom',
+      fields: [{ name: 'payload', value: 'eyJ9' }],
+    });
+  });
+});
 
 describe('parseChallenge', () => {
   it('reads the descriptor fields and defaults', () => {
@@ -430,6 +465,14 @@ const MODELED_PARAMS: Record<string, string[]> = {
     'poll_interval',
     'expires_at',
     'resend_allowed_at',
+  ],
+  captcha: [
+    'vendor',
+    'algorithm',
+    'challenge',
+    'salt',
+    'maxnumber',
+    'signature',
   ],
   verify_email: ['email_masked', 'digits', 'ttl', 'sent', 'resend_allowed_at'],
   terms: ['text', 'url', 'version'],
