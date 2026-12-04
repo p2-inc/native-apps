@@ -24,15 +24,17 @@ jobs:
       run:
         working-directory: react-native/keycloak-native-react-native
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Stamp the release version
         working-directory: .
         run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
       # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
+          # A release build installs from the lockfile without restoring a cache an earlier run wrote.
+          package-manager-cache: false
       - run: corepack enable
       - run: yarn install --immutable
       - run: yarn prepare
@@ -50,12 +52,14 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
+          # A release build installs from the lockfile without restoring a cache an earlier run wrote.
+          package-manager-cache: false
       # Install before the stamp: the workspace's private packages (demo, registry) still pin the -dev versions.
       - run: npm ci
       - name: Stamp the release version
@@ -78,7 +82,7 @@ jobs:
       run:
         working-directory: flutter/keycloak_native_flutter
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Sets up the pub.dev OIDC token; Flutter's pub reads the same credentials.
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
