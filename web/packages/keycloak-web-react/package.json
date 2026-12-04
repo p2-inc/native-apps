@@ -20,11 +20,11 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@p2-inc/keycloak-web": "0.5.0-dev",
+    "@p2-inc/keycloak-web": "workspace:*",
     "react": ">=18.2.0"
   },
   "devDependencies": {
-    "@p2-inc/keycloak-web": "0.5.0-dev",
+    "@p2-inc/keycloak-web": "workspace:*",
     "@testing-library/react": "^16.3.0",
     "@types/react": "^19.0.0",
     "jsdom": "^26.0.0",

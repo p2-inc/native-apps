@@ -1,9 +1,11 @@
-pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+// pnpm installs the module's and the example's packages into one node_modules, the module's (../../node_modules).
+pluginManagement { includeBuild("../../node_modules/@react-native/gradle-plugin") }
 plugins { id("com.facebook.react.settings") }
-extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+// The default command, `npx @react-native-community/cli config`, looks only in example/node_modules.
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand(["node", "../node_modules/@react-native-community/cli/build/bin.js", "config"]) }
 rootProject.name = 'phasetwo.reactnativekeycloaknative.example'
 include ':app'
-includeBuild('../node_modules/@react-native/gradle-plugin')
+includeBuild('../../node_modules/@react-native/gradle-plugin')
 
 // Inside this repository the Android SDK comes from source: a composite build of the SDK's Gradle build
 // replaces the io.phasetwo.keycloak.nativeauth artifacts the module depends on, so the module and the

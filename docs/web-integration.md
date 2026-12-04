@@ -285,7 +285,7 @@ A login that Keycloak ends with an error (`access_denied` for a user outside the
 ```bash
 cd keycloak-native-auth && mvn -DskipTests -DskipITs package
 cd demo && docker compose up --wait
-cd ../../web && npm install && npm run dev --workspace keycloak-web-demo
+cd ../../web && pnpm install && pnpm --filter keycloak-web-demo dev
 ```
 
 Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components) or `http://localhost:5173/shadcn.html` (the shadcn registry) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.

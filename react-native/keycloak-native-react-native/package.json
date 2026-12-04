@@ -34,7 +34,7 @@
     "!**/.*"
   ],
   "scripts": {
-    "example": "yarn workspace @p2-inc/keycloak-native-react-native-example",
+    "example": "pnpm --filter @p2-inc/keycloak-native-react-native-example",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
     "prepare": "bob build",
     "typecheck": "tsc",
@@ -95,10 +95,7 @@
     "react": ">=19.2.0",
     "react-native": ">=0.84.0"
   },
-  "workspaces": [
-    "example"
-  ],
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "pnpm@12.26.0",
   "react-native-builder-bob": {
     "source": "src",
     "output": "lib",
@@ -161,11 +158,5 @@
     "@expo/config-plugins": {
       "optional": true
     }
-  },
-  "resolutions": {
-    "tar@npm:^7.5.7": "^8.0.2",
-    "glob@npm:^13.0.0": "^14.0.6",
-    "glob@npm:^13.0.6": "^14.0.6",
-    "minimatch@npm:^10.2.2": "^11.0.8"
   }
 }

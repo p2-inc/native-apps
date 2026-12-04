@@ -9,10 +9,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@p2-inc/keycloak-elements": "0.5.0-dev",
-    "@p2-inc/keycloak-web": "0.5.0-dev",
-    "@p2-inc/keycloak-web-react": "0.5.0-dev",
-    "keycloak-web-registry": "0.0.0",
+    "@p2-inc/keycloak-elements": "workspace:*",
+    "@p2-inc/keycloak-web": "workspace:*",
+    "@p2-inc/keycloak-web-react": "workspace:*",
+    "keycloak-web-registry": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

@@ -1,0 +1,16 @@
+packages:
+  - example
+
+# One flat node_modules, as npm and Yarn's node-modules linker lay it out: Metro, the React Native Gradle
+# plugin, autolinking and CocoaPods resolve packages by path and don't follow pnpm's isolated symlinks.
+nodeLinker: hoisted
+
+# Versions published less than a day ago are not installed (Yarn's default npmMinimalAgeGate, 1d; pnpm counts
+# in minutes).
+minimumReleaseAge: 1440
+
+# Patched floors for the Dependabot alerts in the build tooling (#57). #57 also raised tar ^7.5.7 to ^8.0.2; under
+# Yarn only its implicit node-gyp dependency pulled tar in, and pnpm has no such dependency, so there's no tar to raise.
+overrides:
+  glob@^13.0.0: ^14.0.6
+  minimatch@^10.2.2: ^11.0.8

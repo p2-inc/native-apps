@@ -28,6 +28,9 @@ jobs:
       - name: Stamp the release version
         working-directory: .
         run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: react-native/keycloak-native-react-native/package.json
       # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
       - uses: actions/setup-node@v7
         with:
@@ -35,14 +38,16 @@ jobs:
           registry-url: https://registry.npmjs.org
           # A release build installs from the lockfile without restoring a cache an earlier run wrote.
           package-manager-cache: false
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn prepare
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prepare
+      # pnpm builds and packs; the npm CLI publishes the tarball, with the trusted publisher's OIDC token and provenance.
       - name: Publish
         run: |
           tag=latest
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
-          npm publish --access public --tag "$tag"
+          out="$RUNNER_TEMP/npm"
+          pnpm pack --pack-destination "$out"
+          npm publish "$out"/*.tgz --access public --tag "$tag"
 
   npm-web:
     name: Web packages to npm
@@ -53,6 +58,12 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+      - name: Stamp the release version
+        working-directory: .
+        run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
       # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
       - uses: actions/setup-node@v7
         with:
@@ -60,19 +71,29 @@ jobs:
           registry-url: https://registry.npmjs.org
           # A release build installs from the lockfile without restoring a cache an earlier run wrote.
           package-manager-cache: false
-      # Install before the stamp: the workspace's private packages (demo, registry) still pin the -dev versions.
-      - run: npm ci
-      - name: Stamp the release version
-        working-directory: .
-        run: scripts/set-wrapper-versions.sh "$GITHUB_REF_NAME"
+      - run: pnpm install --frozen-lockfile
       - name: Build
-        run: npm run build
-      # Every workspace that is not private: the packages under web/packages.
+        run: pnpm run build
+      # Every package under web/packages that is not private. pnpm pack turns their workspace:* dependencies on
+      # each other into the release version; the npm CLI publishes the tarballs, with the trusted publisher's
+      # OIDC token and provenance. The core goes first, since the others pin its exact version.
       - name: Publish
         run: |
           tag=latest
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
-          npm publish --workspaces --access public --tag "$tag"
+          out="$RUNNER_TEMP/npm"
+          for dir in packages/*/; do
+            if [ "$(jq -r '.private // false' "$dir/package.json")" != true ]; then
+              (cd "$dir" && pnpm pack --pack-destination "$out")
+            fi
+          done
+          core="$(ls "$out"/p2-inc-keycloak-web-[0-9]*.tgz)"
+          npm publish "$core" --access public --tag "$tag"
+          for tarball in "$out"/*.tgz; do
+            if [ "$tarball" != "$core" ]; then
+              npm publish "$tarball" --access public --tag "$tag"
+            fi
+          done
 
   pub:
     name: Flutter plugin to pub.dev

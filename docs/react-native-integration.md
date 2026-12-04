@@ -211,10 +211,10 @@ The [example app](../react-native/keycloak-native-react-native/example/) runs ag
 
 ```sh
 cd react-native/keycloak-native-react-native
-yarn                 # the module and the example (Yarn 4 workspaces)
-yarn typecheck && yarn lint && yarn test
-yarn example android # or: cd example/android && ./gradlew :app:assembleDebug
-yarn example ios     # or: cd example/ios && pod install, then xcodebuild
+pnpm install         # the module and the example (a pnpm workspace)
+pnpm typecheck && pnpm lint && pnpm test
+pnpm example android # or: cd example/android && ./gradlew :app:assembleDebug
+pnpm example ios     # or: cd example/ios && pod install, then xcodebuild
 ```
 
 The Jest suite replays the server's recorded transcripts (`keycloak-native-auth/demo/transcripts`) through a mock native module, as the Swift and Kotlin suites do, and fails when the server adds or renames a challenge field the model does not read.
