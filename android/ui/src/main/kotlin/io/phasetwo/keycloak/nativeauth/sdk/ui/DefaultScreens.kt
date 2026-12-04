@@ -89,6 +89,8 @@ internal fun DefaultChallengeScreen(presentation: ChallengePresentationContext) 
     ChallengeType.Registration -> RegistrationScreen(presentation)
     ChallengeType.OrganizationSelect -> OrganizationSelectScreen(presentation)
     ChallengeType.MagicLink -> MagicLinkScreen(presentation)
+    // A vendor (or puzzle) this version cannot solve is answered by updating the app.
+    ChallengeType.Captcha -> if (presentation.challenge.captchaParams?.puzzle != null) CaptchaScreen(presentation) else UnsupportedScreen(presentation)
     else -> UnsupportedScreen(presentation)
   }
 }
@@ -629,6 +631,46 @@ internal fun MagicLinkScreen(presentation: ChallengePresentationContext) {
     if (presentation.isSubmitting || params == null || !params.isPending) return@LaunchedEffect
     delay(params.pollInterval * 1_000L)
     if (!latest.isSubmitting) latest.submit(ChallengeAnswer.MagicLinkPoll)
+  }
+}
+
+/** The string resource for a `captcha` error code this SDK localizes, else `null` (the server's message is shown). */
+internal fun captchaErrorText(code: String?): Int? = when (code) {
+  ChallengeError.Code.INVALID_CAPTCHA, ChallengeError.Code.MISSING_CREDENTIAL -> R.string.nl_captcha_failed_retrying
+  ChallengeError.Code.EXPIRED -> R.string.nl_captcha_expired_retrying
+  else -> null
+}
+
+/**
+ * `captcha` (spec/03 §4.22): the model solves the ALTCHA puzzle by itself and submits it, usually within
+ * a fraction of a second; meanwhile this shows "Verifying you're not a bot…". A refused answer
+ * (`invalid_captcha`, `expired`, `missing_credential`) comes with a fresh puzzle, which is solved again;
+ * when this device cannot solve it (`captcha_failed`) "Try again" restarts it.
+ */
+@Composable
+internal fun CaptchaScreen(presentation: ChallengePresentationContext) {
+  val busy = presentation.isVerifying || presentation.isSubmitting
+  ChallengeFrame(
+    presentation,
+    stringResource(R.string.nl_captcha_title),
+    null,
+    errorText = captchaErrorText(presentation.challenge.error?.code)?.let { stringResource(it) },
+  ) {
+    if (busy) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(
+          stringResource(R.string.nl_captcha_verifying),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("captchaVerifying"),
+        )
+      }
+    } else {
+      Button(onClick = presentation::solveCaptcha, modifier = Modifier.fillMaxWidth().testTag("captchaRetry")) {
+        Text(stringResource(R.string.nl_try_again))
+      }
+    }
   }
 }
 

@@ -14,7 +14,11 @@ import io.phasetwo.keycloak.nativeauth.sdk.transport.HttpRequest
 import io.phasetwo.keycloak.nativeauth.sdk.transport.HttpResponse
 import io.phasetwo.keycloak.nativeauth.sdk.transport.Transport
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -81,6 +85,8 @@ class NativeLoginModelTest {
     offerToSavePassword: Boolean = true,
     dpop: DPoPMode = DPoPMode.DISABLED,
     pushRegistration: (suspend () -> PushProviderRegistration)? = null,
+    // The test's own dispatcher: a puzzle is solved within advanceUntilIdle().
+    captchaContext: CoroutineContext = EmptyCoroutineContext,
   ): Fixture {
     val transport = Scripted(*handlers)
     val kc = KeycloakNative.configure(
@@ -89,7 +95,7 @@ class NativeLoginModelTest {
       KeycloakNative.Options(dpop = dpop, transport = transport, savedPasswordPlatform = passwords),
     )
     val results = mutableListOf<NativeLoginResult>()
-    val model = NativeLoginModel(kc, kc.authentication().startLogin(), this, offersToSavePassword = offerToSavePassword, pushRegistration = pushRegistration) { results += it }
+    val model = NativeLoginModel(kc, kc.authentication().startLogin(), this, offersToSavePassword = offerToSavePassword, pushRegistration = pushRegistration, captchaContext = captchaContext) { results += it }
     return Fixture(kc, model, transport, results)
   }
 
@@ -347,12 +353,113 @@ class NativeLoginModelTest {
     assertNull("unknown codes keep the server's message", magicLinkErrorText("x-other"))
   }
 
+  /** A `captcha` set (spec/03 §4.22) whose SHA-256 puzzle is solved by [number] (none when negative). */
+  private fun captchaSet(number: Long, salt: String, maxNumber: Long = 1000, vendor: String = "altcha", error: String? = null): HttpResponse {
+    val challenge = MessageDigest.getInstance("SHA-256").digest((salt + number).toByteArray()).joinToString("") { "%02x".format(it) }
+    return set(
+      """{"type":"captcha","id":"cap","required":true,"label":"Verify that you are not a bot"${error?.let { ""","error":{"code":"$it","message":"m"}""" } ?: ""},""" +
+        """"params":{"vendor":"$vendor","algorithm":"SHA-256","challenge":"$challenge","salt":"$salt","maxnumber":$maxNumber,"signature":"sig"}}""",
+      username = null,
+    )
+  }
+
+  /** The numbers of the `payload` answers sent so far. */
+  private fun Scripted.sentNumbers(): List<Long> = sent.mapNotNull { request -> request.formFields?.firstOrNull { it.first == "payload" }?.second }.map { payload ->
+    Regex(""""number":(\d+)""").find(String(Base64.getDecoder().decode(payload)))!!.groupValues[1].toLong()
+  }
+
+  @Test
+  fun aCaptchaIsSolvedByItselfAndARefusedAnswerIsSolvedAgain() = runTest {
+    val f = fixture(
+      { json(200, METADATA) },
+      { captchaSet(7, "first?max=1000&") },
+      { captchaSet(912, "fresh?max=1000&", error = "invalid_captcha") },
+      { set(USERNAME, username = null) },
+    )
+    f.model.startIfNeeded()
+    advanceUntilIdle()
+    assertEquals(ChallengeType.Username, f.model.selected?.type)
+    val state = f.model.state.value
+    assertTrue(!state.isVerifying && !state.isSubmitting && state.message == null)
+    assertEquals("the fresh puzzle after invalid_captcha is solved again", listOf(7L, 912L), f.transport.sentNumbers())
+    assertEquals("captcha", f.transport.field(2, "challenge_type"))
+    assertTrue(f.results.isEmpty())
+  }
+
+  @Test
+  fun theCaptchaLimitsEndTheView() = runTest {
+    for ((status, code) in listOf(403 to "access_denied", 429 to "slow_down", 500 to "server_error")) {
+      val f = fixture(
+        { json(200, METADATA) },
+        { captchaSet(3, "s&") },
+        { HttpResponse(status, mapOf("Content-Type" to "application/json", "Retry-After" to "30"), """{"error":"$code","error_description":"limit"}""".toByteArray()) },
+      )
+      f.model.startIfNeeded()
+      advanceUntilIdle()
+      val error = (f.results.single() as NativeLoginResult.Failed).error
+      assertEquals(code, error.code)
+      assertTrue(!f.model.state.value.isVerifying)
+      if (code == "slow_down") assertEquals(30.0, error.retryAfter)
+    }
+  }
+
+  @Test
+  fun anUnsolvablePuzzleStaysWithTryAgainAndAnUnsupportedVendorIsNotAnswered() = runTest {
+    val f = fixture({ json(200, METADATA) }, { captchaSet(-1, "s&", maxNumber = 10) }, { captchaSet(3, "s&") }, { set(USERNAME, username = null) })
+    f.model.startIfNeeded()
+    advanceUntilIdle()
+    assertEquals(ChallengeType.Captcha, f.model.selected?.type)
+    assertTrue("captcha_failed is shown, the set stays", f.model.state.value.message?.contains("no solution") == true)
+    assertTrue(!f.model.state.value.isVerifying && f.results.isEmpty() && f.transport.sent.size == 2)
+    // "Try again" on the screen.
+    f.model.solveCaptcha(f.model.selected!!)
+    advanceUntilIdle()
+    assertEquals(ChallengeType.Captcha, f.model.selected?.type)
+
+    val other = fixture({ json(200, METADATA) }, { captchaSet(3, "s&", vendor = "hcaptcha") })
+    other.model.startIfNeeded()
+    advanceUntilIdle()
+    assertEquals(ChallengeType.Captcha, other.model.selected?.type)
+    assertNull(other.model.selected?.captchaParams?.puzzle)
+    assertTrue("nothing is sent for a vendor this SDK cannot solve", !other.model.state.value.isVerifying && other.transport.sent.size == 2)
+  }
+
+  @Test
+  fun cancelStopsTheSearch() = runTest {
+    val f = fixture(
+      { json(200, METADATA) },
+      // No number up to 2^31 matches: only cancel() ends the search.
+      { captchaSet(-1, "s&", maxNumber = Int.MAX_VALUE.toLong()) },
+      { json(400, """{"error":"invalid_session","error_description":"cancelled"}""") },
+      captchaContext = Dispatchers.Default,
+    )
+    f.model.startIfNeeded()
+    advanceUntilIdle()
+    assertTrue("the puzzle is being solved", f.model.state.value.isVerifying)
+    f.model.cancel()
+    assertTrue(!f.model.state.value.isVerifying)
+    advanceUntilIdle()
+    assertEquals(NativeLoginResult.Cancelled, f.results.single())
+    assertEquals(3, f.transport.sent.size)
+    assertEquals("cancel", f.transport.field(2, "action"))
+    assertTrue(f.transport.sentNumbers().isEmpty())
+  }
+
+  @Test
+  fun captchaErrorsAreLocalized() {
+    assertEquals(R.string.nl_captcha_failed_retrying, captchaErrorText("invalid_captcha"))
+    assertEquals(R.string.nl_captcha_failed_retrying, captchaErrorText("missing_credential"))
+    assertEquals(R.string.nl_captcha_expired_retrying, captchaErrorText("expired"))
+    assertNull(captchaErrorText(null))
+    assertNull("unknown codes keep the server's message", captchaErrorText("x-other"))
+  }
+
   @Test
   fun everyStringHasAGermanTranslation() {
     fun names(dir: String): Set<String> =
       Regex("""<(?:string|plurals) name="([a-z_]+)"""").findAll(java.io.File("src/main/res/$dir/strings.xml").readText()).map { it.groupValues[1] }.toSet()
     val english = names("values")
-    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete", "nl_org_title", "nl_org_invalid", "nl_magic_link_title", "nl_email_me_link")))
+    assertTrue(english.containsAll(listOf("nl_use_pin", "nl_pin_title", "nl_pin_locked", "nl_pin_weak", "nl_delete", "nl_org_title", "nl_org_invalid", "nl_magic_link_title", "nl_email_me_link", "nl_captcha_verifying", "nl_try_again")))
     assertEquals(emptySet<String>(), english - names("values-de"))
   }
 

@@ -48,6 +48,7 @@ android {
     buildConfigField("String", "PIN_CLIENT_ID", quoted(demoSetting("pinClientId", "demo-native-pin")))
     buildConfigField("String", "ORG_CLIENT_ID", quoted(demoSetting("orgClientId", "demo-native-org")))
     buildConfigField("String", "MAGIC_LINK_CLIENT_ID", quoted(demoSetting("magicLinkClientId", "demo-native-magic-link")))
+    buildConfigField("String", "CAPTCHA_CLIENT_ID", quoted(demoSetting("captchaClientId", "demo-native-captcha")))
     buildConfigField("String", "RESOURCE_SERVER", quoted(demoSetting("resourceServer", "http://10.0.2.2:8091")))
     buildConfigField("boolean", "ALLOW_RP_ID_MISMATCH", demoSetting("allowRpIdMismatch", "false"))
     buildConfigField("String", "DEVICE_NAME", quoted(demoSetting("deviceName", "KeycloakNativeDemo Android")))

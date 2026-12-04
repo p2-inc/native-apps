@@ -52,6 +52,10 @@ enum class DemoClient(val title: String, val description: String) {
     "Magic link",
     "bob, then Try another way → Email me a sign-in link: open the link from mailpit (http://localhost:8025) in any browser; the app polls every poll_interval seconds and signs bob in. Needs keycloak-magic-link.",
   ),
+  CAPTCHA(
+    "Captcha",
+    "alice / alice-password after an ALTCHA proof of work (flow native-captcha, keycloak-bot-protection with the realm's vendor altcha): the SDK solves the puzzle off the main thread and shows \"Verifying you're not a bot…\" meanwhile, then asks for the username.",
+  ),
 }
 
 enum class DemoTab { LOGIN, HOME, PUSH, DIAGNOSTICS }
@@ -108,6 +112,7 @@ class DemoModel(
     DemoClient.PIN -> config.pinClientId
     DemoClient.ORGANIZATIONS -> config.orgClientId
     DemoClient.MAGIC_LINK -> config.magicLinkClientId
+    DemoClient.CAPTCHA -> config.captchaClientId
   }
 
   @Synchronized

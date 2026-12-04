@@ -39,7 +39,7 @@ The defaults are Gradle properties, read at build time (`-Pdemo.<name>=…` or `
 | Property | Default |
 |---|---|
 | `demo.issuer` | `http://10.0.2.2:8080/realms/demo` (use `…:8089/…` if compose runs with `KC_PORT=8089`) |
-| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId`, `demo.orgClientId`, `demo.magicLinkClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin`, `demo-native-org`, `demo-native-magic-link` (the realm's native clients; they register `demoapp://auth/callback`) |
+| `demo.clientId`, `demo.passkeyClientId`, `demo.stepUpClientId`, `demo.otpClientId`, `demo.pinClientId`, `demo.orgClientId`, `demo.magicLinkClientId`, `demo.captchaClientId` | `demo-native`, `demo-native-passkey`, `demo-native-stepup`, `demo-native-otp`, `demo-native-pin`, `demo-native-org`, `demo-native-magic-link`, `demo-native-captcha` (the realm's native clients; they register `demoapp://auth/callback`) |
 | `demo.resourceServer` | `http://10.0.2.2:8091` |
 | `demo.allowRpIdMismatch` | `false` |
 | `demo.deviceName` | `KeycloakNativeDemo Android` |
@@ -52,6 +52,7 @@ Logins to try:
 - **Browser fallback:** frank, who has to update his profile in the browser.
 - **Step-up:** sign in with the Step-up client's password, then Home → Transfer.
 - **Magic link:** with the Magic link client (flow `native-magic-link`, keycloak-magic-link), bob, then "Try another way" → "Email me a sign-in link". The link arrives in mailpit (`http://localhost:8025`) for b***@example.com; open it in any browser, on any device, and the next poll (every `poll_interval` seconds, or "Check now") signs bob in. A second send before `resend_allowed_at` is `resend_too_soon` (the first link still works); after `expires_at` the poll answers `expired` and a new link is needed. A link works once.
+- **Captcha:** with the Captcha client (flow `native-captcha`, keycloak-bot-protection with the realm's bot-protection vendor `altcha`), alice / alice-password. The first challenge is an ALTCHA proof of work: the default screen shows "Verifying you're not a bot…" while the SDK solves it on `Dispatchers.Default` (the demo realm's difficulty is maxnumber 1000) and sends the payload, then asks for the username. A refused answer (`invalid_captcha`, `expired`) comes with a fresh puzzle, solved again; the execution allows 3 puzzles per login (then `access_denied`), and more than 60 puzzles a minute from one address answer `429 slow_down`.
 
 ## 2. Push MFA over FCM
 
