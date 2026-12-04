@@ -369,12 +369,13 @@ export class OrganizationsClient {
   }
 
   /**
-   * Makes `id` the active organization and refreshes the tokens so the claim follows. keycloak-orgs
-   * answers the switch with a token set of its own (a separate session); the client never uses it and
-   * revokes its refresh token, best effort.
+   * Makes `id` the active organization and refreshes the tokens so the claim follows. Sends
+   * `tokens=false`, so keycloak-orgs 0.203 and later only switch and answer 204. Older versions
+   * ignore the parameter and answer with a token set of their own (a separate session); the client
+   * never uses it and revokes its refresh token, best effort.
    */
   async switchTo(id: string): Promise<void> {
-    const response = await this.send('PUT', `${this.kc.issuer}/users/switch-organization`, JSON.stringify({ id }));
+    const response = await this.send('PUT', `${this.kc.issuer}/users/switch-organization?tokens=false`, JSON.stringify({ id }));
     if (response.status < 200 || response.status > 299) throw accountError(response);
     const issued = str(asObject(responseJson(response))?.refresh_token);
     if (issued !== undefined) {
