@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultLoginStrings, parseChallenge, type ChallengeAnswer, type ChallengeOf, type JsonValue, type LoginResult } from '@p2-inc/keycloak-web';
-import { KeycloakProvider, OrganizationSelectChallenge, OtpChallenge, SignIn, useKeycloak, type ChallengeProps } from '../src';
+import { CaptchaChallenge, KeycloakProvider, OrganizationSelectChallenge, OtpChallenge, SignIn, useKeycloak, type ChallengeProps } from '../src';
 import { DEMO, DEMO_ALT, IT_PARAMETERS, exchange, loadTranscript, replay } from '../../keycloak-web/test/support';
 
 afterEach(cleanup);
@@ -227,6 +227,52 @@ describe('magic_link', () => {
     expect(document.querySelector('[data-kc-part="links"]')).toBeNull();
     expect(document.querySelector('[data-kc-challenge="magic_link"]')?.getAttribute('data-kc-status')).toBe('pending');
     expect(transport.remaining).toBe(0);
+  });
+});
+
+describe('captcha', () => {
+  it('solves the puzzle by itself, saying so, then asks for the username and signs cora in', async () => {
+    const { kc, transport } = replay(['CaptchaIT.coraSolvesThePuzzleAndSignsIn'], 'demo-native-captcha', {
+      metadataFrom: 'CaptchaIT.metadataAdvertisesCaptcha',
+    });
+    const results: LoginResult[] = [];
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn parameters={{ scope: 'openid profile', deviceName: 'NativeAuthIT' }} onResult={(r) => results.push(r)} />
+      </KeycloakProvider>
+    );
+    expect(await screen.findByText('Verifying you’re not a bot…')).toBeTruthy();
+    expect(document.querySelector('[data-kc-challenge="captcha"]')?.getAttribute('data-kc-status')).toBe('verifying');
+    await screen.findByLabelText(/username/i, undefined, { timeout: 10_000 });
+    expect(screen.queryByText('Verifying you’re not a bot…')).toBeNull();
+    type(/username/i, 'cora');
+    await act(async () => submitForm());
+    await screen.findByLabelText(/^password$/i);
+    type(/^password$/i, 'captcha-password');
+    await act(async () => submitForm());
+    await waitFor(() => expect(results.length).toBe(1));
+    if (results[0]!.kind === 'failed') throw results[0]!.error;
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('offers to try again when the browser could not solve it', () => {
+    const challenge = parseChallenge(
+      (exchange(loadTranscript('CaptchaIT.coraSolvesThePuzzleAndSignsIn'), 1).response.json as { challenges: JsonValue[] }).challenges[0]!
+    ) as ChallengeOf<'captcha'>;
+    const solveCaptcha = vi.fn(() => Promise.resolve());
+    const props = {
+      challenge,
+      challenges: [challenge],
+      context: { stepUp: false, raw: {} },
+      controller: { solveCaptcha } as unknown as ChallengeProps['controller'],
+      strings: defaultLoginStrings,
+      isSubmitting: false,
+      verifying: false,
+      submit: () => Promise.resolve(),
+    } satisfies ChallengeProps<'captcha'>;
+    render(<CaptchaChallenge {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(solveCaptcha).toHaveBeenCalledWith(challenge);
   });
 });
 

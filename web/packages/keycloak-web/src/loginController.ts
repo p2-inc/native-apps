@@ -1,6 +1,7 @@
 import { NativeAuthError, NativeAuthErrorCode } from './errors';
 import type { FlowStep, LoginParameters, NativeLoginFlow } from './flow';
 import type { KeycloakWeb } from './keycloakWeb';
+import { solveAltcha } from './altcha';
 import type { Challenge, ChallengeAnswer, FlowContext, KcActionStatus, RedirectToWebRequest } from './model';
 import type { Credentials } from './tokens';
 import { PopupPresenter } from './webFallback';
@@ -35,6 +36,11 @@ export interface LoginState {
   message?: string;
   /** `message`'s error code, for apps that translate. */
   messageCode?: string;
+  /**
+   * `true` while the SDK solves a `captcha` puzzle on its own (spec/03 §4.22); the UI shows a short
+   * "Verifying…" status. The answer is submitted automatically when it is found.
+   */
+  verifying?: boolean;
 }
 
 export interface LoginControllerOptions {
@@ -56,6 +62,11 @@ export interface LoginControllerOptions {
   pollPush?: boolean;
   /** Poll an emailed sign-in link on its `poll_interval` until it is opened (spec/03 §4.21). Default `true`. */
   pollMagicLink?: boolean;
+  /**
+   * Solve a `captcha` puzzle as soon as it is shown and submit it (spec/03 §4.22), with `verifying`
+   * set meanwhile. Default `true`; with `false` call `solveCaptcha(challenge)` yourself.
+   */
+  solveCaptcha?: boolean;
   /** Store the credentials in the `CredentialsManager` once authorized. Default `true`. */
   storeCredentials?: boolean;
   /**
@@ -80,6 +91,7 @@ const RECOVERABLE: ReadonlySet<string> = new Set([
   NativeAuthErrorCode.dpopKeyError,
   NativeAuthErrorCode.flowState,
   NativeAuthErrorCode.slowDown,
+  NativeAuthErrorCode.captchaFailed,
 ]);
 
 /** Not a failure at all: the user closed a prompt or the popup. */
@@ -105,6 +117,8 @@ export class LoginController {
   /** The login finished in Keycloak's pages, which set the browser cookie themselves. */
   private viaBrowser = false;
   private pushTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The running `captcha` search, aborted when the step changes or the controller is disposed. */
+  private captcha: AbortController | undefined;
   private readonly options: LoginControllerOptions;
 
   constructor(
@@ -168,6 +182,29 @@ export class LoginController {
   registerPasskey(challenge: Challenge, label?: string): Promise<void> {
     if (challenge.type !== 'passkey_registration' || challenge.params === undefined) return Promise.resolve();
     return this.perform(() => this.kc.registerPasskeyOnChallenge(this.requireFlow(), challenge, label));
+  }
+
+  /**
+   * Solves a `captcha` challenge's puzzle (in a Web Worker when possible) and submits the answer.
+   * `LoginController` does this on its own unless `solveCaptcha` is `false`; call it again after
+   * a `captcha_failed` message to retry.
+   */
+  solveCaptcha(challenge: Challenge): Promise<void> {
+    if (this.done || challenge.type !== 'captcha' || challenge.params.puzzle === undefined) return Promise.resolve();
+    const puzzle = challenge.params.puzzle;
+    this.stopCaptcha();
+    const controller = new AbortController();
+    this.captcha = controller;
+    this.update({ verifying: true, message: undefined, messageCode: undefined });
+    return this.perform(async () => {
+      try {
+        const solution = await solveAltcha(puzzle, { signal: controller.signal });
+        return await this.requireFlow().respond({ kind: 'captcha', payload: solution.payload }, challenge);
+      } finally {
+        // `verifying` stays on until the next step is shown (perform), so the status does not flicker.
+        if (this.captcha === controller) this.captcha = undefined;
+      }
+    }, true);
   }
 
   /** Shows another entry of the current set ("Try another way"). */
@@ -271,7 +308,7 @@ export class LoginController {
       await this.apply(await body());
     } catch (e) {
       const error = NativeAuthError.from(e);
-      if (DISMISSED.has(error.code)) {
+      if (DISMISSED.has(error.code) || isAbort(e)) {
         // The set stays; the user may pick another way.
       } else if (RECOVERABLE.has(error.code) && !this.flowIsOver()) {
         this.update({ message: error.errorDescription ?? error.code, messageCode: error.code });
@@ -284,6 +321,8 @@ export class LoginController {
     } finally {
       this.inFlight -= 1;
       if (!quiet || this.stateValue.isSubmitting) this.update({ isSubmitting: this.inFlight > 0 });
+      // No puzzle is being solved any more (the next step may have started a new one).
+      if (this.captcha === undefined && this.stateValue.verifying) this.update({ verifying: false });
     }
   }
 
@@ -355,6 +394,11 @@ export class LoginController {
         void this.perform(() => this.requireFlow().respond({ kind: 'magicLinkPoll' }, selected), true);
       }, selected.params.pollInterval * 1000);
     }
+    // A puzzle, also the fresh one after a refused answer: solve it and continue. The server caps the
+    // puzzles of one login, so a solver that keeps failing ends in access_denied, not a loop.
+    if ((this.options.solveCaptcha ?? true) && selected.type === 'captcha' && selected.supported && this.captcha === undefined) {
+      void this.solveCaptcha(selected);
+    }
   }
 
   private async startAutofill(passkey: Challenge): Promise<void> {
@@ -378,12 +422,22 @@ export class LoginController {
   private stopTimers(): void {
     this.stopAutofill();
     this.stopPush();
+    this.stopCaptcha();
+  }
+
+  private stopCaptcha(): void {
+    this.captcha?.abort();
+    this.captcha = undefined;
   }
 
   private stopPush(): void {
     if (this.pushTimer !== undefined) clearTimeout(this.pushTimer);
     this.pushTimer = undefined;
   }
+}
+
+function isAbort(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'AbortError';
 }
 
 /**

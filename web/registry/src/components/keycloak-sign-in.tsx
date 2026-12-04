@@ -82,6 +82,7 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
         controller={controller}
         strings={strings}
         isSubmitting={state.isSubmitting}
+        verifying={state.verifying === true}
         submit={submit}
       />
     );

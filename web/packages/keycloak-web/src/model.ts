@@ -52,6 +52,8 @@ export const ChallengeTypes = [
   'organization_select',
   // Magic link extension (spec/03 §4.21), when native-auth-magic-link and keycloak-magic-link are installed.
   'magic_link',
+  // Captcha extension (spec/03 §4.22), when native-auth-captcha and keycloak-bot-protection are installed.
+  'captcha',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
 
@@ -102,6 +104,11 @@ export const ChallengeErrorCode = {
   weakPin: 'weak_pin',
   /** `organization_select`: not one of the user's organizations (spec/03 §4.20). */
   invalidOrganization: 'invalid_organization',
+  /**
+   * `captcha`: the solution was wrong, tampered with, used before or issued for another login; the
+   * descriptor carries a fresh puzzle (spec/03 §4.22). `expired` and `missing_credential` also apply.
+   */
+  invalidCaptcha: 'invalid_captcha',
 } as const;
 
 // MARK: - Typed params (spec/03 §4.1–§4.15)
@@ -272,6 +279,28 @@ export interface MagicLinkParams {
   isPending: boolean;
 }
 
+/** spec/03 §4.22: an ALTCHA proof of work, solved by the SDK before the username step. */
+export interface CaptchaParams {
+  /** The captcha vendor; `altcha` is the only one served (others decode with `puzzle` undefined). */
+  vendor: string;
+  /** The ALTCHA puzzle: find `number` in `[0, maxNumber]` with `hash(salt + number) == challenge`. */
+  puzzle?: AltchaPuzzle;
+}
+
+/** An ALTCHA challenge as the server issued it (spec/03 §4.22). */
+export interface AltchaPuzzle {
+  /** `SHA-512` (the default) or `SHA-256`. */
+  algorithm: string;
+  /** Hex digest of `salt` followed by the secret number. */
+  challenge: string;
+  /** The signed parameters, ending in `&`; echoed back unchanged. */
+  salt: string;
+  /** Upper bound of the secret number. */
+  maxNumber: number;
+  /** The server's signature; echoed back unchanged. */
+  signature: string;
+}
+
 export interface PasskeyAssertionParams {
   challenge: string;
   rpId: string;
@@ -338,6 +367,7 @@ export type Challenge =
   | Typed<'registration', RegistrationParams>
   | Typed<'organization_select', OrganizationSelectParams>
   | Typed<'magic_link', MagicLinkParams>
+  | Typed<'captcha', CaptchaParams>
   | Typed<'select', JsonObject>
   | Typed<'unknown', JsonObject>;
 
@@ -391,6 +421,30 @@ function passwordHints(policy: JsonObject): string[] {
   const regex = str(policy.regexPattern);
   if (regex !== undefined) hints.push(`Must match ${regex}`);
   return hints;
+}
+
+const ALTCHA_ALGORITHMS: ReadonlySet<string> = new Set(['SHA-512', 'SHA-256']);
+
+function parseCaptcha(p: JsonObject): CaptchaParams {
+  const vendor = str(p.vendor) ?? 'altcha';
+  const algorithm = str(p.algorithm);
+  const challenge = str(p.challenge);
+  const salt = str(p.salt);
+  const maxNumber = int(p.maxnumber);
+  const signature = str(p.signature);
+  if (
+    vendor !== 'altcha' ||
+    algorithm === undefined ||
+    !ALTCHA_ALGORITHMS.has(algorithm) ||
+    challenge === undefined ||
+    salt === undefined ||
+    maxNumber === undefined ||
+    maxNumber < 0 ||
+    signature === undefined
+  ) {
+    return { vendor };
+  }
+  return { vendor, puzzle: { algorithm, challenge, salt, maxNumber, signature } };
 }
 
 function parsePasskeyAssertion(
@@ -633,6 +687,8 @@ function typedParams(type: string, p: JsonObject): unknown {
         isPending: sent,
       } satisfies MagicLinkParams;
     }
+    case 'captcha':
+      return parseCaptcha(p);
     case 'passkey':
       return parsePasskeyAssertion(p);
     case 'passkey_registration':
@@ -674,6 +730,9 @@ export function parseChallenge(json: JsonValue): Challenge | undefined {
     rawParams,
     raw: o,
   };
+  // A captcha from a vendor (or a puzzle) this version cannot solve is not answerable.
+  if (type === 'captcha' && (challenge.params as CaptchaParams).puzzle === undefined)
+    challenge.supported = false;
   return challenge as Challenge;
 }
 
@@ -811,6 +870,11 @@ export type ChallengeAnswer =
   | { kind: 'magicLinkSend' }
   /** `magic_link`: ask whether the emailed link was opened, sent as `action=poll`. */
   | { kind: 'magicLinkPoll' }
+  /**
+   * `captcha` (spec/03 §4.22): the solved puzzle, ALTCHA's base64 JSON payload, sent as `payload`.
+   * `solveAltcha` (or `LoginController`, automatically) produces it.
+   */
+  | { kind: 'captcha'; payload: string }
   /** Declines a skippable required action for this login ("Not now"). */
   | { kind: 'skip' }
   /** Any other answer, e.g. for an extension challenge type (spec/03 §4.16). */
@@ -843,6 +907,7 @@ export const answerChallengeType: Record<
   organizationSelect: 'organization_select',
   magicLinkSend: 'magic_link',
   magicLinkPoll: 'magic_link',
+  captcha: 'captcha',
 };
 
 export function passkeyAssertionFields(a: PasskeyAssertion): [string, string][] {
@@ -933,6 +998,8 @@ export function answerFields(answer: ChallengeAnswer): [string, string][] {
     }
     case 'organizationSelect':
       return [['organization_id', answer.organizationId]];
+    case 'captcha':
+      return [['payload', answer.payload]];
     case 'skip':
       return [['action', 'skip']];
     case 'custom':

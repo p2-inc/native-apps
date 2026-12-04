@@ -68,6 +68,8 @@ export interface LoginStrings {
   sendLink: string;
   sendAnotherLink: string;
   sendAnotherLinkIn(seconds: number): string;
+  /** `captcha` (spec/03 §4.22): shown while the puzzle is solved, usually for a moment. */
+  captchaVerifying: string;
   continueInBrowser: string;
   completeInPopup: string;
   openWindow: string;
@@ -193,6 +195,7 @@ export const defaultLoginStrings: LoginStrings = {
   sendLink: 'Email me a link',
   sendAnotherLink: 'Send another link',
   sendAnotherLinkIn: (seconds) => `Send another link in ${seconds} s`,
+  captchaVerifying: 'Verifying you’re not a bot…',
   continueInBrowser: 'Continue in a new window',
   completeInPopup: 'This step continues on the sign-in page. A window opens; come back here when you are done.',
   openWindow: 'Open window',
@@ -226,6 +229,9 @@ export const defaultLoginStrings: LoginStrings = {
     rp_id_mismatch: 'Passkeys are not set up for this site.',
     invalid_profile: 'Some fields need attention.',
     invalid_organization: 'Choose one of your organizations.',
+    invalid_captcha: 'The check did not pass. Trying again…',
+    captcha_failed: 'This browser could not complete the check. Try again.',
+    slow_down: 'Too many attempts. Wait a minute and try again.',
     web_fallback_failed: 'The sign-in window was blocked. Allow pop-ups for this site and try again.',
     access_denied: 'You are not allowed to do that.',
   },

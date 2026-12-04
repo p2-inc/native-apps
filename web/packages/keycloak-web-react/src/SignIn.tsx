@@ -203,6 +203,7 @@ function LoginView(props: LoginViewProps & { options: LoginControllerOptions; af
         controller={controller}
         strings={strings}
         isSubmitting={state.isSubmitting}
+        verifying={state.verifying === true}
         submit={submit}
       />
     );
