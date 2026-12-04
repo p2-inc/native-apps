@@ -290,7 +290,7 @@ native-captcha                              (the demo's flow, client demo-native
 
 **Monitor first.** With `bp-mode=monitor` a refused puzzle lets the sign-in continue and is recorded as a FLAG: bot-protection's `bp.verdict` note, which its `ext-condition-bot-risk` condition reads (so a conditional subflow can ask flagged sign-ins for a second factor), the `bp_*` event details and the `keycloak_bot_protection_verdicts_total` metric (`path="native-login"`). A missing or unusable configuration fails closed in both modes.
 
-**SDK support.** The web SDK solves the puzzle in a Web Worker ([web guide](web-integration.md#captcha)). The iOS, Android, React Native and Flutter SDKs model the type but do not solve it yet: a flow with the step cannot sign in through them, so for now it goes only in the flows of clients that use the web SDK, which leaves the endpoint open through the mobile clients' flows. Add it to every native client's flow once those SDKs solve it.
+**SDK support.** The web SDK solves the puzzle in a Web Worker ([web guide](web-integration.md#captcha)) and the iOS SDK with CryptoKit off the main actor ([iOS guide](ios-integration.md#driving-custom-native-screens)); both default UIs show a short "Verifying you're not a bot…" status and continue by themselves. The Android, React Native and Flutter SDKs model the type but do not solve it yet: a flow with the step cannot sign in through them, so for now it goes only in the flows of clients that use the web or iOS SDK, which leaves the endpoint open through the other clients' flows. Add it to every native client's flow once those SDKs solve it.
 
 Evidence: [CaptchaIT](../keycloak-native-auth/demo/src/test/java/io/phasetwo/keycloak/nativeauth/demo/CaptchaIT.java).
 

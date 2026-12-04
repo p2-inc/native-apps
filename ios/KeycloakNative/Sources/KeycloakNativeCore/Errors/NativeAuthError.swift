@@ -47,6 +47,9 @@ public struct NativeAuthError: Error, CustomStringConvertible {
     public static let savedPasswordCancelled = "saved_password_cancelled"
     /// Saved-password picker: nothing saved for the app's domains, or the sheet could not be shown.
     public static let savedPasswordUnavailable = "saved_password_unavailable"
+    /// The `captcha` puzzle could not be solved here: a vendor this SDK version does not support, a
+    /// malformed puzzle, or no number matched (spec/03 §4.22). The set stays; solve again or cancel.
+    public static let captchaFailed = "captcha_failed"
   }
 
   public let code: String

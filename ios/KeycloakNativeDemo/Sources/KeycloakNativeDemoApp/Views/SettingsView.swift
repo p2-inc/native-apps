@@ -15,6 +15,7 @@ struct SettingsView: View {
   @State private var pinClientId = ""
   @State private var orgClientId = ""
   @State private var magicLinkClientId = ""
+  @State private var captchaClientId = ""
   @State private var resourceServer = ""
   @State private var loaded = false
   @State private var confirmSave = false
@@ -41,6 +42,7 @@ struct SettingsView: View {
         field("PIN", $pinClientId, prompt: "demo-native-pin", id: "settingsPinClientId")
         field("Organizations", $orgClientId, prompt: "demo-native-org", id: "settingsOrgClientId")
         field("Magic link", $magicLinkClientId, prompt: "demo-native-magic-link", id: "settingsMagicLinkClientId")
+        field("Captcha", $captchaClientId, prompt: "demo-native-captcha", id: "settingsCaptchaClientId")
         field("Step-up API", $resourceServer, prompt: "http://localhost:8091", id: "settingsResourceServer")
       } header: {
         Text("Other demo clients")
@@ -89,7 +91,7 @@ struct SettingsView: View {
   private var serverProblem: String? {
     if let problem = DemoConfig.problem(withServerURL: serverURL.trimmingCharacters(in: .whitespaces)) { return problem }
     if realm.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter the realm." }
-    if [clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId, orgClientId, magicLinkClientId].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+    if [clientId, passkeyClientId, stepUpClientId, otpClientId, pinClientId, orgClientId, magicLinkClientId, captchaClientId].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
       return "Every client ID needs a value."
     }
     if let problem = DemoConfig.problem(withServerURL: resourceServer.trimmingCharacters(in: .whitespaces)) { return "Step-up demo API: \(problem)" }
@@ -110,6 +112,7 @@ struct SettingsView: View {
     config.pinClientId = pinClientId.trimmingCharacters(in: .whitespaces)
     config.orgClientId = orgClientId.trimmingCharacters(in: .whitespaces)
     config.magicLinkClientId = magicLinkClientId.trimmingCharacters(in: .whitespaces)
+    config.captchaClientId = captchaClientId.trimmingCharacters(in: .whitespaces)
     config.resourceServer = resource
     return config
   }
@@ -132,6 +135,7 @@ struct SettingsView: View {
     pinClientId = config.pinClientId
     orgClientId = config.orgClientId
     magicLinkClientId = config.magicLinkClientId
+    captchaClientId = config.captchaClientId
     resourceServer = config.resourceServer.absoluteString
   }
 }
