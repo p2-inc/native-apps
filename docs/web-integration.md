@@ -204,7 +204,52 @@ The other properties are `--kc-font-size`, `--kc-gap`, `--kc-control-height`, `-
 
 ## The browser fallback
 
-Steps without a native variant (an unsupported required action, an identity provider) end in `redirect_to_web`. `<SignIn>` then offers "Open window": Keycloak's page opens in a popup, and when it reaches your callback the popup closes and the app is signed in. Serve a callback page that calls `completeWebFallbackPopup()` (see [`web/demo/callback.html`](../web/demo/callback.html)). Until the SSO cookie session lands ([spec/22 phase 6](../spec/22-web-sdk.md#3-phases)), Keycloak's page asks the user to sign in again.
+Steps without a native variant (an unsupported required action, an identity provider) end in `redirect_to_web`. `<SignIn>` then offers "Open window": Keycloak's page opens in a popup, and when it reaches your callback the popup closes and the app is signed in. Serve a callback page that calls `completeWebFallbackPopup()` (see [`web/demo/callback.html`](../web/demo/callback.html)). Without the SSO cookie session below, Keycloak's page asks a signed-in user to sign in again; with it, the popup goes straight to the action.
+
+## The SSO cookie session
+
+By default only your app is signed in: Keycloak's own pages (your other apps on the realm, the account console, the browser fallback) do not know the user. The SSO cookie session signs the browser in to Keycloak too, for the same user session as your app ([spec/22 §6](../spec/22-web-sdk.md#6-phase-6-the-sso-cookie-session)).
+
+**Recommended: put Keycloak on a custom domain that matches your app's domain**, for example `auth.example.com` for an app on `app.example.com` (passkeys want the same setup). Then the SDK signs the browser in to Keycloak in the background right after the embedded sign-in, and signing in never needs a redirect:
+
+1. Set the client attribute `native-auth.web-sso-cookie` to `true`. The client needs the exact `native-auth.web-fallback-redirect-uri` from the table above, listed among its redirect URIs: its origin is your app's origin, the only one Keycloak accepts these requests from. Keep DPoP on (the default): Keycloak gives an SSO cookie code only to a DPoP-bound session unless the client also sets `native-auth.web-sso-cookie-allow-without-dpop=true`.
+2. Turn it on in the SDK:
+
+```ts
+const kc = KeycloakWeb.configure({
+  issuer: 'https://auth.example.com/realms/acme',
+  clientId: 'web',
+  ssoCookie: 'fetch',
+  onSsoCookie: (result) => {
+    // { status: 'set' } or { status: 'refused', reason: 'cross_site_blocked' | <error code> }
+  },
+});
+```
+
+After each sign-in (also sign-up and password reset), once `onResult` has run, the SDK posts a one-time code to Keycloak with a credentialed `fetch`, then asks Keycloak whether the browser kept the cookie, and reports the outcome to `onSsoCookie`. The page does not move. `kc.setSsoCookie()` does the same on demand and resolves with the same result.
+
+### Why the domain matters
+
+Keycloak's cookies live on Keycloak's host. Whether the browser keeps a cookie from a background request depends on the **site**: the scheme plus the registrable domain. Subdomains and ports do not count, so `auth.example.com` and `app.example.com` are the same site even though they are different origins.
+
+| Keycloak | Your app | Same site? | `ssoCookie: 'fetch'` |
+| --- | --- | --- | --- |
+| `auth.example.com` (custom domain) | `app.example.com` | yes | `set` in every browser |
+| `auth.example.com` | `example.com` | yes | `set` in every browser |
+| a provider's domain, e.g. `acme.keycloak-host.example` | `app.example.com` | no | depends on the browser's third-party cookie rules: Safari refuses it, Chrome keeps it while third-party cookies are allowed, Firefox may keep it only in a partition for your app's site (then Keycloak's own pages do not see it, although the check, made from your app, does). The SDK reports `refused` with `cross_site_blocked` when the browser did not keep it |
+
+When `onSsoCookie` reports `cross_site_blocked`, set up a custom domain for Keycloak on your app's domain. Your app's own session is never affected by a refusal, and nothing navigates.
+
+### Without a matching custom domain
+
+Two fallback modes set the cookie in a top-level navigation, which every browser treats as first-party:
+
+- `ssoCookie: 'popup'`: the page stays. A small popup sets the cookie right after a quick sign-in (while the click still counts as user activation). Otherwise call `kc.setSsoCookie({ mode: 'popup' })` from a click, for example on an "Account settings" button that then opens the account console. This is also what to offer after a `cross_site_blocked` refusal in `fetch` mode.
+- `ssoCookie: 'redirect'`: after each sign-in, once `onResult` has run, the page goes through Keycloak and back to your callback page, which hands the URL to the app (the demo's [`callback.html`](../web/demo/callback.html) does). `KeycloakProvider`, the web components and the Vue plugin finish it with `kc.handleRedirectCallback()`: the URL the user was on is put back, the session is restored from IndexedDB, and the outcome goes to `onSsoCookie` (`callback.ssoCookie` is `set` or `failed`). The app reloads once per sign-in, and it needs the default IndexedDB storage.
+
+In every mode, the browser fallback of a signed-in user sets the cookie on its way to Keycloak's page, so Keycloak goes straight to the action instead of asking for the password.
+
+With any mode but `off`, `kc.signOut()` ends the whole Keycloak session (every app that joined it through the browser), not only the app's tokens; signing out in another app ends the app's session at its next refresh. Failures never sign the user out of the app: the outcome is reported (`onSsoCookie`, plus a warning through `onWarning`) and the app's own session goes on. The login CSRF defense is the browser's `Origin` header on the request Keycloak receives, so keep the callback page on your app's origin.
 
 ## Tokens and sessions
 
@@ -214,7 +259,7 @@ Steps without a native variant (an unsupported required action, an identity prov
 | Refresh token, post-login `auth_session` | IndexedDB, bound by DPoP to the key below |
 | DPoP private key | IndexedDB, a non-extractable `CryptoKey` (it cannot be read, only used by this origin) |
 
-An embedded sign-in creates a Keycloak user session on the server but sets no Keycloak cookie in the browser. The refresh token keeps the user signed in until the realm's SSO idle or maximum lifetime ends that session. Refreshes are serialized across tabs, and every tab of the origin follows sign-in, refresh and sign-out. `kc.signOut()` revokes the refresh token (ending the Keycloak session) and forgets the key. Use `storage: 'memory'` to keep nothing across reloads.
+An embedded sign-in creates a Keycloak user session on the server but sets no Keycloak cookie in the browser (unless you turn on [the SSO cookie session](#the-sso-cookie-session)). The refresh token keeps the user signed in until the realm's SSO idle or maximum lifetime ends that session. Refreshes are serialized across tabs, and every tab of the origin follows sign-in, refresh and sign-out. `kc.signOut()` revokes the refresh token (ending the Keycloak session) and forgets the key. Use `storage: 'memory'` to keep nothing across reloads.
 
 Add your Keycloak origin to the page's Content Security Policy `connect-src`.
 
@@ -243,4 +288,4 @@ cd demo && docker compose up --wait
 cd ../../web && npm install && npm run dev --workspace keycloak-web-demo
 ```
 
-Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components) or `http://localhost:5173/shadcn.html` (the shadcn registry) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP.
+Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components) or `http://localhost:5173/shadcn.html` (the shadcn registry) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.

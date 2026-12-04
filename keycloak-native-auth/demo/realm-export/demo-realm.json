@@ -135,6 +135,32 @@
       }
     },
     {
+      "clientId": "demo-web-sso",
+      "name": "Demo Web App (SSO cookie)",
+      "description": "Like demo-web, with native-auth.web-sso-cookie on: after a login the web SDK sets Keycloak's browser SSO cookie for the same user session (spec/22 \u00a76)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "native-auth.enabled": "true",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "post.logout.redirect.uris": "+",
+        "native-auth.web-fallback-redirect-uri": "http://localhost:5173/callback.html",
+        "native-auth.web-sso-cookie": "true"
+      }
+    },
+    {
       "clientId": "demo-native-alt",
       "name": "Demo iOS App (alternatives flow)",
       "description": "Same as demo-native but bound to the 'native-alternatives' flow (spec/08 Q2 prototype)",

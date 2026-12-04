@@ -19,6 +19,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  },
   "keywords": ["keycloak", "authentication", "passkeys", "dpop", "oauth", "spa", "first-party-apps"],
   "repository": {
     "type": "git",

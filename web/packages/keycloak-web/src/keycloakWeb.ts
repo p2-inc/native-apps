@@ -11,6 +11,15 @@ import {
   type PasskeyPlatform,
   type RegisteredPasskey,
 } from './passkeys';
+import {
+  SSO_COOKIE_CROSS_SITE_BLOCKED,
+  SsoCookie,
+  ssoCookieState,
+  submitForm,
+  parseSsoCookieCallback,
+  type SsoCookieMode,
+  type SsoCookieResult,
+} from './ssoCookie';
 import { IndexedDBStore, MemoryStore, type KeyValueStore } from './storage';
 import { accessTokenClaims, authorizationScheme, idTokenClaims, isDPoPBound, Tokens, type Credentials } from './tokens';
 import {
@@ -48,7 +57,32 @@ export interface KeycloakWebOptions {
    * then retries the request once. Without a handler the call fails with `step_up_required`.
    */
   onStepUpRequired?: (request: StepUpRequest) => Promise<boolean>;
+  /**
+   * Sets Keycloak's browser SSO cookie for the signed-in session, so the user is also signed in to the
+   * realm's other apps, the account console and the browser fallback (spec/22 §6). Needs the client
+   * setting `native-auth.web-sso-cookie=true`. Default `off`; `fetch` is the recommended mode (no
+   * navigation; needs Keycloak on a custom domain that shares the app's registrable domain). See
+   * `SsoCookieMode`.
+   */
+  ssoCookie?: SsoCookieMode;
+  /**
+   * Receives the outcome each time the SDK sets (or fails to set) the SSO cookie: after a login, from
+   * `setSsoCookie()`, and on the return of a `redirect`. On `refused` nothing navigates: offer
+   * `setSsoCookie({ mode: 'popup' })` behind a button if the app wants the browser signed in anyway.
+   */
+  onSsoCookie?: (result: SsoCookieResult) => void;
   metadataCacheTtlMs?: number;
+}
+
+/** Options of `KeycloakWeb.setSsoCookie`. */
+export interface SetSsoCookieOptions {
+  /**
+   * Default `fetch`: a background request, no navigation. `popup` (call it from a click) and
+   * `redirect` are for deployments where Keycloak is not on the app's site (`cross_site_blocked`).
+   */
+  mode?: 'fetch' | 'redirect' | 'popup';
+  /** `redirect` only: the URL to come back to; default the current one. */
+  returnTo?: string;
 }
 
 /** What a resource server asked for (RFC 9470). */
@@ -77,6 +111,10 @@ export class KeycloakWeb {
   readonly presenter: WebAuthenticationPresenter;
   private readonly warn: (message: string) => void;
   private stepUpHandler: ((request: StepUpRequest) => Promise<boolean>) | undefined;
+  /** The SSO cookie session's mode (spec/22 §6). */
+  readonly ssoCookieMode: SsoCookieMode;
+  private readonly sso: SsoCookie;
+  private readonly ssoCookieListener: ((result: SsoCookieResult) => void) | undefined;
 
   private constructor(options: KeycloakWebOptions) {
     this.issuer = options.issuer.replace(/\/+$/, '');
@@ -92,6 +130,14 @@ export class KeycloakWeb {
     this.passkeyPlatform = options.passkeyPlatform ?? new BrowserPasskeyPlatform();
     this.presenter = options.webPresenter ?? new PopupPresenter();
     this.stepUpHandler = options.onStepUpRequired;
+    this.ssoCookieMode = options.ssoCookie ?? 'off';
+    this.ssoCookieListener = options.onSsoCookie;
+    if (this.ssoCookieMode !== 'off' && options.dpop === 'disabled') {
+      // spec/22 §6: Keycloak refuses an SSO cookie code for a session without DPoP unless the client
+      // sets native-auth.web-sso-cookie-allow-without-dpop=true.
+      this.warn('ssoCookie with dpop "disabled" needs the client setting native-auth.web-sso-cookie-allow-without-dpop=true');
+    }
+    this.sso = new SsoCookie(this.clientId, this.issuer, this.transport, this.dpopSigner, this.credentials);
   }
 
   static configure(options: KeycloakWebOptions): KeycloakWeb {
@@ -125,8 +171,18 @@ export class KeycloakWeb {
     return this.credentials.restore();
   }
 
-  /** Signs out: ends the Keycloak session, forgets the tokens and the DPoP key. */
+  /**
+   * Signs out: ends the Keycloak session, forgets the tokens and the DPoP key. With the SSO cookie
+   * session on, the whole Keycloak session ends, every app that joined it through the browser too.
+   */
   async signOut(): Promise<void> {
+    if (this.ssoCookieMode !== 'off') {
+      try {
+        await this.sso.logout();
+      } catch (e) {
+        this.warn(`Ending the browser session failed: ${String(e)}`);
+      }
+    }
     await this.credentials.logout();
     await this.dpopSigner?.reset();
   }
@@ -184,16 +240,148 @@ export class KeycloakWeb {
   // Browser fallback
 
   webFallback(): WebFallback {
-    return new WebFallback(this.clientId, this.issuer, this.metadataClient, this.presenter, this.tokens);
+    return new WebFallback(
+      this.clientId,
+      this.issuer,
+      this.metadataClient,
+      this.presenter,
+      this.tokens,
+      this.ssoCookieMode === 'off' ? undefined : this.sso,
+      this.warn
+    );
   }
 
   /**
    * After a full-page `redirect_to_web` (`webFallback().redirect`): exchanges the code on this URL,
-   * stores the credentials and returns them; `undefined` when this page load is not a callback.
+   * stores the credentials and returns them; `undefined` when this page load is not a callback. Also
+   * finishes the return of a `redirect`-mode SSO cookie navigation (`ssoCookie` in the result): the
+   * session is restored from the stored refresh token.
    */
-  async handleRedirectCallback(): Promise<{ credentials: Credentials; kcActionStatus?: string; returnTo: string } | undefined> {
+  async handleRedirectCallback(): Promise<
+    { credentials: Credentials; kcActionStatus?: string; returnTo: string; ssoCookie?: 'set' | 'failed' } | undefined
+  > {
+    const sso = typeof window === 'undefined' ? undefined : this.sso.handleCallback(window.location.href);
+    if (sso !== undefined) {
+      this.report(
+        sso.error === undefined
+          ? { status: 'set', mode: 'redirect' }
+          : { status: 'refused', mode: 'redirect', reason: sso.error.code, error: sso.error }
+      );
+      window.history.replaceState(null, '', sso.returnTo);
+      const credentials = await this.credentials.restore();
+      return credentials === undefined ? undefined : { credentials, returnTo: sso.returnTo, ssoCookie: sso.set ? 'set' : 'failed' };
+    }
     const result = await this.webFallback().handleRedirectCallback();
     if (result !== undefined) await this.credentials.store(result.credentials);
+    return result;
+  }
+
+  // SSO cookie session (spec/22 §6)
+
+  /** The SSO cookie session's requests (one-time code, sign-out), for custom navigations. */
+  ssoCookie(): SsoCookie {
+    return this.sso;
+  }
+
+  /**
+   * Sets Keycloak's browser SSO cookie for the signed-in session (spec/22 §6) and resolves with the
+   * outcome, also reported to `onSsoCookie`. It never throws for an outcome: a refusal is a result.
+   *
+   * - `fetch` (default): mints a code, posts it with a credentialed background `fetch`, then asks
+   *   Keycloak whether the browser kept the cookie. `refused` with `cross_site_blocked` means it did
+   *   not (Keycloak is on another site than the app); nothing navigates.
+   * - `popup`: opens the window before anything is awaited, so call it from a click handler; resolves
+   *   once the popup reached the callback page.
+   * - `redirect`: leaves the page and comes back to `returnTo` through the client's web fallback
+   *   redirect URI, where `handleRedirectCallback()` reports the outcome; it never resolves.
+   */
+  async setSsoCookie(options: SetSsoCookieOptions = {}): Promise<SsoCookieResult> {
+    const mode = options.mode ?? 'fetch';
+    const popup = mode === 'popup' && this.presenter instanceof PopupPresenter ? this.presenter : undefined;
+    if (mode === 'popup' && popup === undefined) {
+      return this.refused(mode, new NativeAuthError(NativeAuthErrorCode.webFallbackFailed, 'The popup mode needs the default PopupPresenter'));
+    }
+    // Inside the click: the popup opens before the first await.
+    popup?.prepare();
+    let code;
+    try {
+      code = await this.sso.code();
+    } catch (e) {
+      popup?.discard();
+      return this.refused(mode, e);
+    }
+    if (mode === 'fetch') {
+      try {
+        await this.sso.fetchCookie(code);
+        const sid = this.sessionId();
+        if (sid === undefined) throw new NativeAuthError(NativeAuthErrorCode.invalidResponse, 'The tokens carry no sid to confirm the SSO cookie with');
+        if (!(await this.sso.status(sid))) {
+          return this.report({ status: 'refused', mode, reason: SSO_COOKIE_CROSS_SITE_BLOCKED });
+        }
+      } catch (e) {
+        return this.refused(mode, e);
+      }
+      return this.report({ status: 'set', mode });
+    }
+    const state = ssoCookieState();
+    if (popup === undefined) {
+      this.sso.rememberRedirect(state, options.returnTo ?? window.location.href);
+      submitForm(code.cookieEndpoint, this.sso.fields(code, { state }));
+      // The page is unloading.
+      return new Promise<never>(() => {});
+    }
+    try {
+      const callback = parseSsoCookieCallback(await popup.submit(code.cookieEndpoint, this.sso.fields(code, { state }), code.redirectUri));
+      if (callback === undefined || callback.state !== state) {
+        throw new NativeAuthError(NativeAuthErrorCode.invalidResponse, 'Unexpected return from the SSO cookie navigation');
+      }
+      if (callback.error !== undefined) throw callback.error;
+    } catch (e) {
+      return this.refused(mode, e);
+    }
+    return this.report({ status: 'set', mode });
+  }
+
+  /**
+   * Called by `LoginController` after a login on this page: sets the SSO cookie as `ssoCookie` says.
+   * `fetch` runs in the background; `redirect` needs a persistent store (the page reloads); `popup`
+   * runs only while the login click still counts as user activation (otherwise the browser fallback or
+   * `setSsoCookie()` sets it later). The outcome goes to `onSsoCookie`; the app's own session is not
+   * affected.
+   */
+  async setSsoCookieAfterLogin(): Promise<void> {
+    if (this.ssoCookieMode === 'off') return;
+    if (this.ssoCookieMode === 'redirect' && this.store instanceof MemoryStore) {
+      this.warn('ssoCookie "redirect" needs a persistent store (the page reloads); the SSO cookie was not set');
+      return;
+    }
+    const activation = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (this.ssoCookieMode === 'popup' && activation?.isActive === false) return;
+    await this.setSsoCookie({ mode: this.ssoCookieMode });
+  }
+
+  /** The user session id of the signed-in tokens (`sid`), which the status check compares with. */
+  private sessionId(): string | undefined {
+    const c = this.credentials.snapshot;
+    if (c === undefined) return undefined;
+    const sid = idTokenClaims(c)?.sid ?? accessTokenClaims(c)?.sid;
+    return typeof sid === 'string' ? sid : undefined;
+  }
+
+  private refused(mode: 'fetch' | 'redirect' | 'popup', e: unknown): SsoCookieResult {
+    const error = NativeAuthError.from(e);
+    return this.report({ status: 'refused', mode, reason: error.code, error });
+  }
+
+  private report(result: SsoCookieResult): SsoCookieResult {
+    if (result.status === 'refused') {
+      this.warn(`The SSO cookie was not set (${result.mode}): ${result.reason}${result.error?.errorDescription ? ` ${result.error.errorDescription}` : ''}`);
+    }
+    try {
+      this.ssoCookieListener?.(result);
+    } catch (e) {
+      this.warn(`onSsoCookie threw: ${String(e)}`);
+    }
     return result;
   }
 

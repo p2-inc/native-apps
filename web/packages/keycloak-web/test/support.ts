@@ -18,6 +18,7 @@ import {
   type FlowStep,
   type HttpRequest,
   type HttpResponse,
+  type KeycloakWebOptions,
   type LoginParameters,
   type NativeLoginFlow,
   type PasskeyAssertion,
@@ -258,6 +259,8 @@ export function replay(
     metadataFrom?: string;
     /** Answers requests the transcript did not record (it returns `undefined` for the others). */
     intercept?: (request: HttpRequest) => HttpResponse | undefined;
+    /** Extra `KeycloakWeb.configure` options (e.g. `ssoCookie`). */
+    configure?: Partial<KeycloakWebOptions>;
   } = {}
 ): Harness {
   const metadata = loadTranscript(options.metadataFrom ?? METADATA);
@@ -280,6 +283,7 @@ export function replay(
     passkeyPlatform: passkeys,
     ...(options.presenter !== undefined && { webPresenter: options.presenter }),
     onWarning: () => {},
+    ...options.configure,
   });
   return { kc, transport, transcripts, passkeys, store };
 }

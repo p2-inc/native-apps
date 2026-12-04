@@ -106,6 +106,25 @@ public final class Protocol {
   public static final String STATE = "state";
   public static final String REASON = "reason";
   public static final String EXPIRES_IN = "expires_in";
+  // SSO cookie session (spec/22 §6)
+  /** One-time code that sets Keycloak's browser SSO cookie for the user session of a post-login {@code auth_session}. */
+  public static final String SSO_CODE = "sso_code";
+  public static final String CODE_VERIFIER = "code_verifier";
+  /** Where the browser posts {@link #SSO_CODE} (a top-level form navigation). */
+  public static final String COOKIE_ENDPOINT = "cookie_endpoint";
+  /** Query parameter on the return to the app: {@code set} once the cookie is set. */
+  public static final String SSO_COOKIE = "sso_cookie";
+  public static final String SSO_COOKIE_SET = "set";
+  /**
+   * {@code response_mode=json} on the cookie request: the credentialed {@code fetch} form (spec/22
+   * §6.3), answered with JSON and credentialed CORS instead of a {@code 303}.
+   */
+  public static final String RESPONSE_MODE = "response_mode";
+  public static final String RESPONSE_MODE_JSON = "json";
+  /** The user session id ({@code sid} of the app's ID token) the status check compares the browser's cookie with. */
+  public static final String SID = "sid";
+  /** The status check's answer: whether the browser's Keycloak cookie belongs to that user session. */
+  public static final String ACTIVE = "active";
 
   // ---- error codes (spec/03 §3) ----
   public static final String ERR_INSUFFICIENT_AUTHORIZATION = "insufficient_authorization";
@@ -120,6 +139,10 @@ public final class Protocol {
   public static final String ERR_SERVER_ERROR = "server_error";
   /** RFC 6750 error for the bearer-authenticated endpoints (spec/03 §6). */
   public static final String ERR_INVALID_TOKEN = "invalid_token";
+  /** RFC 6749: the client may not use this endpoint (the SSO cookie setting is off, spec/22 §6). */
+  public static final String ERR_UNAUTHORIZED_CLIENT = "unauthorized_client";
+  /** RFC 6749: the one-time code is unknown, used, expired, or its verifier does not match (spec/22 §6). */
+  public static final String ERR_INVALID_GRANT = "invalid_grant";
 
   // ---- descriptor error codes (spec/03 §3.3 / §4) ----
   public static final String DESC_ERR_INVALID_CREDENTIAL = "invalid_credential";
@@ -169,6 +192,12 @@ public final class Protocol {
   public static final String DEFAULT_RESET_CREDENTIALS_FLOW_ALIAS = "native-reset-credentials";
   /** Client attribute: {@code redirect_uri} used for {@code redirect_to_web} (spec/03 §3.4); defaults to the first registered one. */
   public static final String CLIENT_ATTR_WEB_FALLBACK_REDIRECT_URI = "native-auth.web-fallback-redirect-uri";
+  /**
+   * Client attribute (spec/22 §6): {@code true} lets the client trade its post-login {@code auth_session}
+   * for a one-time code that sets Keycloak's browser SSO cookie. Off by default.
+   */
+  public static final String CLIENT_ATTR_WEB_SSO_COOKIE = "native-auth.web-sso-cookie";
+  public static final String CLIENT_ATTR_WEB_SSO_COOKIE_ALLOW_WITHOUT_DPOP = "native-auth.web-sso-cookie-allow-without-dpop";
   /** Provider id of the native passkey-registration required action (spec/03 §4.4); referenced by {@code native-passkey}'s enrol-on-first-login. */
   public static final String PASSKEY_REGISTER_ACTION = "native-passkey-register";
   /** Realm attribute: {@code true} restricts {@code /passkey/register/*} to tokens issued to native-enabled clients (spec/11 D5). */

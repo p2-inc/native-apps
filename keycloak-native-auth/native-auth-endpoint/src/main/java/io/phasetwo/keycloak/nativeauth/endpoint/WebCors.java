@@ -9,7 +9,10 @@ import org.keycloak.protocol.oidc.utils.WebOriginsUtils;
 
 /**
  * CORS for browser clients of the native endpoint (the web SDK, spec/22). The endpoint uses no
- * cookies, so no credentials are allowed: a browser calls it with {@code credentials: "omit"}.
+ * cookies, so no credentials are allowed: a browser calls it with {@code credentials: "omit"}. The
+ * exception is the SSO cookie session's fetch form and status check (spec/22 §6), whose whole point
+ * is Keycloak's browser cookie: they allow credentials, for the client's exact app origin only
+ * ({@link #credentialed}, {@link #credentialedPreflight}), never {@code *}.
  *
  * <p>A request's {@code Origin} is allowed when it is one of the Web Origins of the client the
  * request belongs to (Keycloak's own rule for the token endpoint, including {@code +} and {@code
@@ -47,6 +50,38 @@ final class WebCors {
           .header("Access-Control-Allow-Headers", ALLOWED_HEADERS)
           .header("Access-Control-Max-Age", MAX_AGE_SECONDS)
           .header("Vary", "Origin");
+    }
+    return builder.build();
+  }
+
+  /**
+   * Answers the preflight of a credentialed SSO cookie request (spec/22 §6). A urlencoded POST with
+   * only {@code Accept} and {@code Content-Type} needs none, but a browser may still send one (a
+   * non-safelisted header added by the page). Allowed only for an origin that is exactly the app origin
+   * of an enabled client with the setting on; the actual request checks its own client again.
+   */
+  static Response credentialedPreflight(KeycloakSession session, java.util.function.Predicate<String> appOrigin) {
+    Response.ResponseBuilder builder = Response.noContent();
+    String origin = origin(session);
+    if (origin != null && appOrigin.test(origin)) {
+      builder
+          .header("Access-Control-Allow-Origin", origin)
+          .header("Access-Control-Allow-Credentials", "true")
+          .header("Access-Control-Allow-Methods", "POST, OPTIONS")
+          .header("Access-Control-Allow-Headers", "Accept, Content-Type")
+          .header("Access-Control-Max-Age", MAX_AGE_SECONDS);
+    }
+    return builder.header("Vary", "Origin").build();
+  }
+
+  /**
+   * {@code response} readable by a credentialed {@code fetch} from {@code origin} (the client's exact
+   * app origin, already checked by the caller); unchanged when {@code origin} is {@code null}.
+   */
+  static Response credentialed(Response response, String origin) {
+    Response.ResponseBuilder builder = Response.fromResponse(response).header("Vary", "Origin");
+    if (origin != null) {
+      builder.header("Access-Control-Allow-Origin", origin).header("Access-Control-Allow-Credentials", "true");
     }
     return builder.build();
   }

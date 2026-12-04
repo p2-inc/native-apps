@@ -135,15 +135,28 @@ public final class NativeAuthConfig {
         .orElse(null);
   }
 
+  /** Client attribute {@code native-auth.web-sso-cookie} (spec/22 §6); off unless {@code true}. */
+  public static boolean webSsoCookieEnabled(ClientModel client) {
+    return client != null && Boolean.parseBoolean(client.getAttribute(Protocol.CLIENT_ATTR_WEB_SSO_COOKIE));
+  }
+
   /**
-   * Maximum age (seconds) of the authentication behind an access token presented to the passkey
-   * registration endpoints (spec/07 §5); 0 disables the check.
+   * Client attribute {@code native-auth.web-sso-cookie-allow-without-dpop} (spec/22 §6): off unless
+   * {@code true}, so by default only a DPoP-bound session can mint an SSO cookie code.
    */
+  public static boolean webSsoCookieAllowsWithoutDpop(ClientModel client) {
+    return client != null && Boolean.parseBoolean(client.getAttribute(Protocol.CLIENT_ATTR_WEB_SSO_COOKIE_ALLOW_WITHOUT_DPOP));
+  }
+
   /** Realm attribute {@code native-auth.non-native-execution} (spec/03 §3.4); default {@code error}. */
   public static boolean nonNativeExecutionRedirectsToWeb(RealmModel realm) {
     return "redirect_to_web".equals(realm.getAttribute(Protocol.ATTR_NON_NATIVE_EXECUTION));
   }
 
+  /**
+   * Maximum age (seconds) of the authentication behind an access token presented to the passkey
+   * registration endpoints (spec/07 §5); 0 disables the check.
+   */
   public static int passkeyRegistrationMaxAge(RealmModel realm) {
     String value = realm.getAttribute(Protocol.ATTR_PASSKEY_REGISTRATION_MAX_AGE);
     if (value == null || value.isBlank()) return Protocol.DEFAULT_PASSKEY_REGISTRATION_MAX_AGE;
