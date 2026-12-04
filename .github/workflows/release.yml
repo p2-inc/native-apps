@@ -56,9 +56,9 @@ jobs:
           mkdir -p ../dist/providers
           # demo/target/providers holds every provider jar: ours, ba-itsys' push MFA rebuild and keycloak-pin (ELv2, COPYING).
           cp demo/target/providers/*.jar COPYING ../dist/providers/
-          # keycloak-orgs (with dnsjava) and keycloak-magic-link are in the demo for native-auth-orgs' and
-          # native-auth-magic-link's tests; deployments bring their own.
-          rm -f ../dist/providers/keycloak-orgs.jar ../dist/providers/dnsjava.jar ../dist/providers/keycloak-magic-link.jar
+          # keycloak-orgs (with dnsjava), keycloak-magic-link and keycloak-bot-protection are in the demo for
+          # native-auth-orgs', native-auth-magic-link's and native-auth-captcha's tests; deployments bring their own.
+          rm -f ../dist/providers/keycloak-orgs.jar ../dist/providers/dnsjava.jar ../dist/providers/keycloak-magic-link.jar ../dist/providers/keycloak-bot-protection.jar
           cp push-mfa-extension-java21/LICENSE ../dist/providers/LICENSE-keycloak-push-mfa-extension
           cp push-mfa-extension-java21/NOTICE ../dist/providers/NOTICE-keycloak-push-mfa-extension
           (cd ../dist/providers && zip -q -r "../keycloak-native-auth-providers-$TAG.zip" .)

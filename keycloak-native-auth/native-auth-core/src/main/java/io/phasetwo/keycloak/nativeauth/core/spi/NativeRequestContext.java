@@ -113,6 +113,13 @@ public final class NativeRequestContext {
    */
   public static final String SESSION_ATTR_FAILURE_DESCRIPTION = "native-auth.failure-description";
 
+  /**
+   * Request attribute: with {@code context.failure(ACCESS_DENIED)}, the number of seconds (an {@link
+   * Integer}) the client must wait; the endpoint then answers {@code 429 slow_down} with {@code
+   * Retry-After} instead of {@code 403 access_denied} (spec/03 §3.5, the captcha issuance limit of §4.22).
+   */
+  public static final String SESSION_ATTR_FAILURE_RETRY_AFTER = "native-auth.failure-retry-after";
+
   /** Entity of the marker response. Never reaches a client; the endpoint replaces it. */
   public static final String MARKER = "native-auth-challenge";
 

@@ -1,0 +1,214 @@
+{
+  "test": "CaptchaIT.oneLoginGetsThreePuzzles",
+  "recorded_at": "2026-12-04T22:08:52.155378Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+  "base_url": "http://localhost:52876",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-captcha",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "B24Z44J7BhBTJgyCuWStY14X97WupmX7qNYPTlRRfc8",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..kxhu49WefzuHBRqH.bTLXV1qdP73Nbl_hxH9yFlwcwgwXagiIQsy2FniREMFwrOBC7e3i59QFdFkNhj7y0ei1XdFJjDifhYo-YIBOmGfviXSNNOTrwRpY8SUNjiN32goHEyZ_2tD4ZY9KH85nriZtCwAqOSuh3iRrgkXZVZZheboC6WaLJXa8OU11agwhZriqgrLfAyI-rZAOOTROkyvIwCqudEJeXraK.MRp0KQEZfTUwhrqBgQg2lw",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "captcha",
+              "id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+              "label": "Verify that you are not a bot",
+              "required": true,
+              "params": {
+                "vendor": "altcha",
+                "algorithm": "SHA-512",
+                "challenge": "7ec2d114635dff9d8767efd4241e13c8ca2d4a42a6fb018350abf028308b0f5be77a85fd43301c52c07b50601faa6daccbb6bc025f8a89038578366678159b75",
+                "salt": "af6e01d73acf6d27400a196f?alg=SHA-512&expires=1796422732&kid=097685d4-e01d-44a2-b4e6-44f106b7c3c7&action=native-login&max=1000&",
+                "maxnumber": 1000,
+                "signature": "7f466f7808f1a0bbd8bf91d48d5be95c003d3b755ca5a6e82d8a99956e97542f27cf36ce8afd996def90c7ff3ff9061796397e6a9dcb1544b4d8918e6317aa13"
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (captcha)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..kxhu49WefzuHBRqH.bTLXV1qdP73Nbl_hxH9yFlwcwgwXagiIQsy2FniREMFwrOBC7e3i59QFdFkNhj7y0ei1XdFJjDifhYo-YIBOmGfviXSNNOTrwRpY8SUNjiN32goHEyZ_2tD4ZY9KH85nriZtCwAqOSuh3iRrgkXZVZZheboC6WaLJXa8OU11agwhZriqgrLfAyI-rZAOOTROkyvIwCqudEJeXraK.MRp0KQEZfTUwhrqBgQg2lw",
+          "challenge_type": "captcha",
+          "challenge_id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+          "payload": "bm90IGEgc29sdXRpb24="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..YwUNPLIUAdlKtlDd.QA6PcGOA6hFNM1CzU-VMIAnxuHoURkbvdTd-STNa3-T8WnbgRMr4nd7MLak8Dt1pl6e83DiCa8YaxIDJBTaUuH-UM0LurG2xr3eKrhInSn7Us2_vj8uYwsykUoEUew1y4Heriy2SUM1HIneShAh0H5aLOMQ9QYIEdqaM-a42rTB7bymeHbyIH-CYC5K7I1TRM1nybI_aQfYP5vLq.duOlybIgezCynymYF2mpfA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "captcha",
+              "id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+              "label": "Verify that you are not a bot",
+              "required": true,
+              "error": {
+                "code": "invalid_captcha",
+                "message": "The verification failed; solve the new puzzle"
+              },
+              "params": {
+                "vendor": "altcha",
+                "algorithm": "SHA-512",
+                "challenge": "00e80d10ae870b621212cd6e3c3f138f1c936bf10233575f1f90a9a3f6bd6cc47e140eb6c33b63c071dc0f3ff56138baea2fb02374cd05c9fa957b897de7bed2",
+                "salt": "ad75508ab9fd5b83ad12672c?alg=SHA-512&expires=1796422732&kid=097685d4-e01d-44a2-b4e6-44f106b7c3c7&action=native-login&max=1000&",
+                "maxnumber": 1000,
+                "signature": "da90cffd503fb177bceecdc84d93d6be3acd85f0bab791b991825384b020afec7dae041e5594c268c7d8a381ddbea42556bb3ee6f7f158deb93748f48f9db2cb"
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (captcha)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..YwUNPLIUAdlKtlDd.QA6PcGOA6hFNM1CzU-VMIAnxuHoURkbvdTd-STNa3-T8WnbgRMr4nd7MLak8Dt1pl6e83DiCa8YaxIDJBTaUuH-UM0LurG2xr3eKrhInSn7Us2_vj8uYwsykUoEUew1y4Heriy2SUM1HIneShAh0H5aLOMQ9QYIEdqaM-a42rTB7bymeHbyIH-CYC5K7I1TRM1nybI_aQfYP5vLq.duOlybIgezCynymYF2mpfA",
+          "challenge_type": "captcha",
+          "challenge_id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+          "payload": "bm90IGEgc29sdXRpb24="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..Nek5EfuuROsSDFFZ.NDWBv2AhGE5xaoyvQjLD834-5AjTFToy4lnkjrOQo4c9-i9U82TaTsiUpHJZjVEgGw_hzBMsrE2RG8r1TwIaO0_cZ3FreeoruxSMGSHRcxepE-RUXSTDwICUC0DWnZPPDbUQD5OyhfrdRETaHT5sorKrw5xGSYLxDhlS56o1iP7Zmq_KOwC-P4ONBEfS9v6P1kInskPNEaVj5tcG.4QF1_h-1GcyrypOoqV8HLA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "captcha",
+              "id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+              "label": "Verify that you are not a bot",
+              "required": true,
+              "error": {
+                "code": "invalid_captcha",
+                "message": "The verification failed; solve the new puzzle"
+              },
+              "params": {
+                "vendor": "altcha",
+                "algorithm": "SHA-512",
+                "challenge": "c5ce35dd5ba35e3c46622b95e3e2b922c0e6b21e608b1308de9c3a33cf9cd03b5e0df3cd1f5beead6a197bb49d658a1566ca2342465ce9d198c256acc04ac576",
+                "salt": "e108a1e100fc6cf10c36692b?alg=SHA-512&expires=1796422732&kid=097685d4-e01d-44a2-b4e6-44f106b7c3c7&action=native-login&max=1000&",
+                "maxnumber": 1000,
+                "signature": "2203b71ad8b23eb34b37fbd3dec1b0cc963e9d84ac18a348ac07ed71dd60836993f75c4b10bcda6e1f3a9520ec8a8977d0cdcd0c027f0f3036fcdddddead18f2"
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo app (captcha)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYWVhMTQ0MjYtN2RiMy00ZjYyLWE3ZmUtMDcxZGUxYzNlYzBiIn0..Nek5EfuuROsSDFFZ.NDWBv2AhGE5xaoyvQjLD834-5AjTFToy4lnkjrOQo4c9-i9U82TaTsiUpHJZjVEgGw_hzBMsrE2RG8r1TwIaO0_cZ3FreeoruxSMGSHRcxepE-RUXSTDwICUC0DWnZPPDbUQD5OyhfrdRETaHT5sorKrw5xGSYLxDhlS56o1iP7Zmq_KOwC-P4ONBEfS9v6P1kInskPNEaVj5tcG.4QF1_h-1GcyrypOoqV8HLA",
+          "challenge_type": "captcha",
+          "challenge_id": "e38cec15-022e-4672-ba1c-b3aa8a2b90d3",
+          "payload": "bm90IGEgc29sdXRpb24="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "access_denied",
+          "error_description": "Too many verification attempts; start again",
+          "protocol_version": "1"
+        }
+      }
+    }
+  ]
+}

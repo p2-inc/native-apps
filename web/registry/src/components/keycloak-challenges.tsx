@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
-import { Loader2Icon, MailIcon, SmartphoneIcon } from 'lucide-react';
+import { Loader2Icon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
 import {
   attributeAutocomplete,
   attributeInputType,
@@ -636,6 +636,31 @@ export function MagicLinkChallenge({ challenge, strings, isSubmitting, submit }:
   );
 }
 
+/**
+ * The captcha (spec/03 §4.22): the controller solves the ALTCHA puzzle by itself and continues, so
+ * this only says what is happening; "Try again" solves it once more after `captcha_failed`.
+ */
+export function CaptchaChallenge(props: ChallengeProps<'captcha'>) {
+  const { challenge, controller, strings, isSubmitting, verifying } = props;
+  if (!challenge.supported) return <UnsupportedChallenge {...(props as unknown as ChallengeProps)} />;
+  const busy = verifying === true || isSubmitting;
+  return (
+    <div className="grid gap-4" data-kc-challenge="captcha" data-kc-status={busy ? 'verifying' : 'idle'}>
+      {busy ? (
+        <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm" role="status" aria-live="polite">
+          <Loader2Icon className="size-4 animate-spin" />
+          {strings.captchaVerifying}
+        </p>
+      ) : (
+        <Button type="button" className="w-full" onClick={() => void controller.solveCaptcha(challenge)}>
+          <ShieldCheckIcon />
+          {strings.retry}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -668,6 +693,7 @@ export const challengeComponents: ChallengeComponents = {
   registration: RegistrationChallenge,
   organization_select: OrganizationSelectChallenge,
   magic_link: MagicLinkChallenge,
+  captcha: CaptchaChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };

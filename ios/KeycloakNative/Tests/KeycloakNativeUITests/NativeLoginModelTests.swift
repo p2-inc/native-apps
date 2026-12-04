@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import KeycloakNativeCore
 import KeycloakNativePush
@@ -412,6 +413,98 @@ import Testing
     #expect(MagicLinkScreen.errorText(ChallengeError(code: "resend_too_soon", message: nil), german) == "Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.")
     let params = MagicLinkParams(json: ["sent": true, "email_masked": "b***@example.com"])
     #expect(MagicLinkScreen.subtitle(params, german) == "Wir haben einen Anmeldelink an b***@example.com gesendet. Öffnen Sie ihn auf einem beliebigen Gerät, um hier fortzufahren.")
+  }
+
+  /// A `captcha` set (spec/03 §4.22) whose SHA-256 puzzle is solved by `number`.
+  static func captchaSet(number: Int, salt: String, maxNumber: Int = 1000, vendor: String = "altcha", error: String? = nil) -> JSONValue {
+    let challenge = SHA256.hash(data: Data((salt + String(number)).utf8)).map { String(format: "%02x", $0) }.joined()
+    var descriptor: [String: JSONValue] = [
+      "type": "captcha", "id": "cap", "required": true, "label": "Verify that you are not a bot",
+      "params": ["vendor": .string(vendor), "algorithm": "SHA-256", "challenge": .string(challenge), "salt": .string(salt), "maxnumber": .number(Double(maxNumber)), "signature": "sig"],
+    ]
+    if let error { descriptor["error"] = ["code": .string(error), "message": "m"] }
+    return set([.object(descriptor)])
+  }
+
+  /// The numbers of the `payload` answers sent so far.
+  static func sentNumbers(_ transport: ScriptedTransport) -> [Int] {
+    transport.sent.compactMap(\.formFields).flatMap { $0 }.filter { $0.name == "payload" }.compactMap { field in
+      Data(base64Encoded: field.value).flatMap { JSONValue(jsonData: $0) }?["number"]?.intValue
+    }
+  }
+
+  @Test @MainActor func aCaptchaIsSolvedByItselfAndARefusedAnswerIsSolvedAgain() async throws {
+    let (model, transport, collector) = makeModel([
+      { _ in ScriptedTransport.json(200, Self.metadata) },
+      { _ in ScriptedTransport.json(403, Self.captchaSet(number: 7, salt: "first?max=1000&")) },
+      { _ in ScriptedTransport.json(403, Self.captchaSet(number: 912, salt: "fresh?max=1000&", error: "invalid_captcha")) },
+      { _ in ScriptedTransport.json(403, Self.set(Self.usernameSet)) },
+    ])
+    await model.startIfNeeded()
+    #expect(selected(model)?.type == .captcha && model.isVerifying, "the puzzle is being solved")
+    await settle(model) { self.selected(model)?.type == .username }
+    #expect(selected(model)?.type == .username && !model.isVerifying && !model.isSubmitting)
+    #expect(Self.sentNumbers(transport) == [7, 912], "the fresh puzzle after invalid_captcha is solved again")
+    #expect(model.message == nil && collector.results.isEmpty)
+  }
+
+  @Test @MainActor func theCaptchaLimitsEndTheView() async throws {
+    for (status, code) in [(403, "access_denied"), (429, "slow_down"), (500, "server_error")] {
+      let (model, _, collector) = makeModel([
+        { _ in ScriptedTransport.json(200, Self.metadata) },
+        { _ in ScriptedTransport.json(403, Self.captchaSet(number: 3, salt: "s&")) },
+        { _ in
+          HTTPResponse(statusCode: status, headers: ["Content-Type": "application/json", "Retry-After": "30"], body: Data(#"{"error":"\#(code)","error_description":"limit"}"#.utf8))
+        },
+      ])
+      await model.startIfNeeded()
+      await settle(model) { !collector.results.isEmpty }
+      guard case .failed(let error)? = collector.results.first else { Issue.record("\(code): expected .failed, got \(collector.results)"); continue }
+      #expect(error.code == code && !model.isVerifying)
+      if code == "slow_down" { #expect(error.retryAfter == 30) }
+    }
+  }
+
+  @Test @MainActor func anUnsupportedVendorIsNotAnswered() async throws {
+    let (model, transport, _) = makeModel([
+      { _ in ScriptedTransport.json(200, Self.metadata) },
+      { _ in ScriptedTransport.json(403, Self.captchaSet(number: 3, salt: "s&", vendor: "hcaptcha")) },
+    ])
+    await model.startIfNeeded()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(selected(model)?.type == .captcha && selected(model)?.captchaParams?.puzzle == nil)
+    #expect(!model.isVerifying && transport.sent.count == 2, "nothing is sent for a vendor this SDK cannot solve")
+  }
+
+  @Test @MainActor func cancelStopsTheSearch() async throws {
+    let (model, transport, collector) = makeModel([
+      { _ in ScriptedTransport.json(200, Self.metadata) },
+      // No number up to 2^31 matches: only cancel() ends the search.
+      { _ in ScriptedTransport.json(403, Self.captchaSet(number: -1, salt: "s&", maxNumber: Int(Int32.max))) },
+      { _ in ScriptedTransport.json(400, ["error": "invalid_session", "error_description": "cancelled"]) },
+    ])
+    await model.startIfNeeded()
+    #expect(model.isVerifying)
+    model.cancel()
+    #expect(!model.isVerifying)
+    await settle(model) { !collector.results.isEmpty }
+    guard case .cancelled? = collector.results.first else { Issue.record("expected .cancelled, got \(collector.results)"); return }
+    #expect(transport.sent.count == 3 && transport.sent[2].formFields?.contains { $0.name == "action" && $0.value == "cancel" } == true)
+    #expect(Self.sentNumbers(transport).isEmpty)
+  }
+
+  @Test func captchaStringsAreLocalized() {
+    let l = NativeLoginStrings(preferredLanguages: ["en"])
+    #expect(CaptchaScreen.errorText(ChallengeError(code: "invalid_captcha", message: "m"), l) == "The check did not pass. Trying again…")
+    #expect(CaptchaScreen.errorText(ChallengeError(code: "missing_credential", message: "m"), l) == "The check did not pass. Trying again…")
+    #expect(CaptchaScreen.errorText(ChallengeError(code: "expired", message: "m"), l) == "The check expired. Trying again…")
+    #expect(CaptchaScreen.errorText(nil, l) == nil)
+    let german = NativeLoginStrings(preferredLanguages: ["de"])
+    #expect(german("Verifying you’re not a bot…") == "Wir prüfen, dass Sie kein Bot sind …")
+    #expect(german("Security check") == "Sicherheitsprüfung")
+    #expect(german("Try again") == "Erneut versuchen")
+    #expect(CaptchaScreen.errorText(ChallengeError(code: "invalid_captcha", message: nil), german) == "Die Prüfung ist fehlgeschlagen. Neuer Versuch …")
+    #expect(CaptchaScreen.errorText(ChallengeError(code: "expired", message: nil), german) == "Die Prüfung ist abgelaufen. Neuer Versuch …")
   }
 
   @Test @MainActor func redirectToWebBecomesItsOwnPhase() async throws {

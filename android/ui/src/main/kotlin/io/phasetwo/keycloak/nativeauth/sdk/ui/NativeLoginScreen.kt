@@ -40,6 +40,8 @@ public class ChallengePresentationContext internal constructor(
   public val challenges: List<Challenge>,
   public val flowContext: FlowContext,
   public val isSubmitting: Boolean,
+  /** `true` while the SDK solves a `captcha` puzzle (spec/03 §4.22); it submits the answer itself. */
+  public val isVerifying: Boolean,
   private val model: NativeLoginModel,
 ) {
   /** The step is a step-up / re-authentication (`context.step_up`). */
@@ -80,6 +82,14 @@ public class ChallengePresentationContext internal constructor(
    */
   public fun useSavedPassword() {
     model.useSavedPassword(challenge)
+  }
+
+  /**
+   * Solves a `captcha` challenge's puzzle and submits it. `NativeLoginScreen` does this by itself when
+   * the challenge is shown; call it to retry after a `captcha_failed` message.
+   */
+  public fun solveCaptcha() {
+    model.solveCaptcha(challenge)
   }
 
   /** Show another entry of the current set instead. */
@@ -161,7 +171,7 @@ public fun NativeLoginScreen(
         Text(stringResource(R.string.nl_contacting_server), style = MaterialTheme.typography.bodyMedium)
       }
       is NativeLoginModel.Phase.Challenges -> {
-        val presentation = ChallengePresentationContext(phase.selected, phase.challenges, phase.context, state.isSubmitting, model)
+        val presentation = ChallengePresentationContext(phase.selected, phase.challenges, phase.context, state.isSubmitting, state.isVerifying, model)
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
           header?.invoke()
           val custom = presenters[phase.selected.type]

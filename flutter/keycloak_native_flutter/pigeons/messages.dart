@@ -387,6 +387,16 @@ abstract class KeycloakNativeHostApi {
   @async
   FlowStepMessage enrollPush(String flow, String challengeId, String deviceLabel, String pushProviderType, String? pushProviderId);
 
+  /// Solves the pending `captcha` challenge's ALTCHA puzzle with the native SDK's
+  /// `LoginFlow.solveCaptcha` (off the main thread) and answers it (spec/03 §4.22). [solveId] names
+  /// this solve for `cancelCaptcha`; a solve that was cancelled, also before it started, fails with
+  /// `flow_state` and sends nothing.
+  @async
+  FlowStepMessage respondWithCaptcha(String flow, String challengeId, String solveId);
+
+  /// Stops the solve [solveId] of `respondWithCaptcha`, running or not started yet.
+  void cancelCaptcha(String flow, String solveId);
+
   // Passkeys and passwords outside a flow.
 
   /// Registers a new passkey for the signed-in user (spec/03 §6) with the stored credentials.

@@ -37,6 +37,8 @@ export const NativeAuthErrorCode = {
   webFallbackFailed: 'web_fallback_failed',
   /** A resource server asked for a stronger authentication and no handler completed it (RFC 9470). */
   stepUpRequired: 'step_up_required',
+  /** The `captcha` puzzle could not be solved here (no Web Crypto outside a secure context, no solution). */
+  captchaFailed: 'captcha_failed',
 } as const;
 
 /** The single error type (spec/05 §2.3): branch on `code`, never on the message. */

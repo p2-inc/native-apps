@@ -133,4 +133,9 @@
   <string name="nl_magic_link_send_another_in">Neuen Link senden in %1$d s</string>
   <string name="nl_magic_link_expired">Der Link ist abgelaufen. Fordern Sie einen neuen an.</string>
   <string name="nl_magic_link_too_soon">Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.</string>
+  <string name="nl_captcha_title">Sicherheitsprüfung</string>
+  <string name="nl_captcha_verifying">Wir prüfen, dass Sie kein Bot sind …</string>
+  <string name="nl_captcha_failed_retrying">Die Prüfung ist fehlgeschlagen. Neuer Versuch …</string>
+  <string name="nl_captcha_expired_retrying">Die Prüfung ist abgelaufen. Neuer Versuch …</string>
+  <string name="nl_try_again">Erneut versuchen</string>
 </resources>

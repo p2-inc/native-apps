@@ -41,6 +41,11 @@ export interface LoginState {
   isSubmitting: boolean;
   /** A user-facing error that is not attached to a challenge (network, passkey failure…). */
   message?: string;
+  /**
+   * `true` while a `captcha` puzzle is being solved (spec/03 §4.22): the screen shows a short
+   * "Verifying…" status; the answer is submitted as soon as the number is found.
+   */
+  isVerifying: boolean;
 }
 
 export interface LoginControllerOptions {
@@ -71,6 +76,8 @@ const RECOVERABLE: ReadonlySet<string> = new Set([
   NativeAuthErrorCode.savedPasswordUnavailable,
   NativeAuthErrorCode.dpopKeyError,
   NativeAuthErrorCode.flowState,
+  // spec/03 §4.22: this device could not solve the puzzle; the screen offers "Try again".
+  NativeAuthErrorCode.captchaFailed,
 ]);
 
 /** Errors that are not a failure at all: the user closed a sheet or the browser. */
@@ -90,6 +97,7 @@ export class LoginController {
   private stateValue: LoginState = {
     phase: { kind: 'starting' },
     isSubmitting: false,
+    isVerifying: false,
   };
   private readonly listeners = new Set<() => void>();
   private started = false;
@@ -107,6 +115,9 @@ export class LoginController {
   /** A typed password (or one set through `update_password`), offered for saving once authorized. */
   private typedPassword: SavedPassword | undefined;
   private typedUsername: string | undefined;
+  /** The running captcha solve, so the next one waits for it to settle (a remount aborts and restarts). */
+  private captchaRun: Promise<void> | undefined;
+  private captchaGeneration = 0;
 
   constructor(
     readonly kc: KeycloakNative,
@@ -188,6 +199,37 @@ export class LoginController {
   }
 
   /**
+   * Solves a `captcha` challenge's puzzle in native code and submits it (spec/03 §4.22), with
+   * `isVerifying` on meanwhile. The default `CaptchaScreen` calls it on mount, so the fresh puzzle
+   * after `invalid_captcha`, `expired` or `missing_credential` (a new set, a new screen) is solved
+   * again, and from "Try again" after `captcha_failed`. Aborting `signal` (the screen unmounting)
+   * stops the native search without an error; `slow_down`, `access_denied` and `server_error` end
+   * the flow.
+   */
+  solveCaptcha(challenge: Challenge, signal?: AbortSignal): Promise<void> {
+    if (challenge.type !== 'captcha' || this.done) return Promise.resolve();
+    const previous = this.captchaRun;
+    const generation = ++this.captchaGeneration;
+    const run = (async () => {
+      // One native solve per flow at a time: an aborted one (a remount) settles first.
+      if (previous !== undefined) await previous;
+      if (signal?.aborted === true || this.done) return;
+      this.update({ isVerifying: true });
+      try {
+        await this.perform(
+          () => this.flow.solveCaptcha(challenge, { signal }),
+          () => signal?.aborted === true
+        );
+      } finally {
+        if (generation === this.captchaGeneration)
+          this.update({ isVerifying: false });
+      }
+    })();
+    this.captchaRun = run;
+    return run;
+  }
+
+  /**
    * Shows the system sheet of saved passwords. On a `username` challenge the picked username is
    * submitted and its password answers the `password` challenge that follows; on a `password`
    * challenge the password is submitted. Closing the sheet leaves the screen as it was.
@@ -264,7 +306,11 @@ export class LoginController {
     this.listeners.forEach((l) => l());
   }
 
-  private async perform(body: () => Promise<FlowStep>): Promise<void> {
+  /** Runs `body` and applies its step; an error is ignored when `dismissed()` says the caller gave up. */
+  private async perform(
+    body: () => Promise<FlowStep>,
+    dismissed: () => boolean = () => false
+  ): Promise<void> {
     if (this.done) return;
     this.inFlight += 1;
     this.update({ isSubmitting: true, message: undefined });
@@ -273,7 +319,7 @@ export class LoginController {
     } catch (e) {
       this.pendingSavedPassword = undefined;
       const error = NativeAuthError.from(e);
-      if (DISMISSED.has(error.code)) {
+      if (DISMISSED.has(error.code) || dismissed()) {
         // The set stays; the user may pick another way (spec/12 D4).
       } else if (RECOVERABLE.has(error.code) && !this.flowIsOver()) {
         this.update({ message: error.errorDescription ?? error.code });

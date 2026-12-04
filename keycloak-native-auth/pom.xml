@@ -32,6 +32,7 @@
     <module>native-auth-pin</module>
     <module>native-auth-orgs</module>
     <module>native-auth-magic-link</module>
+    <module>native-auth-captcha</module>
     <module>demo</module>
     <!-- Later: native-auth-events, conformance (see spec/04 §1). -->
   </modules>
@@ -53,6 +54,9 @@
     <!-- Phase Two's magic-link extension (spec/03 §4.21): compiled against by native-auth-magic-link; the demo and
          the ITs deploy it, the providers zip does not. -->
     <keycloak-magic-link.version>0.96</keycloak-magic-link.version>
+    <!-- Phase Two's bot protection (spec/03 §4.22): compiled against by native-auth-captcha for its ALTCHA
+         verifier; the demo and the ITs deploy it, the providers zip does not. -->
+    <keycloak-bot-protection.version>0.1</keycloak-bot-protection.version>
     <keycloak.image>quay.io/keycloak/keycloak:${keycloak.version}</keycloak.image>
 
     <maven.compiler.release>21</maven.compiler.release>
@@ -190,6 +194,17 @@
         <groupId>io.phasetwo.keycloak</groupId>
         <artifactId>keycloak-magic-link</artifactId>
         <version>${keycloak-magic-link.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>native-auth-captcha</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.phasetwo.keycloak</groupId>
+        <artifactId>keycloak-bot-protection</artifactId>
+        <version>${keycloak-bot-protection.version}</version>
         <scope>provided</scope>
       </dependency>
       <dependency>

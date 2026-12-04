@@ -39,6 +39,11 @@ export interface ChallengePresentationProps<
   alternatives: Challenge[];
   flowContext: FlowContext;
   isSubmitting: boolean;
+  /**
+   * `true` while a `captcha` puzzle is being solved in native code (spec/03 §4.22); the default
+   * screen shows "Verifying you're not a bot…".
+   */
+  isVerifying: boolean;
   /** The step is a step-up / re-authentication (`context.step_up`). */
   isStepUp: boolean;
   /** The default `username` and `password` screens show "Use a saved password". */
@@ -51,6 +56,11 @@ export interface ChallengePresentationProps<
   registerPasskey(label?: string): void;
   /** Enrolls this device on a `push_enrollment` challenge with the screen's `pushRegistration`. */
   enrollPush(deviceLabel: string): void;
+  /**
+   * Solves a `captcha` challenge's puzzle in native code and submits it (spec/03 §4.22). A screen
+   * calls it on mount and aborts `signal` on unmount, which stops the native search.
+   */
+  solveCaptcha(signal?: AbortSignal): void;
   /**
    * Shows the system sheet of saved passwords; on a `username` challenge the picked password also
    * answers the `password` challenge that follows.
@@ -110,6 +120,14 @@ export function DefaultChallengeScreen(props: ChallengePresentationProps) {
       return <OrganizationSelectScreen {...p} />;
     case 'magic_link':
       return <MagicLinkScreen {...p} />;
+    case 'captcha':
+      // A vendor (or puzzle) this version cannot solve is answered by updating the app.
+      return props.challenge.type === 'captcha' &&
+        props.challenge.params.puzzle !== undefined ? (
+        <CaptchaScreen {...p} />
+      ) : (
+        <UnsupportedScreen {...props} />
+      );
     default:
       return <UnsupportedScreen {...props} />;
   }
@@ -1405,6 +1423,73 @@ function magicLinkErrorText(
       return strings.magicLinkExpired;
     case ChallengeErrorCode.resendTooSoon:
       return strings.magicLinkTooSoon;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * `captcha` (spec/03 §4.22): solves the ALTCHA puzzle in native code on mount and submits it, usually
+ * within a fraction of a second; meanwhile it shows "Verifying you're not a bot…". A refused answer
+ * (`invalid_captcha`, `expired`, `missing_credential`) comes back as a new set with a fresh puzzle,
+ * which mounts this screen again and is solved again; when this device cannot solve it
+ * (`captcha_failed`) "Try again" restarts it. Unmounting stops the native search. `slow_down`,
+ * `access_denied` (the per-login cap) and `server_error` end the flow.
+ */
+export function CaptchaScreen(
+  presentation: ChallengePresentationProps<'captcha'>
+) {
+  const { challenge, strings, isVerifying, isSubmitting } = presentation;
+  const latest = useRef(presentation);
+  latest.current = presentation;
+  const solving = useRef<AbortController | undefined>(undefined);
+  const solve = () => {
+    solving.current?.abort();
+    const controller = new AbortController();
+    solving.current = controller;
+    latest.current.solveCaptcha(controller.signal);
+  };
+  // Once per puzzle: every new set (also the fresh puzzle after a refusal) mounts a new screen.
+  useEffect(() => {
+    solve();
+    return () => solving.current?.abort();
+  }, [challenge.id]);
+  const busy = isVerifying || isSubmitting;
+  return (
+    <ChallengeFrame
+      presentation={presentation as ChallengePresentationProps}
+      title={strings.captchaTitle}
+      errorText={captchaErrorText(challenge.error?.code, strings)}
+    >
+      {busy ? (
+        <View style={styles.row}>
+          <ActivityIndicator />
+          <Text style={styles.caption} testID="kc-captcha-verifying">
+            {strings.captchaVerifying}
+          </Text>
+        </View>
+      ) : (
+        <PrimaryButton
+          title={strings.tryAgain}
+          onPress={solve}
+          testID="kc-captcha-retry"
+        />
+      )}
+    </ChallengeFrame>
+  );
+}
+
+/** The localized text for a `captcha` error code, else `undefined` (the server's message is shown). */
+function captchaErrorText(
+  code: string | undefined,
+  strings: NativeLoginStrings
+): string | undefined {
+  switch (code) {
+    case ChallengeErrorCode.invalidCaptcha:
+    case ChallengeErrorCode.missingCredential:
+      return strings.captchaFailedRetrying;
+    case ChallengeErrorCode.expired:
+      return strings.captchaExpiredRetrying;
     default:
       return undefined;
   }

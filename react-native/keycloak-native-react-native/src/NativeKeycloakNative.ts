@@ -75,7 +75,18 @@ export interface Spec extends TurboModule {
     pushProviderId: string
   ): Promise<string>;
 
-  /** `flow.cancel()`: best-effort server cancellation. */
+  /**
+   * Solves the pending `captcha` challenge's ALTCHA puzzle in native code (`LoginFlow.solveCaptcha`
+   * of the native SDKs, spec/03 §4.22) and answers it, in one call. Rejects with `captcha_failed`
+   * when the vendor or the puzzle cannot be solved, and with `flow_state` when `cancelCaptcha`,
+   * `cancel` or `releaseFlow` stopped it (nothing is sent then; the set stays pending).
+   */
+  respondWithCaptcha(flowId: string, challengeId: string): Promise<string>;
+
+  /** Stops the flow's running `respondWithCaptcha`, if any. */
+  cancelCaptcha(flowId: string): void;
+
+  /** `flow.cancel()`: best-effort server cancellation; also stops a running `respondWithCaptcha`. */
   cancel(flowId: string): Promise<void>;
 
   /** Runs the browser fallback for the flow's last `redirectToWeb` step; resolves to `NativeCredentials` JSON. */

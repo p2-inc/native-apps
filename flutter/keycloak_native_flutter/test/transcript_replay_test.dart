@@ -338,7 +338,10 @@ void main() {
         }
       }
     }
-    expect(seen, containsAll(['username', 'password', 'totp', 'otp', 'passkey', 'push', 'recovery_code', 'update_password', 'verify_email', 'terms']));
+    expect(
+      seen,
+      containsAll(['username', 'password', 'totp', 'otp', 'passkey', 'push', 'recovery_code', 'update_password', 'verify_email', 'terms', 'magic_link', 'captcha']),
+    );
   });
 }
 
@@ -387,6 +390,12 @@ void _readEveryGetter(Challenge challenge) {
         [a.name, a.displayName, a.required, a.multivalued, a.group, a.defaultValue, a.inputType, a.options, a.validators, a.annotations];
       }
       expect(c.attributes.map((a) => a.name), contains('email'));
+    case CaptchaChallenge c:
+      [c.vendor, c.algorithm, c.challenge, c.salt, c.maxNumber, c.signature];
+      expect(c.salt, endsWith('&'));
+      // Every recorded puzzle is one the native SDKs solve.
+      expect(c.isSolvable, isTrue);
+      expect(c.type.isSupported, isTrue);
     case UnknownChallenge():
       break;
   }

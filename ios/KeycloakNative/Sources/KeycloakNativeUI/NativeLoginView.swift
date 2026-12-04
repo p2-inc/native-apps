@@ -51,6 +51,15 @@ public struct ChallengePresentationContext {
     model.enrolPush(challenge, deviceLabel: deviceLabel, pushProviderType: pushProviderType, pushProviderId: pushProviderId)
   }
 
+  /// `true` while the SDK solves a `captcha` puzzle (spec/03 §4.22); it submits the answer itself.
+  public var isVerifying: Bool { model.isVerifying }
+
+  /// Solves a `captcha` challenge's puzzle and submits it. `NativeLoginView` does this by itself
+  /// when the challenge is shown; call it to retry after a `captcha_failed` message.
+  public func solveCaptcha() {
+    model.solveCaptcha(challenge)
+  }
+
   /// Show another entry of the current set instead.
   public func switchTo(_ other: Challenge) {
     model.select(other)

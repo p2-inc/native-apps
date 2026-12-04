@@ -27,6 +27,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
   case petePinSetup
   case olgaOrganization
   case bobMagicLink
+  case aliceCaptcha
 
   public var id: String { rawValue }
 
@@ -56,6 +57,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .petePinSetup: "Set a PIN on first login (pete)"
     case .olgaOrganization: "Choose an organization (olga)"
     case .bobMagicLink: "Sign in with an emailed link (bob)"
+    case .aliceCaptcha: "Captcha before the username (alice)"
     }
   }
 
@@ -109,11 +111,13 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
       "Client demo-native-org (flow native-org, spec/03 §4.20, keycloak-orgs), started with prompt=select_account. The demo realm seeds no organizations: as OrganizationIT does, create Acme and Globex with keycloak-orgs, a user olga / org-password who belongs to both, and sign in as olga. After the password the server asks organization_select with both; the choice becomes the active organization (the active_organization claim). A user with one organization is not asked; one with none ends with access_denied."
     case .bobMagicLink:
       "Client demo-native-magic-link (flow native-magic-link, spec/03 §4.21, keycloak-magic-link). After bob's username the server offers his password or “Email me a sign-in link”. Send the link: it arrives in mailpit (http://localhost:8025) for b***@example.com, and the app polls (action=poll) every poll_interval seconds with LoginFlow.pollMagicLink. Open the link in any browser, on any device: the next poll signs bob in. A second send before resend_allowed_at is resend_too_soon (the first link still works); after expires_at the poll answers expired and a new link is needed. A link works once."
+    case .aliceCaptcha:
+      "Client demo-native-captcha (flow native-captcha, spec/03 §4.22, keycloak-bot-protection with the realm's vendor altcha). The first challenge is an ALTCHA proof of work: the app solves it on its own with LoginFlow.solveCaptcha (CryptoKit, off the main thread; the demo realm's difficulty is maxnumber 1000) and sends the payload, then asks for the username: alice / alice-password. The status line shows the number found and the time. A refused answer (invalid_captcha, expired) comes with a fresh puzzle, solved again; the execution allows 3 puzzles per login (then access_denied), and more than 60 puzzles a minute from one address answer 429 slow_down."
     }
   }
 
   /// Which SDK client the scenario uses.
-  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin, org, magicLink }
+  public enum ClientRole: Sendable { case standard, passkey, stepUp, otp, pin, org, magicLink, captcha }
 
   public var client: ClientRole {
     switch self {
@@ -123,6 +127,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .piaPin, .petePinSetup: .pin
     case .olgaOrganization: .org
     case .bobMagicLink: .magicLink
+    case .aliceCaptcha: .captcha
     default: .standard
     }
   }
@@ -154,6 +159,7 @@ public enum Scenario: String, CaseIterable, Identifiable, Sendable {
     case .petePinSetup: "pete"
     case .olgaOrganization: "olga"
     case .bobMagicLink: "bob"
+    case .aliceCaptcha: "alice"
     case .s2DiscoverablePasskey: nil
     }
   }

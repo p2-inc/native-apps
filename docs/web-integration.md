@@ -135,6 +135,12 @@ Without React: `kc.account()` (`profile`, `updateProfile`, `credentials`, `renam
 
 Requirements: the access token needs the `account` audience, which Keycloak adds when the user has the `manage-account` role of the `account` client (part of the realm's default roles) and the client has the `roles` scope (a default scope). The account API answers CORS for the token's `allowed-origins`, so the app's origin must be one of the client's Web Origins, as for sign-in.
 
+## Captcha
+
+With `native-captcha` in the flow ([Captcha](protocol-and-flows.md#captcha)), sign-in starts with an ALTCHA proof of work, verified by Keycloak through keycloak-bot-protection. It is optional on the server; strongly recommend it for embedded web login (it is one of the answers to the FiPA draft's objections to browser use, with DPoP and the per-login limits), and for any internet-facing native login. Put it in the flow of every native client of the realm, not only the web client's: the challenge endpoint is the same for all of them.
+
+There is nothing to wire up: the `LoginController` solves the puzzle as soon as it arrives (in a Web Worker, so the page stays responsive; on the main thread when the page's CSP has no `worker-src blob:`) and submits it, usually in well under a second, then the username screen appears. Meanwhile `state.verifying` is `true` and `<SignIn>`, `<kc-sign-in>` and the shadcn copy show "Verifying you're not a bot…" (`strings.captchaVerifying`). A refused answer comes back with a fresh puzzle, which is solved again. The page must be a secure context (HTTPS or `localhost`) for Web Crypto; otherwise the screen shows `captcha_failed` with "Try again" (`controller.solveCaptcha(challenge)`). Turn the automatic solving off with `solveCaptcha: false`; without the controller, `solveAltcha(challenge.params.puzzle, { signal })` returns the `payload` to send as `{ kind: 'captcha', payload }`.
+
 ## Web components
 
 `@p2-inc/keycloak-elements` puts the same screens in any page, with any framework or none, and with a styled default. One call connects every element on the page:

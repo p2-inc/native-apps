@@ -8,17 +8,23 @@ import io.phasetwo.keycloak.nativeauth.sdk.challenge.FlowContext
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.FlowStep
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.NativeLoginFlow
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.RedirectToWebRequest
+import io.phasetwo.keycloak.nativeauth.sdk.challenge.solveCaptcha
 import io.phasetwo.keycloak.nativeauth.sdk.errors.NativeAuthError
 import io.phasetwo.keycloak.nativeauth.sdk.passkeys.SavedPassword
 import io.phasetwo.keycloak.nativeauth.sdk.push.PushProviderRegistration
 import io.phasetwo.keycloak.nativeauth.sdk.tokens.Credentials
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
 
 /** Outcome of a `NativeLoginScreen` (spec/05 §4). */
 public sealed class NativeLoginResult {
@@ -42,6 +48,8 @@ internal class NativeLoginModel(
   private val offersToSavePassword: Boolean = true,
   /** The push provider a `push_enrollment` registers; `null` enrolls without delivery (`none`). */
   private val pushRegistration: (suspend () -> PushProviderRegistration)? = null,
+  /** Where a `captcha` puzzle is solved (spec/03 §4.22); tests pass their own dispatcher. */
+  private val captchaContext: CoroutineContext = Dispatchers.Default,
   private val onResult: (NativeLoginResult) -> Unit,
 ) {
   sealed class Phase {
@@ -59,6 +67,11 @@ internal class NativeLoginModel(
     val isSubmitting: Boolean = false,
     /** A user-facing error that is not attached to a challenge (network, passkey failure…). */
     val message: String? = null,
+    /**
+     * `true` while a `captcha` puzzle is being solved (spec/03 §4.22): the screen shows a short
+     * "Verifying…" status; the answer is submitted as soon as the number is found.
+     */
+    val isVerifying: Boolean = false,
   )
 
   private val mutableState = MutableStateFlow(State())
@@ -83,6 +96,13 @@ internal class NativeLoginModel(
    */
   private var typedPassword: SavedPassword? = null
   private var typedUsername: String? = null
+
+  /**
+   * The running captcha search and its generation, so a finished search does not clear the state of the
+   * one started for the fresh puzzle of the next set.
+   */
+  private var captchaJob: Job? = null
+  private var captchaGeneration = 0
 
   fun startIfNeeded() {
     if (started) return
@@ -150,6 +170,26 @@ internal class NativeLoginModel(
     }
   }
 
+  /**
+   * `captcha` (spec/03 §4.22): solves the puzzle off the main thread and submits it, with
+   * `isVerifying` on meanwhile. Called by itself for every captcha set (also the fresh puzzle after
+   * `invalid_captcha` / `expired`); the screen calls it again after `captcha_failed`.
+   */
+  fun solveCaptcha(challenge: Challenge) {
+    if (done || challenge.type != ChallengeType.Captcha) return
+    captchaJob?.cancel()
+    val generation = ++captchaGeneration
+    mutableState.update { it.copy(isVerifying = true, message = null) }
+    captchaJob = perform(
+      after = {
+        if (generation == captchaGeneration) {
+          captchaJob = null
+          mutableState.update { it.copy(isVerifying = false) }
+        }
+      },
+    ) { flow.solveCaptcha(challenge, captchaContext) }
+  }
+
   fun openBrowser() {
     val request = (state.value.phase as? Phase.RedirectToWeb)?.request ?: return
     perform { FlowStep.Authorized(kc.webFallback().complete(request, flow)) }
@@ -164,6 +204,7 @@ internal class NativeLoginModel(
   fun cancel() {
     if (done) return
     done = true
+    stopCaptcha()
     scope.launch {
       runCatching { flow.cancel() }
       mutableState.update { it.copy(phase = Phase.Finished) }
@@ -179,11 +220,20 @@ internal class NativeLoginModel(
     typedPassword = SavedPassword(username, password)
   }
 
-  private fun perform(body: suspend () -> FlowStep) {
-    if (done) return
+  /** Stops the captcha search, unless it is [current] (the coroutine that ends the flow itself). */
+  private fun stopCaptcha(current: Job? = null) {
+    captchaJob?.takeIf { it !== current }?.cancel()
+    captchaJob = null
+    captchaGeneration += 1
+    mutableState.update { it.copy(isVerifying = false) }
+  }
+
+  /** Runs [body] and applies its step; [after] runs once it is over (also when cancelled). */
+  private fun perform(after: () -> Unit = {}, body: suspend () -> FlowStep): Job? {
+    if (done) return null
     inFlight += 1
     mutableState.update { it.copy(isSubmitting = true, message = null) }
-    scope.launch {
+    return scope.launch {
       try {
         apply(body())
       } catch (e: CancellationException) {
@@ -194,11 +244,13 @@ internal class NativeLoginModel(
           // Not a flow failure: the set stays, the user may pick another way (spec/12 D4).
           NativeAuthError.Code.PASSKEY_CANCELLED, NativeAuthError.Code.WEB_FALLBACK_CANCELLED, NativeAuthError.Code.SAVED_PASSWORD_CANCELLED -> {}
           NativeAuthError.Code.PASSKEY_FAILED, NativeAuthError.Code.PASSKEY_UNAVAILABLE, NativeAuthError.Code.RP_ID_MISMATCH,
-          NativeAuthError.Code.NETWORK_ERROR, NativeAuthError.Code.WEB_FALLBACK_FAILED, NativeAuthError.Code.SAVED_PASSWORD_UNAVAILABLE ->
+          NativeAuthError.Code.NETWORK_ERROR, NativeAuthError.Code.WEB_FALLBACK_FAILED, NativeAuthError.Code.SAVED_PASSWORD_UNAVAILABLE,
+          NativeAuthError.Code.CAPTCHA_FAILED ->
             mutableState.update { it.copy(message = e.errorDescription ?: e.code) }
           else -> {
-            // Terminal (invalid_session, access_denied, …): the flow is over.
+            // Terminal (invalid_session, access_denied, a captcha's slow_down, …): the flow is over.
             done = true
+            stopCaptcha(currentCoroutineContext().job)
             mutableState.update { it.copy(phase = Phase.Finished) }
             onResult(NativeLoginResult.Failed(e))
           }
@@ -209,6 +261,7 @@ internal class NativeLoginModel(
       } finally {
         inFlight -= 1
         mutableState.update { it.copy(isSubmitting = inFlight > 0) }
+        after()
       }
     }
   }
@@ -230,12 +283,19 @@ internal class NativeLoginModel(
         }
         val selected = pick(challenges, (state.value.phase as? Phase.Challenges)?.selected)
         mutableState.update { it.copy(phase = Phase.Challenges(challenges, step.context, selected)) }
+        // A puzzle, also the fresh one after a refused answer: solve it and continue. The server caps the
+        // puzzles of one login, so a solver that keeps failing ends in access_denied, not a loop.
+        if (selected.type == ChallengeType.Captcha && selected.captchaParams?.puzzle != null) {
+          solveCaptcha(selected)
+          return
+        }
         if (autoSelectPasskey && selected.type == ChallengeType.Passkey && selected.error == null) {
           usePasskey(selected)
         }
       }
       is FlowStep.Authorized -> {
         done = true
+        stopCaptcha(currentCoroutineContext().job)
         typedPassword?.takeIf { offersToSavePassword }?.let { password ->
           // Closing the prompt or having no password manager does not change the outcome.
           runCatching { kc.savePassword(password.username, password.password) }

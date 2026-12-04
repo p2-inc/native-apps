@@ -231,3 +231,27 @@ describe('<kc-sign-in> magic_link', () => {
     expect(transport.remaining).toBe(0);
   });
 });
+
+describe('<kc-sign-in> captcha', () => {
+  it('solves the puzzle by itself, saying so, then signs cora in', async () => {
+    const { kc, transport } = replay(['CaptchaIT.coraSolvesThePuzzleAndSignsIn'], 'demo-native-captcha', {
+      metadataFrom: 'CaptchaIT.metadataAdvertisesCaptcha',
+    });
+    useInstance(kc);
+    const results: LoginResult[] = [];
+    const el = mount<KcSignIn>('<kc-sign-in></kc-sign-in>');
+    el.parameters = { scope: 'openid profile', deviceName: 'NativeAuthIT' };
+    el.addEventListener('kc-result', (e) => results.push((e as CustomEvent<LoginResult>).detail));
+    await findByText(el, 'Verifying you’re not a bot…');
+    expect(el.querySelector('[data-kc-challenge="captcha"]')?.getAttribute('data-kc-status')).toBe('verifying');
+    await findByLabelText(el, /username/i, undefined, { timeout: 10_000 });
+    type('username', 'cora');
+    submitForm(el);
+    await findByLabelText(el, /^password$/i);
+    type('password', 'captcha-password');
+    submitForm(el);
+    await waitFor(() => expect(results.length).toBe(1));
+    expect(results[0]?.kind).toBe('authorized');
+    expect(transport.remaining).toBe(0);
+  });
+});

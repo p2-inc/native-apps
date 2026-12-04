@@ -1379,6 +1379,15 @@ interface KeycloakNativeHostApi {
    * the enrollment once the server accepted it.
    */
   suspend fun enrollPush(flow: String, challengeId: String, deviceLabel: String, pushProviderType: String, pushProviderId: String?): FlowStepMessage
+  /**
+   * Solves the pending `captcha` challenge's ALTCHA puzzle with the native SDK's
+   * `LoginFlow.solveCaptcha` (off the main thread) and answers it (spec/03 §4.22). [solveId] names
+   * this solve for `cancelCaptcha`; a solve that was cancelled, also before it started, fails with
+   * `flow_state` and sends nothing.
+   */
+  suspend fun respondWithCaptcha(flow: String, challengeId: String, solveId: String): FlowStepMessage
+  /** Stops the solve [solveId] of `respondWithCaptcha`, running or not started yet. */
+  fun cancelCaptcha(flow: String, solveId: String)
   /** Registers a new passkey for the signed-in user (spec/03 §6) with the stored credentials. */
   suspend fun registerNewPasskey(instance: String, label: String?): RegisteredPasskeyMessage
   /** The system sheet of saved passwords. */
@@ -1820,6 +1829,46 @@ interface KeycloakNativeHostApi {
               }
               reply.reply(wrapped)
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.respondWithCaptcha$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val flowArg = args[0] as String
+            val challengeIdArg = args[1] as String
+            val solveIdArg = args[2] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.respondWithCaptcha(flowArg, challengeIdArg, solveIdArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.cancelCaptcha$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val flowArg = args[0] as String
+            val solveIdArg = args[1] as String
+            val wrapped: List<Any?> = try {
+              api.cancelCaptcha(flowArg, solveIdArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

@@ -65,6 +65,16 @@
   [_bridge respondWithPushEnrollment:flowId challengeId:challengeId deviceLabel:deviceLabel pushProviderType:pushProviderType pushProviderId:pushProviderId resolve:resolve reject:reject];
 }
 
+- (void)respondWithCaptcha:(NSString *)flowId challengeId:(NSString *)challengeId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [_bridge respondWithCaptcha:flowId challengeId:challengeId resolve:resolve reject:reject];
+}
+
+- (void)cancelCaptcha:(NSString *)flowId
+{
+  [_bridge cancelCaptcha:flowId];
+}
+
 - (void)cancel:(NSString *)flowId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   [_bridge cancel:flowId resolve:resolve reject:reject];

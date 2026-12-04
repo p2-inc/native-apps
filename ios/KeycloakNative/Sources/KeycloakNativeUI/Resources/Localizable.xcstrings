@@ -631,6 +631,16 @@
         }
       }
     },
+    "Security check": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherheitsprüfung"
+          }
+        }
+      }
+    },
     "Select the organization to sign in to.": {
       "localizations": {
         "de": {
@@ -841,6 +851,26 @@
         }
       }
     },
+    "The check did not pass. Trying again…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Prüfung ist fehlgeschlagen. Neuer Versuch …"
+          }
+        }
+      }
+    },
+    "The check expired. Trying again…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Prüfung ist abgelaufen. Neuer Versuch …"
+          }
+        }
+      }
+    },
     "The PIN must be exactly %lld digits.": {
       "localizations": {
         "de": {
@@ -927,6 +957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zu viele falsche PIN-Eingaben."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut versuchen"
           }
         }
       }
@@ -1077,6 +1117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "E-Mail-Adresse bestätigen"
+          }
+        }
+      }
+    },
+    "Verifying you’re not a bot…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir prüfen, dass Sie kein Bot sind …"
           }
         }
       }

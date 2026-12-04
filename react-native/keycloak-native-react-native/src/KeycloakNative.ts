@@ -621,6 +621,55 @@ export class NativeLoginFlow {
     );
   }
 
+  /**
+   * Solves a pending `captcha` challenge's ALTCHA puzzle (spec/03 §4.22) in native code (the iOS and
+   * Android SDKs' `LoginFlow.solveCaptcha`, off the main thread) and answers it, in one call. Returns
+   * the next step: normally the username step; after a refused answer (`invalid_captcha`, `expired`,
+   * `missing_credential`) the set again with a fresh puzzle, which is solved the same way. The server
+   * caps the puzzles of one login (`access_denied`) and per address (`slow_down` with
+   * `retryAfter`); both end the flow.
+   *
+   * Fails with `captcha_failed` when this version cannot solve the puzzle (another vendor, no
+   * solution in range): nothing is sent and the set stays pending. Aborting `signal` (or `cancel()`,
+   * `release()`) stops the native search; the promise then rejects with `flow_state` and nothing is
+   * sent.
+   */
+  async solveCaptcha(
+    challenge: Challenge,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<FlowStep> {
+    this.checkPending(challenge, 'captcha');
+    if (challenge.type === 'captcha' && challenge.params.puzzle === undefined) {
+      throw new NativeAuthError(
+        NativeAuthErrorCode.captchaFailed,
+        `The captcha vendor '${challenge.params.vendor}' is not supported by this SDK version`
+      );
+    }
+    const { signal } = options;
+    if (signal?.aborted === true) {
+      throw new NativeAuthError(
+        NativeAuthErrorCode.flowState,
+        'The captcha was cancelled'
+      );
+    }
+    // Only while the native call runs: aborting a finished solve must not stop the next one.
+    const stop = () => {
+      try {
+        nativeModule().cancelCaptcha(this.id);
+      } catch {
+        // Nothing to stop.
+      }
+    };
+    signal?.addEventListener('abort', stop);
+    try {
+      return await this.run(() =>
+        nativeModule().respondWithCaptcha(this.id, challenge.id)
+      );
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+
   /** `action=cancel`: best-effort server cancellation. Safe at any point. */
   async cancel(): Promise<void> {
     this.stateValue = 'finished';

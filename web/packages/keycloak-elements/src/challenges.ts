@@ -25,6 +25,8 @@ export interface ChallengeContext<T extends ChallengeType = ChallengeType> {
   controller: LoginController;
   strings: LoginStrings;
   isSubmitting: boolean;
+  /** The controller is solving a `captcha` puzzle (`LoginState.verifying`, spec/03 §4.22). */
+  verifying?: boolean;
   submit: (answer: ChallengeAnswer) => Promise<void>;
   /** The value typed into `name` since this challenge appeared, else `initial`. */
   value: (name: string, initial?: string) => string;
@@ -456,6 +458,23 @@ function magicLink(ctx: ChallengeContext<'magic_link'>): TemplateResult {
   </div>`;
 }
 
+/**
+ * The captcha (spec/03 §4.22): the controller solves the ALTCHA puzzle by itself and continues, so
+ * this only says what is happening; "Try again" solves it once more after `captcha_failed`.
+ */
+function captcha(ctx: ChallengeContext<'captcha'>): TemplateResult {
+  const { challenge, strings, isSubmitting, verifying } = ctx;
+  if (!challenge.supported) return unsupported(ctx as unknown as ChallengeContext);
+  const busy = verifying === true || isSubmitting;
+  return html`<div data-kc-part="form" data-kc-challenge="captcha" data-kc-status=${busy ? 'verifying' : 'idle'}>
+    ${busy
+      ? html`<p data-kc-part="status" role="status" aria-live="polite">${strings.captchaVerifying}</p>`
+      : html`<button data-kc-part="submit" type="button" @click=${() => void ctx.controller.solveCaptcha(challenge)}>
+          ${strings.retry}
+        </button>`}
+  </div>`;
+}
+
 /** New-user registration (spec/22 phase 3): the realm's user-profile fields, then the password. */
 function registration(ctx: ChallengeContext<'registration'>): TemplateResult {
   const { challenge, strings, isSubmitting } = ctx;
@@ -555,6 +574,7 @@ export const defaultChallengeRenderers: ChallengeRenderers = {
   registration,
   organization_select: organizationSelect,
   magic_link: magicLink,
+  captcha,
   select: unsupported,
   unknown: unsupported,
 };
