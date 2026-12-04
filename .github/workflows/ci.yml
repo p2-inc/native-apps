@@ -16,6 +16,18 @@ defaults:
   run:
     working-directory: keycloak-native-auth
 
+# The Maven repository cache. Keyed on every POM, with a prefix fallback so a POM change restores the last cache
+# and downloads only the difference from Maven Central (a cold cache in every job at once draws HTTP 429s).
+# Our own artifacts are left out so a stale SNAPSHOT is never restored. release.yml uses the same paths: a
+# different path list is a different cache.
+env:
+  M2_CACHE_PATH: |
+    ~/.m2/repository
+    !~/.m2/repository/io/phasetwo/keycloak/keycloak-native-auth-parent
+    !~/.m2/repository/io/phasetwo/keycloak/native-auth-*
+    !~/.m2/repository/io/phasetwo/keycloak/keycloak-push-mfa-extension-java21
+    !~/.m2/repository/io/phasetwo/keycloak/demo
+
 jobs:
   changes:
     name: Changed parts
@@ -84,9 +96,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.M2_CACHE_PATH }}
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
       - name: Build + unit tests + integration tests
         run: mvn -B --no-transfer-progress verify -Dkeycloak.image=quay.io/keycloak/keycloak:${{ matrix.keycloak }}
+      # Only main writes the cache, and only from the first matrix leg, so the legs don't race for the same key.
+      - name: Save the Maven repository
+        if: github.ref == 'refs/heads/main' && strategy.job-index == 0 && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.M2_CACHE_PATH }}
+          key: ${{ steps.m2.outputs.cache-primary-key }}
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -109,7 +134,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # Reads the cache build-and-test writes on main; needs only a subset of its dependencies.
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.M2_CACHE_PATH }}
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
       - name: Build provider JARs
         run: mvn -B --no-transfer-progress -DskipTests -DskipITs package
       - name: Start Keycloak + Postgres

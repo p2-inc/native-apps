@@ -33,7 +33,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # Reads the Maven cache main's CI wrote (same paths as ci.yml's M2_CACHE_PATH); a release never writes one.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/phasetwo/keycloak/keycloak-native-auth-parent
+            !~/.m2/repository/io/phasetwo/keycloak/native-auth-*
+            !~/.m2/repository/io/phasetwo/keycloak/keycloak-push-mfa-extension-java21
+            !~/.m2/repository/io/phasetwo/keycloak/demo
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
       # Reads the Gradle cache main's CI wrote; a release never writes one.
       - uses: gradle/actions/setup-gradle@v6
         with:
