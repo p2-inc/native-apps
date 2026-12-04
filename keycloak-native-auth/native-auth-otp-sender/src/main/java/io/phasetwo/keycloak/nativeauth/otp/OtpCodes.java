@@ -25,6 +25,9 @@ public final class OtpCodes {
   public static final class State {
     public String hash;
     public String salt;
+
+    /** Digest of {@code salt:code}; absent on states written before SHA-512, which used SHA-256. */
+    public String alg;
     public long sentAt;
     public int attempts;
 
@@ -59,8 +62,9 @@ public final class OtpCodes {
       throws NativeOtpException {
     String code = SecretGenerator.getInstance().randomString(digits, SecretGenerator.DIGITS);
     State state = new State();
+    state.alg = ALG;
     state.salt = SecretGenerator.getInstance().randomString(16);
-    state.hash = hash(state.salt, code);
+    state.hash = hash(state.alg, state.salt, code);
     state.sentAt = Time.currentTime();
     state.attempts = 0;
     sender.send(realm, user, code, ttl);
@@ -68,13 +72,42 @@ public final class OtpCodes {
     return state;
   }
 
+  /**
+   * Whether {@code code} is the one this state was sent for. The comparison is constant-time
+   * ({@link MessageDigest#isEqual}), so its timing says nothing about how much of the code matched.
+   */
   public static boolean matches(State state, String code) {
-    return state != null && state.hash != null && hash(state.salt, code).equals(state.hash);
+    if (state == null || state.hash == null || state.salt == null || code == null) return false;
+    String alg = state.alg == null ? LEGACY_ALG : state.alg;
+    if (!ALG.equals(alg) && !LEGACY_ALG.equals(alg)) return false;
+    byte[] expected = state.hash.getBytes(StandardCharsets.US_ASCII);
+    byte[] actual = hash(alg, state.salt, code).getBytes(StandardCharsets.US_ASCII);
+    return MessageDigest.isEqual(expected, actual);
   }
 
-  public static String hash(String salt, String code) {
+  /**
+   * A state no code matches, shaped like a real one (a random salt and the hash of a random code
+   * that is never sent), for flows that must not reveal whether a code was sent at all.
+   */
+  public static State unmatchable() {
+    State state = new State();
+    state.alg = ALG;
+    state.salt = SecretGenerator.getInstance().randomString(16);
+    state.hash = hash(ALG, state.salt, SecretGenerator.getInstance().randomString(32));
+    state.sentAt = Time.currentTime();
+    state.attempts = 0;
+    return state;
+  }
+
+  /** SHA-512 for new codes (CNSA 2.0 lists SHA-384/512); SHA-256 is still accepted for states sent before. */
+  static final String ALG = "SHA-512";
+
+  static final String LEGACY_ALG = "SHA-256";
+
+  /** Hex of {@code alg(salt + ":" + code)}. */
+  public static String hash(String alg, String salt, String code) {
     try {
-      byte[] digest = MessageDigest.getInstance("SHA-256").digest((salt + ":" + code).getBytes(StandardCharsets.UTF_8));
+      byte[] digest = MessageDigest.getInstance(alg).digest((salt + ":" + code).getBytes(StandardCharsets.UTF_8));
       return HexFormat.of().formatHex(digest);
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);

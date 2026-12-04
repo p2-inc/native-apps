@@ -121,11 +121,7 @@ public class NativeResetCredentialsAuthenticator extends NativeAuthenticatorBase
       }
     }
     // Unknown account (or a failed send): a state no code matches.
-    OtpCodes.State state = new OtpCodes.State();
-    state.salt = "phantom";
-    state.hash = "phantom";
-    state.sentAt = Time.currentTime();
-    OtpCodes.save(authSession, NOTE_CODE, state);
+    OtpCodes.save(authSession, NOTE_CODE, OtpCodes.unmatchable());
   }
 
   private void verify(AuthenticationFlowContext context) {
