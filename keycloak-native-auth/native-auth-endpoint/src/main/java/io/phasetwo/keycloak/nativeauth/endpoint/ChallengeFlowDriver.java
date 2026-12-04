@@ -643,6 +643,16 @@ final class ChallengeFlowDriver {
         // An authenticator refused the login for a reason of its own (spec/03 §4.20), which it may describe.
         event.error(Errors.ACCESS_DENIED);
         Object description = session.getAttribute(NativeRequestContext.SESSION_ATTR_FAILURE_DESCRIPTION);
+        if (session.getAttribute(NativeRequestContext.SESSION_ATTR_FAILURE_RETRY_AFTER) instanceof Integer retryAfter) {
+          // A rate limit of the flow (the captcha issuance limit, spec/03 §4.22): try again later.
+          yield Response.fromResponse(
+                  Responses.error(
+                      Response.Status.TOO_MANY_REQUESTS,
+                      Protocol.ERR_SLOW_DOWN,
+                      description instanceof String d ? d : "Too many requests"))
+              .header("Retry-After", retryAfter)
+              .build();
+        }
         yield Responses.error(
             Response.Status.FORBIDDEN,
             Protocol.ERR_ACCESS_DENIED,

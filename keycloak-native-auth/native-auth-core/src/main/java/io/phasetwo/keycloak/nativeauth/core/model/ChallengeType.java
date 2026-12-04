@@ -38,6 +38,12 @@ public enum ChallengeType {
    * Advertised only when {@code native-auth-magic-link} and keycloak-magic-link are installed.
    */
   MAGIC_LINK("magic_link"),
+  /**
+   * Captcha extension (spec/03 §4.22): an ALTCHA proof of work verified before the username step.
+   * Advertised only when {@code native-auth-captcha} and keycloak-bot-protection are installed and
+   * the realm's bot-protection vendor is {@code altcha}.
+   */
+  CAPTCHA("captcha"),
   REDIRECT_TO_WEB("redirect_to_web");
 
   private final String wire;
