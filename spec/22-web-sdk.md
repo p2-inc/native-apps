@@ -9,7 +9,7 @@ The browser becomes a fifth client of the challenge protocol (spec/03): the same
 
 | # | Decision | Why |
 | --- | --- | --- |
-| D1 | The web SDK lives in this repository under `web/` (npm workspaces), with the native SDKs, transcripts, CI and release line. | Every client here is a first-party app of the same protocol; one repository keeps the contract and its clients together. |
+| D1 | The web SDK lives in this repository under `web/` (a pnpm workspace), with the native SDKs, transcripts, CI and release line. | Every client here is a first-party app of the same protocol; one repository keeps the contract and its clients together. |
 | D2 | Packages: `@p2-inc/keycloak-web` (framework-free core), `@p2-inc/keycloak-web-react` (hooks and unstyled components), later `@p2-inc/keycloak-elements` (web components with a styled default, also as a script-tag bundle). No separate vanilla-JS UI library. | One state machine (`LoginController`) behind every renderer; web components already work in plain HTML. |
 | D3 | Licenses: SDKs and components Apache-2.0, new server modules ELv2, as for the native SDKs. | The split the native SDKs use (repository PR #22). |
 | D4 | Tokens: access token, ID token and post-login `auth_session` in memory, as oidc-spa keeps them. The refresh token (and the post-login `auth_session`) is persisted in IndexedDB so a reload keeps the session; DPoP binds it to a non-extractable WebCrypto key that is stored next to it. No backend-for-frontend in this work (phase 7, later). | A reload must not sign the user out, and an embedded login sets no Keycloak cookie to restore from (oidc-spa's way). A copied refresh token is useless off the page without the key. |

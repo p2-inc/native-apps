@@ -29,12 +29,12 @@ Requirements: React Native 0.84 or later with the New Architecture (Expo SDK 56 
 ## Development
 
 ```sh
-yarn                 # installs the module and the example app (Yarn 4 workspaces)
-yarn typecheck
-yarn lint
-yarn test            # Jest, including the replay of ../../keycloak-native-auth/demo/transcripts
-yarn example android # or: cd example/android && ./gradlew :app:assembleDebug
-yarn example ios     # pod install runs on the first build
+pnpm install         # the module and the example app (a pnpm workspace, one hoisted node_modules)
+pnpm typecheck
+pnpm lint
+pnpm test            # Jest, including the replay of ../../keycloak-native-auth/demo/transcripts
+pnpm example android # or: cd example/android && ./gradlew :app:assembleDebug
+pnpm example ios     # pod install runs on the first build
 ```
 
 Inside this repository the example app builds the native SDKs from source: Android through a Gradle composite build of `../../android` (see `example/android/settings.gradle` for the version pins this needs), iOS through the Swift package at the repository root. Run the compose stack from `keycloak-native-auth/demo` and sign in as `bob` / `bob-password` (password only) or `alice` / `alice-password` with the TOTP of the seeded secret ([keycloak-native-auth/README.md](../../keycloak-native-auth/README.md); `scripts/walkthrough.sh` prints the current code).

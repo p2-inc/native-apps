@@ -62,7 +62,7 @@ Every SDK has default screens for all of these. Use them as they are, or replace
 
 ## 🚀 Try it locally
 
-You need Docker, Java 21 and Maven, plus the toolchain for the platform you pick (Xcode, Android Studio, Node with Yarn or npm, or Flutter). Start Keycloak with the demo realm:
+You need Docker, Java 21 and Maven, plus the toolchain for the platform you pick (Xcode, Android Studio, Node with pnpm, or Flutter). Start Keycloak with the demo realm:
 
 ```bash
 git clone https://github.com/p2-inc/native-apps && cd native-apps/keycloak-native-auth
@@ -78,9 +78,9 @@ Then run a demo app from the repository root and sign in as `alice` / `alice-pas
 |---|---|
 | 📱 iOS | Open `ios/KeycloakNativeDemo/KeycloakNativeDemo.xcodeproj` and run it on a simulator ([details](ios/KeycloakNativeDemo/README.md)) |
 | 🤖 Android | `cd android && ./gradlew :demo:installDebug` with an emulator running ([details](android/demo/README.md)) |
-| ⚛️ React Native | `cd react-native/keycloak-native-react-native && yarn && yarn example ios` (or `android`) |
+| ⚛️ React Native | `cd react-native/keycloak-native-react-native && pnpm install && pnpm example ios` (or `android`) |
 | 🐦 Flutter | `cd flutter/keycloak_native_flutter/example && flutter run` |
-| 🌐 Web | `cd web && npm install && npm run dev --workspace keycloak-web-demo`, then open http://localhost:5173 (React) or http://localhost:5173/elements.html (web components) |
+| 🌐 Web | `cd web && pnpm install && pnpm --filter keycloak-web-demo dev`, then open http://localhost:5173 (React) or http://localhost:5173/elements.html (web components) |
 
 Every demo app has a **Server** screen to point it at another Keycloak: the server URL, realm and client IDs, saved on the device, with "Reset to defaults". Anything other than a local development host must use `https`. See [Server settings](docs/sample-app.md#server-settings).
 

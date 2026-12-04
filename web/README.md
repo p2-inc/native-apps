@@ -1,6 +1,6 @@
 # Web SDK
 
-Sign users in to Keycloak from a single-page app with the app's own screens, over the same challenge protocol as the native SDKs ([spec/22](../spec/22-web-sdk.md)). npm workspaces:
+Sign users in to Keycloak from a single-page app with the app's own screens, over the same challenge protocol as the native SDKs ([spec/22](../spec/22-web-sdk.md)). A pnpm workspace:
 
 | Directory | Package | What |
 | --- | --- | --- |
@@ -12,11 +12,11 @@ Sign users in to Keycloak from a single-page app with the app's own screens, ove
 | [`demo`](demo) | (private) | Vite app against the compose demo realm (`/` React, `/elements.html` web components, `/shadcn.html` the shadcn registry) |
 
 ```bash
-npm install
-npm run typecheck
-npm test          # the core replays ../keycloak-native-auth/demo/transcripts
-npm run build
-npm run dev --workspace keycloak-web-demo   # http://localhost:5173, needs `docker compose up` in keycloak-native-auth/demo
+pnpm install
+pnpm typecheck
+pnpm test         # the core replays ../keycloak-native-auth/demo/transcripts
+pnpm build
+pnpm --filter keycloak-web-demo dev   # http://localhost:5173, needs `docker compose up` in keycloak-native-auth/demo
 ```
 
 Start the demo realm from a clean state: Keycloak imports `realm-export/demo-realm.json` only into an empty database, and a stopped postgres container keeps the realm of an earlier run.

@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@p2-inc/keycloak-web": "0.5.0-dev",
-    "@p2-inc/keycloak-web-react": "0.5.0-dev",
+    "@p2-inc/keycloak-web": "workspace:*",
+    "@p2-inc/keycloak-web-react": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.86.0",

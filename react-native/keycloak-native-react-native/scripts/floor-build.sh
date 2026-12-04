@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the example app's screens on the oldest supported React Native release (spec/19 §8 "Floor"):
-# a fresh app from that release's template, the module installed from `npm pack` (as from npm), the
+# a fresh app from that release's template, the module installed from `pnpm pack` (as published to npm), the
 # Android SDK from a local Maven repository and the Swift package from this checkout.
 #
 #   scripts/floor-build.sh [android|ios|all] [work-dir]
 #
-# Needs Node and Yarn (as for the module), JDK 21, the Android SDK (ANDROID_HOME) for android, and
+# Needs Node and pnpm (as for the module), JDK 21, the Android SDK (ANDROID_HOME) for android, and
 # Xcode with CocoaPods for ios. Exits non-zero when a build fails.
 set -euo pipefail
 
@@ -20,7 +20,7 @@ mkdir -p "$WORK"
 echo "React Native $RN_VERSION in $WORK/$APP"
 
 # The module as npm users get it.
-(cd "$MODULE_DIR" && yarn install --immutable && yarn prepare && npm pack --pack-destination "$WORK")
+(cd "$MODULE_DIR" && pnpm install --frozen-lockfile && pnpm prepare && pnpm pack --pack-destination "$WORK")
 TARBALL="$(ls "$WORK"/*keycloak-native-react-native-*.tgz | head -1)"
 
 # The SDK artifacts: this checkout's SDK published to a local Maven repository, or KEYCLOAK_NATIVE_MAVEN_REPO.
