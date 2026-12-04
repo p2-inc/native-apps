@@ -1,4 +1,8 @@
-## 0.5.0-dev
+## 0.6.0-dev
+
+- No changes to the plugin yet.
+
+## 0.5.0
 
 - Application-initiated actions (spec/21): `Authentication.requiredAction(alias, maxAge:)` (a step-up with `kc_action`, e.g. `UPDATE_PASSWORD` for a "Change password" button), `LoginParameters.kcAction`, `KcActionStatus` on `AuthorizedStep` and `NativeLoginAuthorized`.
 - Organizations (spec/03 §4.20): the `organization_select` challenge type (`OrganizationSelectChallenge` with `organizations` and `activeId`, `OrganizationOption`), the answer `ChallengeAnswer.organizationSelect`, the error code `invalid_organization`, `LoginParameters.accountHint` (sent as `account_hint`), and the default `OrganizationSelectScreen` in English and German. The example app lists `demo-native-org`.

@@ -1,6 +1,6 @@
 {
   "name": "@p2-inc/keycloak-web-vue",
-  "version": "0.5.0-dev",
+  "version": "0.6.0-dev",
   "description": "Reactive Keycloak auth state for Vue 3 apps (a plugin and a composable), on @p2-inc/keycloak-web",
   "type": "module",
   "main": "./dist/index.js",

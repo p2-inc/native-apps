@@ -1,6 +1,6 @@
 {
   "name": "@p2-inc/keycloak-web-react",
-  "version": "0.5.0-dev",
+  "version": "0.6.0-dev",
   "description": "Unstyled React components and hooks for signing users in to Keycloak without a redirect, on @p2-inc/keycloak-web",
   "type": "module",
   "main": "./dist/index.js",

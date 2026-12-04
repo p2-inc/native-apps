@@ -1,6 +1,6 @@
 {
   "name": "@p2-inc/keycloak-elements",
-  "version": "0.5.0-dev",
+  "version": "0.6.0-dev",
   "description": "Web components for signing users in to Keycloak without a redirect, with a styled default: sign-in, step-up, profile, credentials and sessions, for any framework or a plain page",
   "type": "module",
   "main": "./dist/index.js",
