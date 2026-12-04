@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import type { Spec } from '../../NativeKeycloakNative';
 import type { ChallengeAnswer, JsonObject, JsonValue } from '../../model';
 import type {
@@ -27,7 +28,13 @@ export class TranscriptNative implements Spec {
   private config: KeycloakNativeConfig | undefined;
   private flows = new Map<
     string,
-    { parameters: LoginParameters; stepUp: boolean; session?: string }
+    {
+      parameters: LoginParameters;
+      stepUp: boolean;
+      session?: string;
+      /** The descriptors of the last set, for the captcha solver. */
+      challenges?: JsonObject[];
+    }
   >();
   private nextFlow = 0;
   /** Credentials persisted through `storeCredentials`. */
@@ -52,6 +59,13 @@ export class TranscriptNative implements Spec {
     userVerification: string;
   }[] = [];
   enrollment: JsonObject | undefined;
+  /** Flows whose captcha search was stopped through `cancelCaptcha`. */
+  readonly cancelledCaptchas: string[] = [];
+  /**
+   * Holds `respondWithCaptcha` until it resolves (tests of cancellation); the solve then fails with
+   * `flow_state` as the native modules do when their task was cancelled.
+   */
+  captchaGate: Promise<void> | undefined;
 
   constructor(
     private readonly transcript: Transcript,
@@ -195,6 +209,47 @@ export class TranscriptNative implements Spec {
         pushProviderId
       );
     return step;
+  }
+
+  /**
+   * The native side solves the puzzle (`LoginFlow.solveCaptcha`) and sends ALTCHA's payload. Solved
+   * here for real with Node's `crypto`, built as the native `Altcha.payload` builds it, so the
+   * recorded payload must match byte for byte.
+   */
+  async respondWithCaptcha(
+    flowId: string,
+    challengeId: string
+  ): Promise<string> {
+    this.ceremonies.push({ kind: 'captcha', challengeId });
+    const flow = this.flow(flowId);
+    const descriptor = flow.challenges?.find(
+      (c) => c.id === challengeId && c.type === 'captcha'
+    );
+    if (descriptor === undefined)
+      throw rejection(
+        'flow_state',
+        `Challenge captcha is not in the pending set`
+      );
+    const cancelledBefore = this.cancelledCaptchas.length;
+    if (this.captchaGate !== undefined) await this.captchaGate;
+    if (this.cancelledCaptchas.length > cancelledBefore)
+      throw rejection('flow_state', 'Cancelled');
+    const payload = solveAltcha(asObject(descriptor.params));
+    return this.challengeRequest(
+      flowId,
+      {
+        auth_session: flow.session,
+        challenge_type: 'captcha',
+        challenge_id: challengeId,
+        payload,
+        ...flow.parameters.continuationParameters,
+      },
+      this.perRunFields
+    );
+  }
+
+  cancelCaptcha(flowId: string): void {
+    this.cancelledCaptchas.push(flowId);
   }
 
   async cancel(flowId: string): Promise<void> {
@@ -499,6 +554,7 @@ export class TranscriptNative implements Spec {
       Array.isArray(body.challenges)
     ) {
       flow.session = body.auth_session as string;
+      flow.challenges = body.challenges as JsonObject[];
       return JSON.stringify({
         kind: 'challenges',
         challenges: body.challenges,
@@ -555,6 +611,38 @@ export class TranscriptNative implements Spec {
       isDPoPBound: tokenType.toLowerCase() === 'dpop',
     };
   }
+}
+
+/**
+ * ALTCHA (spec/03 §4.22): the `number` in `[0, maxnumber]` with `hex(hash(salt + number)) ==
+ * challenge`, and the payload `base64({"algorithm","challenge","number","salt","signature"})` as the
+ * native `Altcha.payload` builds it (`JSON.stringify` of the object in this key order).
+ */
+export function solveAltcha(params: JsonObject): string {
+  const algorithm = String(params.algorithm);
+  const hash = algorithm === 'SHA-256' ? 'sha256' : 'sha512';
+  const challenge = String(params.challenge).toLowerCase();
+  const salt = String(params.salt);
+  const max = Number(params.maxnumber);
+  for (let n = 0; n <= max; n++) {
+    if (
+      createHash(hash)
+        .update(salt + String(n))
+        .digest('hex') === challenge
+    ) {
+      return Buffer.from(
+        JSON.stringify({
+          algorithm,
+          challenge: String(params.challenge),
+          number: n,
+          salt,
+          signature: String(params.signature),
+        }),
+        'utf8'
+      ).toString('base64');
+    }
+  }
+  throw rejection('captcha_failed', 'No solution in range');
 }
 
 function asObject(value: JsonValue | undefined): JsonObject {

@@ -16,6 +16,7 @@ public final class KeycloakNativeBridge: NSObject {
   public typealias Reject = (String?, String?, NSError?) -> Void
 
   private let registry = Registry()
+  private let captchaTasks = CaptchaTasks()
 
   @objc public func configure(_ instanceId: String, config: String, resolve: @escaping Resolve, reject: @escaping Reject) {
     settle(resolve, reject) { [registry] in
@@ -115,7 +116,36 @@ public final class KeycloakNativeBridge: NSObject {
     }
   }
 
+  /// Solves the pending `captcha` puzzle with the SDK's `LoginFlow.solveCaptcha` (`Altcha.solve` in a
+  /// detached task, spec/03 §4.22) and answers it. The task is registered for the flow before this
+  /// method returns, so `cancelCaptcha`, `cancel` and `releaseFlow` (called after it on the module's
+  /// queue) always reach it and stop the search; the promise then rejects with `flow_state` and
+  /// nothing is sent. `captcha_failed`, `slow_down`, `access_denied` and `server_error` reject with
+  /// their codes.
+  @objc public func respondWithCaptcha(_ flowId: String, challengeId: String, resolve: @escaping Resolve, reject: @escaping Reject) {
+    let task = settle(resolve, reject) { [registry] in
+      let handle = try await registry.flow(flowId)
+      let challenge = try await handle.pending(challengeId, type: .captcha)
+      let step: FlowStep
+      do {
+        step = try await handle.flow.solveCaptcha(challenge)
+      } catch {
+        if Task.isCancelled || error is CancellationError {
+          throw NativeAuthError(code: NativeAuthError.Code.flowState, description: "Cancelled")
+        }
+        throw error
+      }
+      return try await handle.encode(step)
+    }
+    captchaTasks.replace(flowId, with: task)
+  }
+
+  @objc public func cancelCaptcha(_ flowId: String) {
+    captchaTasks.cancel(flowId)
+  }
+
   @objc public func cancel(_ flowId: String, resolve: @escaping Resolve, reject: @escaping Reject) {
+    captchaTasks.cancel(flowId)
     settle(resolve, reject) { [registry] in
       if let handle = try? await registry.flow(flowId) { await handle.flow.cancel() }
       return nil
@@ -151,6 +181,7 @@ public final class KeycloakNativeBridge: NSObject {
   }
 
   @objc public func releaseFlow(_ flowId: String) {
+    captchaTasks.cancel(flowId)
     Task { [registry] in await registry.removeFlow(flowId) }
   }
 
@@ -327,9 +358,12 @@ public final class KeycloakNativeBridge: NSObject {
   // MARK: -
 
   /// Runs `body` in a task and settles the promise with its result or the SDK's error code.
-  private func settle(_ resolve: @escaping Resolve, _ reject: @escaping Reject, _ body: @escaping @Sendable () async throws -> Any?) {
+  @discardableResult
+  private func settle(
+    _ resolve: @escaping Resolve, _ reject: @escaping Reject, _ body: @escaping @Sendable () async throws -> Any?
+  ) -> Task<Void, Never> {
     let callbacks = Callbacks(resolve: resolve, reject: reject)
-    Task {
+    return Task {
       do {
         callbacks.resolve(try await body())
       } catch let error as NativeAuthError {
@@ -342,6 +376,27 @@ public final class KeycloakNativeBridge: NSObject {
         callbacks.reject(NativeAuthError.Code.invalidResponse, String(describing: error), error as NSError)
       }
     }
+  }
+}
+
+/// The running `respondWithCaptcha` task of each flow, registered synchronously so a later
+/// `cancelCaptcha` / `cancel` / `releaseFlow` always finds it.
+private final class CaptchaTasks: @unchecked Sendable {
+  private let lock = NSLock()
+  private var tasks: [String: Task<Void, Never>] = [:]
+
+  func replace(_ flowId: String, with task: Task<Void, Never>) {
+    lock.lock()
+    let previous = tasks.updateValue(task, forKey: flowId)
+    lock.unlock()
+    previous?.cancel()
+  }
+
+  func cancel(_ flowId: String) {
+    lock.lock()
+    let task = tasks.removeValue(forKey: flowId)
+    lock.unlock()
+    task?.cancel()
   }
 }
 

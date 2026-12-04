@@ -30,7 +30,7 @@ function challenge<T extends ChallengeOf<any>['type']>(
 }
 
 describe('captcha (spec/03 §4.22)', () => {
-  it('models the ALTCHA puzzle but is not supported yet', () => {
+  it('models the ALTCHA puzzle and is supported', () => {
     const c = parseChallenge({
       type: 'captcha',
       id: 'e',
@@ -44,7 +44,7 @@ describe('captcha (spec/03 §4.22)', () => {
       },
     });
     expect(c?.type).toBe('captcha');
-    expect(c?.supported).toBe(false);
+    expect(c?.supported).toBe(true);
     if (c?.type !== 'captcha') throw new Error('not captcha');
     expect(c.params.puzzle).toEqual({
       algorithm: 'SHA-512',
@@ -53,6 +53,23 @@ describe('captcha (spec/03 §4.22)', () => {
       maxNumber: 1000,
       signature: 'sig',
     });
+  });
+
+  it('has no puzzle for another vendor or incomplete params', () => {
+    const vendor = parseChallenge({
+      type: 'captcha',
+      id: 'e',
+      params: { vendor: 'hcaptcha', sitekey: 'k' },
+    });
+    if (vendor?.type !== 'captcha') throw new Error('not captcha');
+    expect(vendor.params).toEqual({ vendor: 'hcaptcha' });
+    const incomplete = parseChallenge({
+      type: 'captcha',
+      id: 'e',
+      params: { vendor: 'altcha', algorithm: 'SHA-512' },
+    });
+    if (incomplete?.type !== 'captcha') throw new Error('not captcha');
+    expect(incomplete.params.puzzle).toBeUndefined();
   });
 
   it('answers with payload as a custom answer', () => {

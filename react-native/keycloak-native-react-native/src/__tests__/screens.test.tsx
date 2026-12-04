@@ -11,7 +11,11 @@ import { TranscriptNative } from './support/TranscriptNative';
 import { loadTranscript } from './support/transcripts';
 
 /** Renders one default screen with recorded calls instead of a flow. */
-function render(descriptor: JsonObject, context: JsonObject = {}) {
+function render(
+  descriptor: JsonObject,
+  context: JsonObject = {},
+  overrides: Partial<ChallengePresentationProps> = {}
+) {
   const challenge = parseChallenge(descriptor)!;
   const calls: unknown[][] = [];
   const record =
@@ -24,6 +28,7 @@ function render(descriptor: JsonObject, context: JsonObject = {}) {
     alternatives: [],
     flowContext: parseFlowContext(context),
     isSubmitting: false,
+    isVerifying: false,
     isStepUp: false,
     offersSavedPasswords: true,
     strings: englishStrings,
@@ -31,9 +36,11 @@ function render(descriptor: JsonObject, context: JsonObject = {}) {
     usePasskey: record('usePasskey'),
     registerPasskey: record('registerPasskey'),
     enrollPush: record('enrollPush'),
+    solveCaptcha: record('solveCaptcha'),
     useSavedPassword: record('useSavedPassword'),
     switchTo: record('switchTo'),
     cancel: record('cancel'),
+    ...overrides,
   };
   let tree: ReactTestRenderer;
   act(() => {
@@ -601,5 +608,113 @@ describe('PushApprovalsScreen', () => {
         .length
     ).toBeGreaterThan(0);
     jest.restoreAllMocks();
+  });
+});
+
+const PUZZLE = {
+  vendor: 'altcha',
+  algorithm: 'SHA-512',
+  challenge: 'ab',
+  salt: 's?alg=SHA-512&max=1000&',
+  maxnumber: 1000,
+  signature: 'sig',
+};
+
+describe('captcha screen (spec/03 §4.22)', () => {
+  it('solves on mount while it shows Verifying, and stops the search on unmount', () => {
+    const s = render(
+      { type: 'captcha', id: 'c', params: PUZZLE },
+      {},
+      { isVerifying: true }
+    );
+    expect(s.text()).toEqual(
+      expect.arrayContaining(['Security check', 'Verifying you’re not a bot…'])
+    );
+    expect(s.has('kc-captcha-retry')).toBe(false);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]![0]).toBe('solveCaptcha');
+    const signal = s.calls[0]![1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    act(() => s.tree.unmount());
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('a refused answer comes as a fresh puzzle, which a new screen solves again; the error is localized', () => {
+    const invalid = render(
+      {
+        type: 'captcha',
+        id: 'c',
+        error: {
+          code: 'invalid_captcha',
+          message: 'The verification failed; solve the new puzzle',
+        },
+        params: PUZZLE,
+      },
+      {},
+      { isVerifying: true }
+    );
+    expect(invalid.text()).toContain('The check did not pass. Trying again…');
+    expect(invalid.text()).not.toContain(
+      'The verification failed; solve the new puzzle'
+    );
+    expect(invalid.calls.map((c) => c[0])).toEqual(['solveCaptcha']);
+
+    const missing = render({
+      type: 'captcha',
+      id: 'c',
+      error: { code: 'missing_credential', message: 'payload is required' },
+      params: PUZZLE,
+    });
+    expect(missing.text()).toContain('The check did not pass. Trying again…');
+    const expired = render({
+      type: 'captcha',
+      id: 'c',
+      error: { code: 'expired', message: 'Expired' },
+      params: PUZZLE,
+    });
+    expect(expired.text()).toContain('The check expired. Trying again…');
+  });
+
+  it('after captcha_failed (not verifying) offers Try again, which solves once more', () => {
+    const s = render({ type: 'captcha', id: 'c', params: PUZZLE });
+    expect(s.has('kc-captcha-verifying')).toBe(false);
+    const first = s.calls[0]![1] as AbortSignal;
+    act(() => s.byId('kc-captcha-retry').props.onPress());
+    expect(s.calls.map((c) => c[0])).toEqual(['solveCaptcha', 'solveCaptcha']);
+    // The earlier attempt is stopped, if it still runs.
+    expect(first.aborted).toBe(true);
+    expect((s.calls[1]![1] as AbortSignal).aborted).toBe(false);
+  });
+
+  it('a vendor this version cannot solve asks for an update and solves nothing', () => {
+    const s = render({
+      type: 'captcha',
+      id: 'c',
+      params: { vendor: 'hcaptcha' },
+    });
+    expect(s.text()).toEqual(
+      expect.arrayContaining([
+        'Update required',
+        "This version of the app cannot handle the 'captcha' sign-in method. Update the app or sign in on the web.",
+      ])
+    );
+    expect(s.calls).toEqual([]);
+  });
+
+  it('German strings', () => {
+    expect(germanStrings.captchaVerifying).toBe(
+      'Wir prüfen, dass Sie kein Bot sind …'
+    );
+    expect(germanStrings.captchaTitle).toBe('Sicherheitsprüfung');
+    expect(germanStrings.captchaFailedRetrying).toBe(
+      'Die Prüfung ist fehlgeschlagen. Neuer Versuch …'
+    );
+    expect(germanStrings.captchaExpiredRetrying).toBe(
+      'Die Prüfung ist abgelaufen. Neuer Versuch …'
+    );
+    expect(germanStrings.tryAgain).toBe('Erneut versuchen');
+    expect(stringsForLocale('de-AT').captchaVerifying).toBe(
+      germanStrings.captchaVerifying
+    );
   });
 });

@@ -92,8 +92,8 @@ export const ChallengeTypes = [
   // keycloak-magic-link are installed.
   'magic_link',
   // Captcha extension (spec/03 §4.22); servers advertise it only when native-auth-captcha and
-  // keycloak-bot-protection are installed and the realm's vendor is altcha. Modeled, not yet solved
-  // on React Native: the type is `supported: false` until the native SDKs solve it.
+  // keycloak-bot-protection are installed and the realm's vendor is altcha. Solved by the native
+  // SDKs through `flow.solveCaptcha`.
   'captcha',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
@@ -346,9 +346,10 @@ export function isMagicLinkExpired(
 
 /**
  * spec/03 §4.22: an ALTCHA proof of work before the username step (captcha extension). The answer
- * is ALTCHA's base64 JSON payload in `payload`: `captchaAnswer(payload)`. React Native does not
- * solve it yet, so the challenge is `supported: false` and the default screens show it as
- * unsupported.
+ * is ALTCHA's base64 JSON payload in `payload`. `flow.solveCaptcha(challenge)` solves the puzzle in
+ * native code (the iOS and Android SDKs' `Altcha.solve`) and answers it; `captchaAnswer(payload)`
+ * sends a payload solved elsewhere. `puzzle` is `undefined` for a vendor (or incomplete params) this
+ * version cannot solve; the default screens then ask for an app update.
  */
 export interface CaptchaParams {
   /** The vendor; `altcha` is the only one served. */
@@ -791,8 +792,7 @@ export function parseChallenge(json: JsonValue): Challenge | undefined {
     retry:
       retry === undefined ? undefined : { remaining: int(retry.remaining) },
     skippable: bool(o.skippable) ?? false,
-    // `captcha` is modeled but not solved on React Native yet (spec/03 §4.22).
-    supported: known && wireType !== 'select' && wireType !== 'captcha',
+    supported: known && wireType !== 'select',
     requiredAction: REQUIRED_ACTIONS.has(wireType),
     params: typedParams(type, rawParams),
     rawParams,
@@ -1079,6 +1079,11 @@ export const NativeAuthErrorCode = {
   pushConflict: 'push_conflict',
   /** Push: the picked number or the PIN was wrong; one more try. */
   userVerificationMismatch: 'user_verification_mismatch',
+  /**
+   * `captcha`: this SDK cannot solve the puzzle (another vendor, a malformed puzzle, no solution in
+   * range); nothing was sent and the set stays pending (spec/03 §4.22).
+   */
+  captchaFailed: 'captcha_failed',
   /** The module is used before `configure`, or the native module is missing. */
   notConfigured: 'not_configured',
 } as const;
