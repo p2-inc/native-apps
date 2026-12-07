@@ -22,7 +22,7 @@ function Home() {
   if (!isAuthenticated) {
     return (
       <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
-        <SignIn title="Sign in to the demo" parameters={urlLoginParameters()} />
+        <SignIn title="Sign in to Acme" parameters={urlLoginParameters()} />
         <p className="text-muted-foreground max-w-sm text-center text-xs">
           Try <code>alice</code> / <code>alice-password</code> (TOTP), <code>bob</code> / <code>bob-password</code>, or <code>carol</code>, who must update her password.
         </p>
