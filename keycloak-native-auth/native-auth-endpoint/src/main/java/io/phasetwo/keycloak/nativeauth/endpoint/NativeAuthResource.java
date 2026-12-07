@@ -71,7 +71,7 @@ public class NativeAuthResource {
       // The push block exists only with the push-MFA bridge installed (spec/03 §1.1, §7.1).
       m.setPush(push.metadata(realm, baseUri));
     }
-    m.setChallengeTypesSupported(installedChallengeTypes());
+    m.setChallengeTypesSupported(installedChallengeTypes(realm));
     m.setFlowsSupported(NativeAuthConfig.flowsSupported(realm));
     // The challenge endpoint verifies proofs and binds auth_session/code to the key (spec/03 §8, 13 D3).
     m.setDpopSigningAlgValuesSupported(DPoPProofChecker.supportedAlgorithms(session));
@@ -213,12 +213,15 @@ public class NativeAuthResource {
         .toString();
   }
 
-  /** Challenge types of the installed native authenticators and native required actions, sorted. */
-  private List<ChallengeType> installedChallengeTypes() {
+  /**
+   * Challenge types of the installed native authenticators and native required actions, sorted; an
+   * authenticator whose type needs realm configuration is listed only when the realm has it.
+   */
+  private List<ChallengeType> installedChallengeTypes(RealmModel realm) {
     List<ChallengeType> types = new ArrayList<>();
     Stream.concat(
             session.getKeycloakSessionFactory().getProviderFactoriesStream(Authenticator.class)
-                .filter(f -> f instanceof NativeAuthenticatorFactory)
+                .filter(f -> f instanceof NativeAuthenticatorFactory nf && nf.advertisedFor(session, realm))
                 .map(f -> ((NativeAuthenticatorFactory) f).challengeType()),
             session.getKeycloakSessionFactory().getProviderFactoriesStream(RequiredActionProvider.class)
                 .filter(f -> f instanceof NativeRequiredActionFactory)

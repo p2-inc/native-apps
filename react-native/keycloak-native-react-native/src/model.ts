@@ -91,6 +91,10 @@ export const ChallengeTypes = [
   // Magic link extension (spec/03 §4.21); servers advertise it only when native-auth-magic-link and
   // keycloak-magic-link are installed.
   'magic_link',
+  // Captcha extension (spec/03 §4.22); servers advertise it only when native-auth-captcha and
+  // keycloak-bot-protection are installed and the realm's vendor is altcha. Solved by the native
+  // SDKs through `flow.solveCaptcha`.
+  'captcha',
 ] as const;
 export type KnownChallengeType = (typeof ChallengeTypes)[number];
 
@@ -147,6 +151,11 @@ export const ChallengeErrorCode = {
    * not a failed attempt. An empty `organization_id` is `missing_credential`.
    */
   invalidOrganization: 'invalid_organization',
+  /**
+   * `captcha`: the solution was wrong, tampered with, used before or issued for another login; the
+   * descriptor carries a fresh puzzle (spec/03 §4.22).
+   */
+  invalidCaptcha: 'invalid_captcha',
 } as const;
 
 // MARK: - Typed params (spec/03 §4.1–§4.15)
@@ -335,6 +344,42 @@ export function isMagicLinkExpired(
   return params.expiresAt !== undefined && params.expiresAt <= now;
 }
 
+/**
+ * spec/03 §4.22: an ALTCHA proof of work before the username step (captcha extension). The answer
+ * is ALTCHA's base64 JSON payload in `payload`. `flow.solveCaptcha(challenge)` solves the puzzle in
+ * native code (the iOS and Android SDKs' `Altcha.solve`) and answers it; `captchaAnswer(payload)`
+ * sends a payload solved elsewhere. `puzzle` is `undefined` for a vendor (or incomplete params) this
+ * version cannot solve; the default screens then ask for an app update.
+ */
+export interface CaptchaParams {
+  /** The vendor; `altcha` is the only one served. */
+  vendor: string;
+  /** The ALTCHA puzzle: find `number` in `[0, maxNumber]` with `hash(salt + number) == challenge`. */
+  puzzle?: AltchaPuzzle;
+}
+
+/** An ALTCHA challenge as the server issued it (spec/03 §4.22). */
+export interface AltchaPuzzle {
+  /** `SHA-512` (the default) or `SHA-256`. */
+  algorithm: string;
+  /** Hex digest of `salt` followed by the secret number. */
+  challenge: string;
+  /** The signed parameters, ending in `&`; echoed back unchanged. */
+  salt: string;
+  /** Upper bound of the secret number. */
+  maxNumber: number;
+  /** The server's signature; echoed back unchanged. */
+  signature: string;
+}
+
+/**
+ * The `captcha` answer (spec/03 §4.22): ALTCHA's payload, `base64({"algorithm","challenge","number",
+ * "salt","signature"})`, sent as `payload` through the native pipeline as a custom answer.
+ */
+export function captchaAnswer(payload: string): ChallengeAnswer {
+  return { kind: 'custom', fields: [{ name: 'payload', value: payload }] };
+}
+
 export interface PasskeyAssertionParams {
   challenge: string;
   rpId: string;
@@ -401,6 +446,7 @@ export type Challenge =
   | Typed<'registration', RegistrationParams>
   | Typed<'organization_select', OrganizationSelectParams>
   | Typed<'magic_link', MagicLinkParams>
+  | Typed<'captcha', CaptchaParams>
   | Typed<'select', JsonObject>
   | Typed<'unknown', JsonObject>;
 
@@ -709,6 +755,8 @@ function typedParams(type: string, p: JsonObject): unknown {
     }
     case 'registration':
       return parseRegistration(p);
+    case 'captcha':
+      return parseCaptcha(p);
     case 'passkey':
       return parsePasskeyAssertion(p);
     case 'passkey_registration':
@@ -1031,6 +1079,11 @@ export const NativeAuthErrorCode = {
   pushConflict: 'push_conflict',
   /** Push: the picked number or the PIN was wrong; one more try. */
   userVerificationMismatch: 'user_verification_mismatch',
+  /**
+   * `captcha`: this SDK cannot solve the puzzle (another vendor, a malformed puzzle, no solution in
+   * range); nothing was sent and the set stays pending (spec/03 §4.22).
+   */
+  captchaFailed: 'captcha_failed',
   /** The module is used before `configure`, or the native module is missing. */
   notConfigured: 'not_configured',
 } as const;
@@ -1236,3 +1289,25 @@ export type PushApprovalAction =
       userVerification?: string;
     }
   | { kind: 'deny' };
+
+function parseCaptcha(p: JsonObject): CaptchaParams {
+  const vendor = str(p.vendor) ?? 'altcha';
+  const algorithm = str(p.algorithm);
+  const challenge = str(p.challenge);
+  const salt = str(p.salt);
+  const maxNumber = int(p.maxnumber);
+  const signature = str(p.signature);
+  if (
+    vendor !== 'altcha' ||
+    algorithm === undefined ||
+    challenge === undefined ||
+    salt === undefined ||
+    maxNumber === undefined ||
+    signature === undefined
+  )
+    return { vendor };
+  return {
+    vendor,
+    puzzle: { algorithm, challenge, salt, maxNumber, signature },
+  };
+}

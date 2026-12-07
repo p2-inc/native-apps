@@ -100,6 +100,11 @@ abstract final class NativeAuthErrorCode {
   static const savedPasswordCancelled = 'saved_password_cancelled';
   static const savedPasswordUnavailable = 'saved_password_unavailable';
 
+  /// `captcha` (spec/03 §4.22): this device could not solve the puzzle (a vendor or puzzle this
+  /// version cannot solve, or no number in range matched). The challenge set stays; try again or
+  /// cancel. Not the server's `invalid_captcha`, which comes back as a fresh puzzle.
+  static const captchaFailed = 'captcha_failed';
+
   // Push MFA device side
   static const deviceTokenUnavailable = 'device_token_unavailable';
   static const pushNotEnrolled = 'push_not_enrolled';

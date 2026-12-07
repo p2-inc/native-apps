@@ -21,6 +21,10 @@ final class ChallengePresentation {
   FlowContext get flowContext => phase.context;
   List<Challenge> get alternatives => phase.alternatives;
   bool get isSubmitting => _controller.isSubmitting;
+
+  /// `true` while a `captcha` puzzle is being solved in the native SDK (spec/03 §4.22); the default
+  /// screen shows "Verifying you're not a bot…".
+  bool get isVerifying => _controller.isVerifying;
   bool get isStepUp => _controller.flow.isStepUp;
 
   /// A message not attached to the challenge (network error, browser failure).
@@ -47,6 +51,15 @@ final class ChallengePresentation {
   void enrollPush(String deviceLabel) {
     if (challenge case final PushEnrollmentChallenge c) _controller.enrollPush(c, deviceLabel);
   }
+
+  /// `captcha`: solves the puzzle in the native SDK and submits it (spec/03 §4.22). A screen calls it
+  /// when it appears and for every new set, and [cancelCaptcha] when it goes away.
+  void solveCaptcha() {
+    if (challenge case final CaptchaChallenge c) _controller.solveCaptcha(c);
+  }
+
+  /// Stops a running [solveCaptcha] without an error; safe to call from `dispose`.
+  void cancelCaptcha() => _controller.cancelCaptcha();
 
   /// The saved-password sheet, on the username or password step.
   void useSavedPassword() => _controller.useSavedPassword(challenge);

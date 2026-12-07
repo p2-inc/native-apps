@@ -58,7 +58,9 @@
     "native-auth.code-redirect-uri-mode": "none",
     "native-auth.terms-text": "Demo terms: by continuing you agree that this realm is for demonstration only.",
     "native-auth.terms-url": "https://example.com/terms",
-    "native-auth.terms-version": "2026-10"
+    "native-auth.terms-version": "2026-10",
+    "_providerConfig.bot-protection.vendor": "altcha",
+    "_providerConfig.bot-protection.max-number": "1000"
   },
   "clients": [
     {
@@ -365,6 +367,32 @@
         "pkce.code.challenge.method": "S256",
         "native-auth.enabled": "true",
         "native-auth.flow-alias": "native-magic-link",
+        "post.logout.redirect.uris": "+",
+        "native-auth.web-fallback-redirect-uri": "http://localhost:5173/callback.html"
+      }
+    },
+    {
+      "clientId": "demo-native-captcha",
+      "name": "Demo app (captcha)",
+      "description": "Bound to the native-captcha flow: an ALTCHA proof of work, then username and password (spec/03 \u00a74.22, keycloak-bot-protection)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "demoapp://auth/callback",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "native-auth.enabled": "true",
+        "native-auth.flow-alias": "native-captcha",
         "post.logout.redirect.uris": "+",
         "native-auth.web-fallback-redirect-uri": "http://localhost:5173/callback.html"
       }
@@ -1508,6 +1536,37 @@
           "authenticatorConfig": "native-magic-link - timing"
         }
       ]
+    },
+    {
+      "alias": "native-captcha",
+      "description": "Native flow with a captcha (spec/03 \u00a74.22, keycloak-bot-protection): an ALTCHA proof of work, then username -> password; client demo-native-captcha",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 5,
+          "userSetupAllowed": false,
+          "authenticator": "native-captcha",
+          "authenticatorConfig": "native-captcha - puzzles"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "native-username"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "native-password"
+        }
+      ]
     }
   ],
   "authenticatorConfig": [
@@ -1565,6 +1624,13 @@
         "TIMEOUT": "10",
         "poll-interval": "2",
         "resend-cooldown": "5"
+      }
+    },
+    {
+      "alias": "native-captcha - puzzles",
+      "config": {
+        "bp-mode": "enforce",
+        "max-puzzles": "3"
       }
     }
   ],

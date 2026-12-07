@@ -169,6 +169,7 @@ export abstract class KcLoginElement extends KcElement {
         controller,
         strings,
         isSubmitting: state.isSubmitting,
+        verifying: state.verifying === true,
         submit,
         value: (name, initial = '') => this.values[name] ?? initial,
         setValue: (name, value) => {

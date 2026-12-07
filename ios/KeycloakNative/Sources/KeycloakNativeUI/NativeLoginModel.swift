@@ -18,6 +18,9 @@ final class NativeLoginModel {
   private(set) var isSubmitting = false
   /// A user-facing error that is not attached to a challenge (network, passkey failure…).
   private(set) var message: String?
+  /// `true` while a `captcha` puzzle is being solved (spec/03 §4.22): the screen shows a short
+  /// "Verifying…" status; the answer is submitted as soon as the number is found.
+  private(set) var isVerifying = false
 
   private let kc: KeycloakNative
   private let flow: NativeLoginFlow
@@ -29,6 +32,10 @@ final class NativeLoginModel {
   /// The password of a saved password picked on the `username` step, answered once to the
   /// `password` challenge that follows (and dropped if none does).
   private var pendingSavedPassword: String?
+  /// The running captcha search and its generation, so a finished search does not clear the state
+  /// of the one started for the fresh puzzle of the next set.
+  private var captchaTask: Task<Void, Never>?
+  private var captchaGeneration = 0
 
   init(kc: KeycloakNative, flow: NativeLoginFlow, autoSelectPasskey: Bool, offersSavedPasswords: Bool = true, onResult: @escaping @MainActor (NativeLoginResult) -> Void) {
     self.kc = kc
@@ -101,6 +108,25 @@ final class NativeLoginModel {
     }
   }
 
+  /// `captcha` (spec/03 §4.22): solves the puzzle off the main actor and submits it, with
+  /// `isVerifying` on meanwhile. Called by itself for every captcha set (also the fresh puzzle
+  /// after `invalid_captcha` / `expired`); the screen calls it again after `captcha_failed`.
+  func solveCaptcha(_ challenge: Challenge) {
+    guard !done, challenge.type == .captcha else { return }
+    captchaTask?.cancel()
+    captchaGeneration += 1
+    let generation = captchaGeneration
+    isVerifying = true
+    message = nil
+    captchaTask = Task {
+      await perform { try await self.flow.solveCaptcha(challenge) }
+      if generation == self.captchaGeneration {
+        self.captchaTask = nil
+        self.isVerifying = false
+      }
+    }
+  }
+
   func openBrowser() {
     guard case .redirectToWeb(let request) = phase else { return }
     Task {
@@ -120,6 +146,7 @@ final class NativeLoginModel {
   func cancel() {
     guard !done else { return }
     done = true
+    stopCaptcha()
     Task {
       await flow.cancel()
       phase = .finished
@@ -143,18 +170,30 @@ final class NativeLoginModel {
         // Not a flow failure: the set stays, the user may pick another way (spec/12 D4).
         message = nil
       case NativeAuthError.Code.passkeyFailed, NativeAuthError.Code.passkeyUnavailable, NativeAuthError.Code.rpIdMismatch,
-        NativeAuthError.Code.networkError, NativeAuthError.Code.webFallbackFailed, NativeAuthError.Code.savedPasswordUnavailable:
+        NativeAuthError.Code.networkError, NativeAuthError.Code.webFallbackFailed, NativeAuthError.Code.savedPasswordUnavailable,
+        NativeAuthError.Code.captchaFailed:
         message = error.errorDescription ?? error.code
       default:
-        // Terminal (invalid_session, access_denied, …): the flow is over.
+        // Terminal (invalid_session, access_denied, a captcha's slow_down, …): the flow is over.
         done = true
+        stopCaptcha()
         phase = .finished
         onResult(.failed(error))
       }
+    } catch is CancellationError {
+      // A captcha search stopped by cancel() or replaced by another one: nothing was sent.
+      pendingSavedPassword = nil
     } catch {
       pendingSavedPassword = nil
       message = String(describing: error)
     }
+  }
+
+  private func stopCaptcha() {
+    captchaTask?.cancel()
+    captchaTask = nil
+    captchaGeneration += 1
+    isVerifying = false
   }
 
   private func apply(_ step: FlowStep) {
@@ -170,11 +209,18 @@ final class NativeLoginModel {
       }
       let selected = pick(from: challenges, previous: currentSelection)
       phase = .challenge(challenges, context, selected: selected)
+      // A puzzle, also the fresh one after a refused answer: solve it and continue. The server caps
+      // the puzzles of one login, so a solver that keeps failing ends in access_denied, not a loop.
+      if selected.type == .captcha, selected.captchaParams?.puzzle != nil {
+        solveCaptcha(selected)
+        return
+      }
       if autoSelectPasskey, selected.type == .passkey, selected.error == nil, !isStepUpAfterPasskeyFailure(selected) {
         usePasskey(selected, preferImmediatelyAvailable: false)
       }
     case .authorized(let credentials):
       done = true
+      stopCaptcha()
       phase = .finished
       onResult(.authorized(credentials))
     case .redirectToWeb(let request):

@@ -25,6 +25,7 @@ export {
   type NativeLoginScreenProps,
 } from './ui/NativeLoginScreen';
 export {
+  CaptchaScreen,
   ChallengeFrame,
   DefaultChallengeChooser,
   DefaultChallengeScreen,

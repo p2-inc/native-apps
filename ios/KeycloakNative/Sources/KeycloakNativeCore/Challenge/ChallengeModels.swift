@@ -27,6 +27,10 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// Magic-link extension (spec/03 §4.21): approve the sign-in from a link emailed to the user.
   /// Servers advertise it only when native-auth-magic-link and keycloak-magic-link are installed.
   case magicLink
+  /// Captcha extension (spec/03 §4.22): an ALTCHA proof of work the SDK solves before the username
+  /// step. Servers advertise it only when native-auth-captcha and keycloak-bot-protection are
+  /// installed and the realm's bot-protection vendor is `altcha`.
+  case captcha
   /// New-user registration (spec/22 phase 3), with the native-auth-registration module.
   case registration
   case unknown(String)
@@ -50,6 +54,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case "pin_setup": self = .pinSetup
     case "organization_select": self = .organizationSelect
     case "magic_link": self = .magicLink
+    case "captcha": self = .captcha
     case "registration": self = .registration
     default: self = .unknown(wire)
     }
@@ -74,6 +79,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
     case .pinSetup: "pin_setup"
     case .organizationSelect: "organization_select"
     case .magicLink: "magic_link"
+    case .captcha: "captcha"
     case .registration: "registration"
     case .unknown(let value): value
     }
@@ -83,7 +89,7 @@ public enum ChallengeType: Sendable, Hashable, CustomStringConvertible {
   /// §4.9) but no server-side authenticator emits it yet.
   public var isSupported: Bool {
     switch self {
-    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .organizationSelect, .magicLink, .registration: true
+    case .username, .password, .passkey, .passkeyRegistration, .totp, .otp, .push, .recoveryCode, .updatePassword, .verifyEmail, .terms, .pushEnrollment, .pin, .pinSetup, .organizationSelect, .magicLink, .captcha, .registration: true
     default: false
     }
   }
@@ -132,6 +138,10 @@ public struct ChallengeError: Sendable, Equatable {
     public static let weakPin = "weak_pin"
     /// `organization_select`: `organization_id` is not one of the user's organizations (spec/03 §4.20).
     public static let invalidOrganization = "invalid_organization"
+    /// `captcha`: the solution was wrong, tampered with, used before, or issued for another login or
+    /// action; the descriptor carries a fresh puzzle (spec/03 §4.22). `expired` and
+    /// `missing_credential` also come with a fresh puzzle.
+    public static let invalidCaptcha = "invalid_captcha"
   }
 
   public let code: String
@@ -837,6 +847,9 @@ public enum ChallengeAnswer: Sendable, Equatable {
   /// `magic_link`: `action=poll` — ask whether the emailed link was opened; the server advances once
   /// it was.
   case magicLinkPoll
+  /// `captcha` (spec/03 §4.22): the solved puzzle, ALTCHA's base64 JSON payload (`Altcha.solve`
+  /// or `Altcha.payload(_:number:)`), sent as `payload`.
+  case captcha(payload: String)
   /// `registration` (spec/22 phase 3): one value per user-profile attribute (several for a
   /// multivalued one) plus the password twice.
   case registration(attributes: [String: [String]], password: String, confirm: String)
@@ -869,6 +882,7 @@ public enum ChallengeAnswer: Sendable, Equatable {
     case .pinSetup: .pinSetup
     case .organizationSelect: .organizationSelect
     case .magicLinkSend, .magicLinkPoll: .magicLink
+    case .captcha: .captcha
     case .registration: .registration
     case .skip(let type): type
     case .custom(let type, _): type
@@ -926,6 +940,8 @@ public enum ChallengeAnswer: Sendable, Equatable {
       return [("action", "resend")]
     case .magicLinkPoll:
       return [("action", "poll")]
+    case .captcha(let payload):
+      return [("payload", payload)]
     case .registration(let attributes, let password, let confirm):
       var fields: [(name: String, value: String)] = []
       for name in attributes.keys.sorted() {

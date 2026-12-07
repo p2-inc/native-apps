@@ -32,6 +32,8 @@ class DefaultChallengeScreen extends StatelessWidget {
     PinSetupChallenge() => PinSetupScreen(presentation: presentation),
     OrganizationSelectChallenge() => OrganizationSelectScreen(presentation: presentation),
     MagicLinkChallenge() => MagicLinkScreen(presentation: presentation),
+    // A vendor (or puzzle) this version cannot solve is answered by updating the app.
+    final CaptchaChallenge c => c.isSolvable ? CaptchaScreen(presentation: presentation) : UnsupportedScreen(presentation: presentation),
     // Modeled, not answerable from Flutter yet (no registration answer): the browser takes over.
     RegistrationChallenge() || UnknownChallenge() => UnsupportedScreen(presentation: presentation),
   };
@@ -1272,6 +1274,79 @@ class _MagicLinkScreenState extends State<MagicLinkScreen> {
                 : FilledButton(key: key, onPressed: onPressed, child: Text(title));
           },
         ),
+      ],
+    );
+  }
+}
+
+/// `captcha` (spec/03 §4.22): solves the ALTCHA puzzle in the native SDK as soon as it is shown and
+/// submits it, usually within a fraction of a second; meanwhile it shows "Verifying you're not a
+/// bot…". A refused answer (`invalid_captcha`, `expired`, `missing_credential`) comes back as a new
+/// set with a fresh puzzle, which is solved again; when this device cannot solve it
+/// (`captcha_failed`) "Try again" restarts it. Leaving the screen stops the native search.
+/// `slow_down`, `access_denied` (the per-login cap) and `server_error` end the flow.
+class CaptchaScreen extends StatefulWidget {
+  const CaptchaScreen({super.key, required this.presentation});
+
+  final ChallengePresentation presentation;
+
+  @override
+  State<CaptchaScreen> createState() => _CaptchaScreenState();
+}
+
+class _CaptchaScreenState extends State<CaptchaScreen> {
+  static String? _errorText(String? code, NativeLoginStrings strings) => switch (code) {
+    ChallengeError.invalidCaptcha || ChallengeError.missingCredential => strings.captchaFailedRetrying,
+    ChallengeError.expired => strings.captchaExpiredRetrying,
+    _ => null,
+  };
+
+  // After the frame: solving notifies the view, which must not rebuild while it builds this screen.
+  void _solveAfterFrame() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) widget.presentation.solveCaptcha();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _solveAfterFrame();
+  }
+
+  @override
+  void didUpdateWidget(CaptchaScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new set (the fresh puzzle after a refused answer) carries a new challenge: solve it too.
+    if (!identical(oldWidget.presentation.challenge, widget.presentation.challenge)) _solveAfterFrame();
+  }
+
+  @override
+  void dispose() {
+    widget.presentation.cancelCaptcha();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.presentation;
+    final s = p.strings;
+    final theme = Theme.of(context);
+    // "Try again" only once a solve ended with a message (captcha_failed, a network error).
+    final failed = !p.isVerifying && !p.isSubmitting && p.message != null;
+    return ChallengeFrame(
+      presentation: p,
+      title: s.captchaTitle,
+      errorText: _errorText(p.challenge.error?.code, s),
+      children: [
+        if (failed)
+          FilledButton(key: const ValueKey('captchaRetry'), onPressed: p.solveCaptcha, child: Text(s.tryAgain))
+        else
+          Row(
+            spacing: 8,
+            children: [
+              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              Flexible(child: Text(s.captchaVerifying, key: const ValueKey('captchaVerifying'), style: theme.textTheme.bodySmall)),
+            ],
+          ),
       ],
     );
   }

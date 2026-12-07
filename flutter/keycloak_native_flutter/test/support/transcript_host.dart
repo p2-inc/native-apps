@@ -5,9 +5,11 @@
 // would send against the next recorded request, and answers with the recorded response turned into
 // the Pigeon messages the bridges build. A server change that adds, renames or drops a field fails
 // these tests as it fails the native replay suites.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:keycloak_native_flutter/src/messages.g.dart';
 
@@ -69,8 +71,25 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
   int _cursor = 0;
 
   String? _clientId;
-  String? _authSession;
   LoginParametersMessage? _parameters;
+
+  /// Each flow continues its own `auth_session` (a scenario may interleave two logins); a step-up
+  /// starts from the one the last authorization returned.
+  final Map<String, String?> _sessions = {};
+  String? _lastSession;
+  String _current = 'flow';
+  int _flowCount = 0;
+
+  String? get _authSession => _sessions[_current];
+  set _authSession(String? value) {
+    _sessions[_current] = value;
+    _lastSession = value;
+  }
+
+  String _newFlow() {
+    _flowCount += 1;
+    return _flowCount == 1 ? 'flow' : 'flow-$_flowCount';
+  }
   final List<String> stored = [];
   int flowsDisposed = 0;
 
@@ -90,7 +109,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
   Future<String> startLogin(String instance, LoginParametersMessage parameters) async {
     _parameters = parameters;
     _stepUp = false;
-    return 'flow';
+    return _newFlow();
   }
 
   /// A step-up sends the stored post-login `auth_session` (spec/03 §5): the one the last
@@ -99,6 +118,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
 
   @override
   Future<FlowStepMessage> start(String flow) async {
+    _current = flow;
     final p = _parameters!;
     final expected = <(String, String)>[
       ('client_id', _clientId!),
@@ -116,7 +136,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
       if (p.deviceName case final v?) ('device_name', v),
       if (p.deviceId case final v?) ('device_id', v),
       if (p.kcAction case final v?) ('kc_action', v),
-      if (_stepUp) ('auth_session', _authSession ?? '<none>'),
+      if (_stepUp) ('auth_session', _lastSession ?? '<none>'),
       ...(p.additionalParameters.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => (e.key, e.value)),
     ];
     return _challengeExchange(expected);
@@ -130,6 +150,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
     AnswerMessage answer,
     Map<String, String> additionalFields,
   ) async {
+    _current = flow;
     final p = _parameters!;
     final expected = <(String, String)>[
       ('auth_session', _authSession ?? '<none>'),
@@ -161,6 +182,16 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
 
   final List<String> calls = [];
 
+  /// Per flow, the descriptors of the last set, which the native solver reads its puzzle from.
+  final Map<String, List<Map<String, Object?>>> _challenges = {};
+
+  /// The `cancelCaptcha` calls, as `flow:solveId`.
+  final List<String> cancelledCaptchas = [];
+
+  /// Holds `respondWithCaptcha` until it completes (tests of cancellation); a solve cancelled
+  /// meanwhile then fails with `flow_state` as the native plugins' cancelled task does.
+  Completer<void>? captchaGate;
+
   Future<FlowStepMessage> _challengeExchange(List<(String, String)> expected) async {
     final exchange = _next('/native-auth/challenge');
     _compare(expected, _form(exchange));
@@ -179,6 +210,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
     final error = body['error'] as String?;
     if (status == 403 && error == 'insufficient_authorization' && body['challenges'] is List) {
       _authSession = body['auth_session'] as String?;
+      _challenges[_current] = [for (final c in body['challenges'] as List) (c as Map).cast<String, Object?>()];
       return FlowStepMessage(
         kind: FlowStepKind.challenges,
         challenges: [for (final c in body['challenges'] as List) _challenge((c as Map).cast<String, Object?>())],
@@ -289,21 +321,49 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
 
   @override
   Future<FlowStepMessage> usePasskey(String flow, String challengeId, bool preferImmediatelyAvailableCredentials) async {
+    _current = flow;
     calls.add('usePasskey');
     return _ceremony(challengeId, 'passkey', {'credential_id', 'client_data_json', 'authenticator_data', 'signature'}, optional: {'user_handle'});
   }
 
   @override
   Future<FlowStepMessage> registerPasskey(String flow, String challengeId, String? label) async {
+    _current = flow;
     calls.add('registerPasskey:$label');
     return _ceremony(challengeId, 'passkey_registration', {'credential_id', 'client_data_json', 'attestation_object'}, optional: {'transports', 'label'});
   }
 
   @override
   Future<FlowStepMessage> enrollPush(String flow, String challengeId, String deviceLabel, String pushProviderType, String? pushProviderId) async {
+    _current = flow;
     calls.add('enrollPush:$deviceLabel:$pushProviderType');
     return _ceremony(challengeId, 'push_enrollment', {'token'});
   }
+
+  /// The native side solves the puzzle (`LoginFlow.solveCaptcha`) and sends ALTCHA's payload. Solved
+  /// here for real with `package:crypto` and built as the native `Altcha.payload` builds it, so the
+  /// recorded payload must match byte for byte.
+  @override
+  Future<FlowStepMessage> respondWithCaptcha(String flow, String challengeId, String solveId) async {
+    calls.add('respondWithCaptcha');
+    final descriptor = (_challenges[flow] ?? const []).where((c) => c['id'] == challengeId && c['type'] == 'captcha').firstOrNull;
+    if (descriptor == null) throw PlatformException(code: 'flow_state', message: 'Challenge captcha ($challengeId) is not in the pending set');
+    if (captchaGate case final gate?) await gate.future;
+    if (cancelledCaptchas.contains('$flow:$solveId')) throw PlatformException(code: 'flow_state', message: 'Cancelled');
+    _current = flow;
+    final payload = solveAltcha(((descriptor['params'] as Map?) ?? const {}).cast<String, Object?>());
+    final p = _parameters!;
+    return _challengeExchange([
+      ('auth_session', _authSession ?? '<none>'),
+      ('challenge_type', 'captcha'),
+      ('challenge_id', challengeId),
+      ('payload', payload),
+      ...(p.continuationParameters.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => (e.key, e.value)),
+    ]);
+  }
+
+  @override
+  Future<void> cancelCaptcha(String flow, String solveId) async => cancelledCaptchas.add('$flow:$solveId');
 
   @override
   Future<List<PendingApprovalMessage>> pushPendingApprovals(String instance) async {
@@ -371,7 +431,7 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
   Future<String> stepUp(String instance, LoginParametersMessage parameters) async {
     _parameters = parameters;
     _stepUp = true;
-    return 'flow';
+    return _newFlow();
   }
 
   @override
@@ -437,4 +497,28 @@ class TranscriptHostApi implements KeycloakNativeHostApi {
   @override
   // ignore: non_constant_identifier_names
   String get pigeonVar_messageChannelSuffix => '';
+}
+
+/// ALTCHA (spec/03 §4.22): the `number` in `[0, maxnumber]` with `hex(hash(salt + number)) ==
+/// challenge`, and the payload `base64({"algorithm","challenge","number","salt","signature"})` as the
+/// native `Altcha.payload` builds it (`JSON.stringify` of the object in this key order, which Dart's
+/// `jsonEncode` matches for these strings). A puzzle the native SDKs cannot solve is `captcha_failed`.
+String solveAltcha(Map<String, Object?> params) {
+  final algorithm = params['algorithm'];
+  final hash = switch (algorithm) {
+    'SHA-512' => sha512,
+    'SHA-256' => sha256,
+    _ => throw PlatformException(code: 'captcha_failed', message: 'Unsupported algorithm $algorithm'),
+  };
+  if ((params['vendor'] ?? 'altcha') != 'altcha') throw PlatformException(code: 'captcha_failed', message: 'Unsupported vendor');
+  final challenge = params['challenge'] as String;
+  final salt = params['salt'] as String;
+  final max = params['maxnumber'] as int;
+  for (var n = 0; n <= max; n++) {
+    if (hash.convert(utf8.encode('$salt$n')).toString() == challenge.toLowerCase()) {
+      final json = jsonEncode({'algorithm': algorithm, 'challenge': challenge, 'number': n, 'salt': salt, 'signature': params['signature']});
+      return base64.encode(utf8.encode(json));
+    }
+  }
+  throw PlatformException(code: 'captcha_failed', message: 'The captcha puzzle has no solution');
 }

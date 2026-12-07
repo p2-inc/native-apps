@@ -29,6 +29,7 @@ const Map<String, String> clients = {
   'demo-native-pin': 'PIN (pia has one, pete sets one)',
   'demo-native-org': 'Organizations (olga chooses one)',
   'demo-native-magic-link': 'Magic link (bob emails himself a sign-in link)',
+  'demo-native-captcha': 'Captcha (an ALTCHA puzzle solved natively, then alice)',
 };
 
 /// Clients whose login asks the user to choose (spec/03 §4.20): the organization step only asks with

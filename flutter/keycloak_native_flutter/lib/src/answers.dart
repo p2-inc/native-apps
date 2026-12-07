@@ -54,6 +54,9 @@ sealed class ChallengeAnswer {
   /// once it was.
   const factory ChallengeAnswer.magicLinkPoll() = MagicLinkPollAnswer;
 
+  /// `captcha` (spec/03 §4.22): the solved puzzle, ALTCHA's base64 JSON payload, sent as `payload`.
+  factory ChallengeAnswer.captcha(String payload) => CustomAnswer(ChallengeType.captcha, [('payload', payload)]);
+
   /// `action=skip` (spec/03 §4.11): decline a required action whose challenge `isSkippable`.
   const factory ChallengeAnswer.skip(ChallengeType type) = SkipAnswer;
 

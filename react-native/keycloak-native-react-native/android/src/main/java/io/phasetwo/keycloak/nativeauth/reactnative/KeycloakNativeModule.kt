@@ -13,6 +13,7 @@ import io.phasetwo.keycloak.nativeauth.sdk.challenge.FlowStep
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.NativeLoginFlow
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.RedirectToWebRequest
 import io.phasetwo.keycloak.nativeauth.sdk.challenge.ChallengeAnswer
+import io.phasetwo.keycloak.nativeauth.sdk.challenge.solveCaptcha
 import io.phasetwo.keycloak.nativeauth.sdk.errors.NativeAuthError
 import io.phasetwo.keycloak.nativeauth.sdk.push.PushApprovalAction
 import io.phasetwo.keycloak.nativeauth.sdk.tokens.Credentials
@@ -23,7 +24,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -58,6 +61,14 @@ class KeycloakNativeModule(private val reactContext: ReactApplicationContext) : 
     @Volatile var redirect: RedirectToWebRequest? = null
 
     @Volatile var credentials: Credentials? = null
+
+    /** The running `respondWithCaptcha`, stopped by `cancelCaptcha`, `cancel` and `releaseFlow`. */
+    @Volatile var captchaJob: Job? = null
+
+    fun stopCaptcha() {
+      captchaJob?.cancel()
+      captchaJob = null
+    }
   }
 
   override fun configure(instanceId: String, config: String, promise: Promise) = settle(promise) {
@@ -143,9 +154,39 @@ class KeycloakNativeModule(private val reactContext: ReactApplicationContext) : 
     handle.encode(step)
   }
 
-  override fun cancel(flowId: String, promise: Promise) = settle(promise) {
-    flows[flowId]?.flow?.cancel()
-    null
+  /**
+   * Solves the pending `captcha` puzzle with the SDK's `LoginFlow.solveCaptcha` (`Altcha.solve` on
+   * `Dispatchers.Default`, spec/03 §4.22) and answers it. The job is kept on the flow, so
+   * `cancelCaptcha`, `cancel` and `releaseFlow` stop the search; the promise then rejects with
+   * `flow_state` and nothing is sent. `captcha_failed`, `slow_down`, `access_denied` and
+   * `server_error` reject with their codes.
+   */
+  override fun respondWithCaptcha(flowId: String, challengeId: String, promise: Promise) {
+    val handle = flows[flowId]
+    // Undispatched: the body reaches its first suspension point (the solver) before the job can be
+    // cancelled, so a cancelled job always settles the promise.
+    val job = launchSettled(promise, CoroutineStart.UNDISPATCHED) {
+      val h = flow(flowId)
+      val challenge = h.pending(challengeId, ChallengeType.Captcha)
+      h.encode(h.flow.solveCaptcha(challenge))
+    }
+    if (handle != null) {
+      handle.captchaJob?.cancel()
+      handle.captchaJob = job
+      job.invokeOnCompletion { if (handle.captchaJob === job) handle.captchaJob = null }
+    }
+  }
+
+  override fun cancelCaptcha(flowId: String) {
+    flows[flowId]?.stopCaptcha()
+  }
+
+  override fun cancel(flowId: String, promise: Promise) {
+    flows[flowId]?.stopCaptcha()
+    settle(promise) {
+      flows[flowId]?.flow?.cancel()
+      null
+    }
   }
 
   override fun completeWebFallback(flowId: String, promise: Promise) = settle(promise) {
@@ -170,6 +211,7 @@ class KeycloakNativeModule(private val reactContext: ReactApplicationContext) : 
 
   override fun releaseFlow(flowId: String) {
     val handle = flows.remove(flowId) ?: return
+    handle.stopCaptcha()
     handle.credentials?.let { synchronized(releasedCredentials) { releasedCredentials[flowId] = handle.kc to it } }
   }
 
@@ -300,7 +342,12 @@ class KeycloakNativeModule(private val reactContext: ReactApplicationContext) : 
 
   /** Runs [body] on [scope] and resolves with its result, or rejects with the SDK's error code. */
   private fun settle(promise: Promise, body: suspend () -> Any?) {
-    scope.launch {
+    launchSettled(promise, body = body)
+  }
+
+  /** [settle], returning the job so the call can be cancelled (a cancelled job rejects with `flow_state`). */
+  private fun launchSettled(promise: Promise, start: CoroutineStart = CoroutineStart.DEFAULT, body: suspend () -> Any?): Job =
+    scope.launch(start = start) {
       try {
         promise.resolve(body())
       } catch (e: CancellationException) {
@@ -312,7 +359,6 @@ class KeycloakNativeModule(private val reactContext: ReactApplicationContext) : 
         promise.reject(NativeAuthError.Code.INVALID_RESPONSE, e.message ?: e.toString(), e)
       }
     }
-  }
 
   private fun userInfo(e: NativeAuthError) = Arguments.createMap().apply {
     e.statusCode?.let { putInt("statusCode", it) }

@@ -134,6 +134,11 @@ export interface NativeLoginStrings {
   sendAnotherLinkIn(seconds: number): string;
   magicLinkExpired: string;
   magicLinkTooSoon: string;
+  captchaTitle: string;
+  captchaVerifying: string;
+  captchaFailedRetrying: string;
+  captchaExpiredRetrying: string;
+  tryAgain: string;
 }
 
 export const englishStrings: NativeLoginStrings = {
@@ -282,6 +287,11 @@ export const englishStrings: NativeLoginStrings = {
   sendAnotherLinkIn: (seconds) => `Send another link in ${seconds} s`,
   magicLinkExpired: 'The link expired. Send a new one.',
   magicLinkTooSoon: 'Wait a moment before asking for another link.',
+  captchaTitle: 'Security check',
+  captchaVerifying: 'Verifying you’re not a bot…',
+  captchaFailedRetrying: 'The check did not pass. Trying again…',
+  captchaExpiredRetrying: 'The check expired. Trying again…',
+  tryAgain: 'Try again',
 };
 
 export const germanStrings: NativeLoginStrings = {
@@ -439,6 +449,11 @@ export const germanStrings: NativeLoginStrings = {
   magicLinkExpired: 'Der Link ist abgelaufen. Fordern Sie einen neuen an.',
   magicLinkTooSoon:
     'Warten Sie einen Moment, bevor Sie einen neuen Link anfordern.',
+  captchaTitle: 'Sicherheitsprüfung',
+  captchaVerifying: 'Wir prüfen, dass Sie kein Bot sind …',
+  captchaFailedRetrying: 'Die Prüfung ist fehlgeschlagen. Neuer Versuch …',
+  captchaExpiredRetrying: 'Die Prüfung ist abgelaufen. Neuer Versuch …',
+  tryAgain: 'Erneut versuchen',
 };
 
 /** The catalogue for a BCP 47 locale (`de-AT` → German); English for every other language. */

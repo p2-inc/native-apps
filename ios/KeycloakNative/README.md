@@ -11,7 +11,9 @@ dependencies):
   in-band required actions (`updatePassword`, `verifyEmail`, `terms`, `passkeyRegistration`, `pinSetup`), the
   `pin` factor of the optional PIN extension, the `organizationSelect` step and `accountHint` of the
   optional organizations extension, the `magicLink` challenge of the optional magic-link extension
-  (with `pollMagicLink`, which waits for the emailed link to be opened), token
+  (with `pollMagicLink`, which waits for the emailed link to be opened), the `captcha` challenge of
+  the optional captcha extension (`Altcha.solve` with CryptoKit and `solveCaptcha`, which solves the
+  ALTCHA puzzle off the main actor and answers it), token
   exchange/refresh/revoke/logout and a Keychain-backed `CredentialsManager`.
 - `KeycloakNativePush`: push MFA for this device (spec/05 §5, spec/14 D9) — `kc.push()`: enrolment
   from inside the app (`enroll`, through `/native-auth/push/enroll/start` and ba-itsys'
@@ -23,7 +25,7 @@ dependencies):
 - `KeycloakNativeUI`: `NativeLoginView` drives a flow with default SwiftUI screens for every
   challenge type (username, password, TOTP, OTP with resend countdown, passkey, passkey registration,
   recovery code, update password with policy hints, verify email, terms, push with number match and
-  polling, push enrolment, PIN entry and set-PIN with a numeric keypad, organization choice, waiting for an emailed sign-in link, browser fallback), `PushApprovalsView` (the pending sign-in requests with
+  polling, push enrolment, PIN entry and set-PIN with a numeric keypad, organization choice, waiting for an emailed sign-in link, a "Verifying you're not a bot…" status while the captcha is solved by itself, browser fallback), `PushApprovalsView` (the pending sign-in requests with
   approve / deny / number buttons and pull-to-refresh) and a
   "Try another way" chooser; any screen is replaceable with `.challengePresenter(for:)`, the chooser
   with `.challengeChooser`. Texts come from the package's `Localizable.xcstrings` (English, German);

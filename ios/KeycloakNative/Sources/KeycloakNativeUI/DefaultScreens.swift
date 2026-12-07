@@ -23,6 +23,13 @@ struct DefaultChallengeScreen: View {
     case .pinSetup: PinSetupScreen(presentation: presentation)
     case .organizationSelect: OrganizationSelectScreen(presentation: presentation)
     case .magicLink: MagicLinkScreen(presentation: presentation)
+    case .captcha:
+      // A vendor (or puzzle) this version cannot solve is answered by updating the app.
+      if presentation.challenge.captchaParams?.puzzle != nil {
+        CaptchaScreen(presentation: presentation)
+      } else {
+        UnsupportedScreen(presentation: presentation)
+      }
     case .registration: RegistrationScreen(presentation: presentation)
     case .select, .unknown: UnsupportedScreen(presentation: presentation)
     }
@@ -855,6 +862,39 @@ struct PushScreen: View {
         guard !Task.isCancelled, !presentation.isSubmitting else { continue }
         presentation.submit(.pushPoll)
       }
+    }
+  }
+}
+
+/// `captcha` (spec/03 §4.22): the model solves the ALTCHA puzzle by itself and submits it, usually
+/// within a fraction of a second; meanwhile this shows "Verifying you're not a bot…". A refused
+/// answer (`invalid_captcha`, `expired`, `missing_credential`) comes with a fresh puzzle, which is
+/// solved again; when this device cannot solve it (`captcha_failed`) "Try again" restarts it.
+struct CaptchaScreen: View {
+  let presentation: ChallengePresentationContext
+  @Environment(\.nativeLoginStrings) private var l
+
+  var body: some View {
+    let busy = presentation.isVerifying || presentation.isSubmitting
+    ChallengeFrame(presentation: presentation, title: l("Security check"), subtitle: nil, errorText: Self.errorText(presentation.challenge.error, l)) {
+      if busy {
+        HStack(spacing: 8) {
+          ProgressView().controlSize(.small)
+          Text(l("Verifying you’re not a bot…")).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("captchaVerifying")
+        }
+      } else {
+        Button(l("Try again")) { presentation.solveCaptcha() }
+          .buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("captchaRetry")
+      }
+    }
+  }
+
+  nonisolated static func errorText(_ error: ChallengeError?, _ l: NativeLoginStrings) -> String? {
+    switch error?.code {
+    case ChallengeError.Code.invalidCaptcha?, ChallengeError.Code.missingCredential?: l("The check did not pass. Trying again…")
+    case ChallengeError.Code.expired?: l("The check expired. Trying again…")
+    default: nil
     }
   }
 }

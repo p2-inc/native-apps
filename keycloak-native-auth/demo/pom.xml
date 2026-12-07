@@ -96,6 +96,16 @@
       <artifactId>keycloak-magic-link</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <dependency>
+      <groupId>io.phasetwo.keycloak</groupId>
+      <artifactId>native-auth-captcha</artifactId>
+    </dependency>
+    <!-- Phase Two's bot protection (ALTCHA), for the demo and the ITs only (release.yml leaves it out of the zip). -->
+    <dependency>
+      <groupId>io.phasetwo.keycloak</groupId>
+      <artifactId>keycloak-bot-protection</artifactId>
+      <scope>runtime</scope>
+    </dependency>
     <!-- Phase Two's organizations extension and its one runtime library, for the demo and the ITs only: the
          release's providers zip leaves them out (release.yml), since deployments install keycloak-orgs themselves. -->
     <dependency>

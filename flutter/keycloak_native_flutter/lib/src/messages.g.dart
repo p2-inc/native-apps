@@ -1775,6 +1775,48 @@ class KeycloakNativeHostApi {
     return pigeonVar_replyValue! as FlowStepMessage;
   }
 
+  /// Solves the pending `captcha` challenge's ALTCHA puzzle with the native SDK's
+  /// `LoginFlow.solveCaptcha` (off the main thread) and answers it (spec/03 §4.22). [solveId] names
+  /// this solve for `cancelCaptcha`; a solve that was cancelled, also before it started, fails with
+  /// `flow_state` and sends nothing.
+  Future<FlowStepMessage> respondWithCaptcha(String flow, String challengeId, String solveId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.respondWithCaptcha$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[flow, challengeId, solveId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FlowStepMessage;
+  }
+
+  /// Stops the solve [solveId] of `respondWithCaptcha`, running or not started yet.
+  Future<void> cancelCaptcha(String flow, String solveId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.cancelCaptcha$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[flow, solveId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// Registers a new passkey for the signed-in user (spec/03 §6) with the stored credentials.
   Future<RegisteredPasskeyMessage> registerNewPasskey(String instance, String? label) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.keycloak_native_flutter.KeycloakNativeHostApi.registerNewPasskey$pigeonVar_messageChannelSuffix';

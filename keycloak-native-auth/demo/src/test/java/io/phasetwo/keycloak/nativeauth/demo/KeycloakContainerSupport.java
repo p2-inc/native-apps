@@ -33,6 +33,7 @@ final class KeycloakContainerSupport {
   private static FcmSink fcmSink;
   private static String baseUrl;
   private static String mailpitUrl;
+  private static String managementUrl;
 
   /** Image of the SMTP sink the realm's {@code smtpServer} points at (host {@code mailpit}). */
   static final String MAILPIT_IMAGE = "axllent/mailpit:v1.27";
@@ -134,13 +135,15 @@ final class KeycloakContainerSupport {
               .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN)
               .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
               .withEnv("KC_HTTP_ENABLED", "true")
+              // Metrics on the management port (9000): CaptchaIT reads keycloak-bot-protection's verdict counter.
+              .withEnv("KC_METRICS_ENABLED", "true")
               .withEnv("KC_HOSTNAME_STRICT", "false")
               // Explicit 0644: docker cp keeps host modes, and a restrictive umask would make the files
               // unreadable for the container's keycloak user (uid 1000).
               .withCopyFileToContainer(
                   MountableFile.forHostPath(realmExport.getAbsolutePath(), 0644),
                   "/opt/keycloak/data/import/demo-realm.json")
-              .withExposedPorts(8080)
+              .withExposedPorts(8080, 9000)
               .waitingFor(
                   Wait.forHttp("/realms/" + REALM + "/.well-known/openid-configuration")
                       .forPort(8080)
@@ -163,6 +166,7 @@ final class KeycloakContainerSupport {
       }
       container = kc;
       baseUrl = "http://" + kc.getHost() + ":" + kc.getMappedPort(8080);
+      managementUrl = "http://" + kc.getHost() + ":" + kc.getMappedPort(9000);
       Runtime.getRuntime().addShutdownHook(new Thread(kc::stop));
       TranscriptRecorder.install();
     }
@@ -191,6 +195,25 @@ final class KeycloakContainerSupport {
   static String mailpitUrl() {
     baseUrl();
     return mailpitUrl;
+  }
+
+  /**
+   * Sum of the Prometheus samples of {@code name} whose labels include every given {@code label="value"}
+   * pair, from the management port's {@code /metrics} (not recorded).
+   */
+  static double metric(String name, String... labels) {
+    baseUrl();
+    String body = given().get(managementUrl + "/metrics").then().statusCode(200).extract().asString();
+    double sum = 0;
+    for (String line : body.split("\n")) {
+      if (!line.startsWith(name + "{") && !line.startsWith(name + " ")) continue;
+      boolean match = true;
+      for (int i = 0; i < labels.length; i += 2) {
+        if (!line.contains(labels[i] + "=\"" + labels[i + 1] + "\"")) match = false;
+      }
+      if (match) sum += Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1));
+    }
+    return sum;
   }
 
   static String realmUrl() {

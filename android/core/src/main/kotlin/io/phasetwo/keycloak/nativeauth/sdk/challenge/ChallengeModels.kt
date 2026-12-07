@@ -60,6 +60,11 @@ public sealed class ChallengeType(public val wire: String) {
   // native-auth-magic-link module on Phase Two's keycloak-magic-link. Servers advertise it only when both
   // are installed.
   public object MagicLink : ChallengeType("magic_link")
+
+  // Captcha (spec/03 §4.22): an ALTCHA proof of work the SDK solves before the username step, with the
+  // native-auth-captcha module on Phase Two's keycloak-bot-protection. Servers advertise it only when
+  // both are installed and the realm's bot-protection vendor is `altcha`.
+  public object Captcha : ChallengeType("captcha")
   public class Unknown(wire: String) : ChallengeType(wire)
 
   /**
@@ -83,7 +88,7 @@ public sealed class ChallengeType(public val wire: String) {
 
   public companion object {
     private val known: Map<String, ChallengeType> by lazy {
-      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration, OrganizationSelect, MagicLink)
+      listOf(Username, Password, Passkey, PasskeyRegistration, Totp, Otp, Push, RecoveryCode, Select, UpdatePassword, VerifyEmail, Terms, PushEnrollment, Pin, PinSetup, Registration, OrganizationSelect, MagicLink, Captcha)
         .associateBy { it.wire }
     }
 
@@ -120,7 +125,7 @@ public data class ChallengeError(public val code: String, public val message: St
     /**
      * `push`: the pending approval expired unanswered; `PushResend` may ask again. `magic_link`: no link
      * is pending or it expired ([MagicLinkParams.sent] is `false`); `MagicLinkSend` sends a new one
-     * (spec/03 §4.21).
+     * (spec/03 §4.21). `captcha`: the puzzle expired; the descriptor carries a fresh one (spec/03 §4.22).
      */
     public const val EXPIRED: String = "expired"
 
@@ -144,6 +149,13 @@ public data class ChallengeError(public val code: String, public val message: St
      * §4.20); not a failed attempt. An empty `organization_id` is [MISSING_CREDENTIAL].
      */
     public const val INVALID_ORGANIZATION: String = "invalid_organization"
+
+    /**
+     * `captcha`: the solution was wrong, tampered with, used before, or issued for another login or
+     * action; the descriptor carries a fresh puzzle (spec/03 §4.22). [EXPIRED] and [MISSING_CREDENTIAL]
+     * also come with a fresh puzzle.
+     */
+    public const val INVALID_CAPTCHA: String = "invalid_captcha"
   }
 }
 
@@ -187,6 +199,7 @@ public class Challenge(
   public val organizationSelectParams: OrganizationSelectParams?
     get() = if (type == ChallengeType.OrganizationSelect) OrganizationSelectParams(params) else null
   public val magicLinkParams: MagicLinkParams? get() = if (type == ChallengeType.MagicLink) MagicLinkParams(params) else null
+  public val captchaParams: CaptchaParams? get() = if (type == ChallengeType.Captcha) CaptchaParams(params) else null
 
   /**
    * `pin` with `credential_locked` (spec/03 §4.17): the PIN cannot be used until it is reset; another
@@ -756,6 +769,12 @@ public sealed class ChallengeAnswer {
   public object MagicLinkPoll : ChallengeAnswer()
 
   /**
+   * `captcha` (spec/03 §4.22): the solved puzzle, ALTCHA's base64 JSON payload ([Altcha.solve] or
+   * [Altcha.payload]), sent as `payload`.
+   */
+  public data class Captcha(public val payload: String) : ChallengeAnswer()
+
+  /**
    * `action=skip` (spec/03 §4.11): decline a required action whose challenge [Challenge.isSkippable]
    * ("Not now"); pass the challenge's type. The flow continues like after any answer.
    */
@@ -790,6 +809,7 @@ public sealed class ChallengeAnswer {
       is Registration -> ChallengeType.Registration
       is OrganizationSelect -> ChallengeType.OrganizationSelect
       MagicLinkSend, MagicLinkPoll -> ChallengeType.MagicLink
+      is Captcha -> ChallengeType.Captcha
       is Skip -> type
       is Custom -> type
     }
@@ -822,6 +842,7 @@ public sealed class ChallengeAnswer {
       is OrganizationSelect -> listOf("organization_id" to organizationId)
       MagicLinkSend -> listOf("action" to "resend")
       MagicLinkPoll -> listOf("action" to "poll")
+      is Captcha -> listOf("payload" to payload)
       is Skip -> listOf("action" to "skip")
       is Custom -> fields.map { it.name to it.value }
     }

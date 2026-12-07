@@ -193,6 +193,8 @@ struct LoginView: View {
       }
     case .magicLink:
       MagicLinkChallengeSection(challenge: challenge, params: challenge.magicLinkParams)
+    case .captcha:
+      CaptchaChallengeSection(challenge: challenge, params: challenge.captchaParams)
     default:
       // .select, .unknown, and types newer than this screen (e.g. .registration): finish on the web.
       Text("Unsupported challenge type '\(challenge.type.wire)' in this app version: update the app or use the web.")
@@ -243,6 +245,32 @@ struct PushChallengeSection: View {
   }
 }
 
+
+/// alice (captcha): the hand-rolled `captcha` screen (spec/03 §4.22): solves the puzzle as soon as
+/// it is shown (also the fresh one after a refused answer) and shows a short status meanwhile.
+struct CaptchaChallengeSection: View {
+  @Environment(DemoModel.self) private var model
+  let challenge: Challenge
+  let params: CaptchaParams?
+
+  var body: some View {
+    if let puzzle = params?.puzzle {
+      Text("ALTCHA \(puzzle.algorithm.rawValue), maxnumber \(puzzle.maxNumber). Solved with CryptoKit off the main thread, then sent as payload.")
+        .font(.footnote).foregroundStyle(.secondary)
+      HStack(spacing: 8) {
+        if model.isBusy { ProgressView().controlSize(.small) }
+        Text(model.isBusy ? "Verifying you’re not a bot…" : "Not solved yet.").font(.footnote).accessibilityIdentifier("captchaVerifying")
+      }
+      Button("Solve again") { Task { await model.solveCaptcha(challenge) } }
+        .disabled(model.isBusy)
+        .accessibilityIdentifier("captchaSolve")
+        .task(id: challenge) { await model.solveCaptcha(challenge) }
+    } else {
+      Text("Captcha vendor '\(params?.vendor ?? "?")' is not supported by this SDK version: update the app or use the web.")
+        .foregroundStyle(.orange)
+    }
+  }
+}
 
 /// bob: the hand-rolled `magic_link` screen (spec/03 §4.21): send the link on demand, then wait with
 /// `LoginFlow.pollMagicLink` while it is pending; a new link (new `expires_at`) restarts the wait.

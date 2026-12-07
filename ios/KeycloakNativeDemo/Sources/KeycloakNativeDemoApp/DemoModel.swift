@@ -59,7 +59,7 @@ public final class DemoModel {
   /// push enrolment belong to the old server, so they are cleared (locally: the old server may be
   /// unreachable), the SDK instances are dropped and rebuilt for the new configuration on first use.
   public func apply(_ newConfig: DemoConfig) async {
-    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId, config.orgClientId, config.magicLinkClientId]) {
+    for clientId in Set([config.clientId, config.passkeyClientId, config.stepUpClientId, config.otpClientId, config.pinClientId, config.orgClientId, config.magicLinkClientId, config.captchaClientId]) {
       try? await sdk(for: clientId).credentialsManager().clear()
     }
     try? push.forgetEnrollment()
@@ -88,6 +88,7 @@ public final class DemoModel {
     case .pin: config.pinClientId
     case .org: config.orgClientId
     case .magicLink: config.magicLinkClientId
+    case .captcha: config.captchaClientId
     }
   }
 
@@ -219,6 +220,20 @@ public final class DemoModel {
       }
     } catch {
       status = "Unexpected: \(error)"
+    }
+  }
+
+  /// alice (captcha scenario): solves the ALTCHA puzzle with `Altcha.solve` (off the main actor)
+  /// and answers it (spec/03 §4.22). The Login screen runs it in a `.task` keyed by the challenge,
+  /// so the fresh puzzle after a refused answer is solved again and leaving the screen cancels it.
+  public func solveCaptcha(_ challenge: Challenge) async {
+    guard let flow, let puzzle = challenge.captchaParams?.puzzle else { return }
+    await run("Solving the captcha (\(puzzle.algorithm.rawValue), maxnumber \(puzzle.maxNumber))") {
+      let solution = try await Altcha.solve(puzzle)
+      let step = try await flow.respond(.captcha(payload: solution.payload), to: challenge)
+      self.apply(step)
+      let took = solution.duration.formatted(.units(allowed: [.milliseconds], fractionalPart: .show(length: 1)))
+      self.status = "Captcha solved: number \(solution.number) in \(took). " + self.status
     }
   }
 

@@ -98,6 +98,12 @@ public class NativeAuthError(
 
     /** `403` from `/respond`: the number or PIN did not match. */
     public const val USER_VERIFICATION_MISMATCH: String = "user_verification_mismatch"
+
+    /**
+     * The `captcha` puzzle could not be solved here: a vendor this SDK version does not support, a
+     * malformed puzzle, or no number matched (spec/03 §4.22). The set stays; solve again or cancel.
+     */
+    public const val CAPTCHA_FAILED: String = "captcha_failed"
   }
 
   public val authSessionStillValid: Boolean get() = authSession != null

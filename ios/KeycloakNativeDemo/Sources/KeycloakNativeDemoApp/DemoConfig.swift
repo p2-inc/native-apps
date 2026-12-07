@@ -10,6 +10,7 @@ public struct DemoConfig: Sendable, Equatable {
   public var pinClientId: String
   public var orgClientId: String
   public var magicLinkClientId: String
+  public var captchaClientId: String
   /// The demo resource server (S6): `GET /transfer` demands acr 2.
   public var resourceServer: URL
   /// Needed when the Keycloak policy's RP ID (e.g. a tunnel host) is not the issuer host.
@@ -25,11 +26,12 @@ public struct DemoConfig: Sendable, Equatable {
     pinClientId: "demo-native-pin",
     orgClientId: "demo-native-org",
     magicLinkClientId: "demo-native-magic-link",
+    captchaClientId: "demo-native-captcha",
     resourceServer: URL(string: "http://localhost:8091")!,
     allowRpIdMismatch: false,
     deviceName: "KeycloakNativeDemo")
 
-  public init(issuer: URL, clientId: String, passkeyClientId: String, stepUpClientId: String = "demo-native-stepup", otpClientId: String = "demo-native-otp", pinClientId: String = "demo-native-pin", orgClientId: String = "demo-native-org", magicLinkClientId: String = "demo-native-magic-link", resourceServer: URL = URL(string: "http://localhost:8091")!, allowRpIdMismatch: Bool, deviceName: String) {
+  public init(issuer: URL, clientId: String, passkeyClientId: String, stepUpClientId: String = "demo-native-stepup", otpClientId: String = "demo-native-otp", pinClientId: String = "demo-native-pin", orgClientId: String = "demo-native-org", magicLinkClientId: String = "demo-native-magic-link", captchaClientId: String = "demo-native-captcha", resourceServer: URL = URL(string: "http://localhost:8091")!, allowRpIdMismatch: Bool, deviceName: String) {
     self.issuer = issuer
     self.clientId = clientId
     self.passkeyClientId = passkeyClientId
@@ -38,6 +40,7 @@ public struct DemoConfig: Sendable, Equatable {
     self.pinClientId = pinClientId
     self.orgClientId = orgClientId
     self.magicLinkClientId = magicLinkClientId
+    self.captchaClientId = captchaClientId
     self.resourceServer = resourceServer
     self.allowRpIdMismatch = allowRpIdMismatch
     self.deviceName = deviceName
@@ -56,6 +59,7 @@ public struct DemoConfig: Sendable, Equatable {
     if let v = dict["PinClientId"] as? String { config.pinClientId = v }
     if let v = dict["OrgClientId"] as? String { config.orgClientId = v }
     if let v = dict["MagicLinkClientId"] as? String { config.magicLinkClientId = v }
+    if let v = dict["CaptchaClientId"] as? String { config.captchaClientId = v }
     if let v = dict["ResourceServer"] as? String, let url = URL(string: v) { config.resourceServer = url }
     if let allow = dict["AllowRpIdMismatch"] as? Bool { config.allowRpIdMismatch = allow }
     if let deviceName = dict["DeviceName"] as? String { config.deviceName = deviceName }
@@ -94,6 +98,7 @@ extension DemoConfig {
     if let v = saved["pinClientId"] { config.pinClientId = v }
     if let v = saved["orgClientId"] { config.orgClientId = v }
     if let v = saved["magicLinkClientId"] { config.magicLinkClientId = v }
+    if let v = saved["captchaClientId"] { config.captchaClientId = v }
     if let v = saved["resourceServer"], let url = URL(string: v) { config.resourceServer = url }
     return config
   }
@@ -109,6 +114,7 @@ extension DemoConfig {
       "pinClientId": pinClientId,
       "orgClientId": orgClientId,
       "magicLinkClientId": magicLinkClientId,
+      "captchaClientId": captchaClientId,
       "resourceServer": resourceServer.absoluteString,
     ], forKey: Self.storageKey)
   }

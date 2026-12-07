@@ -6,6 +6,7 @@ export * from './storage';
 export * from './dpop';
 export * from './metadata';
 export * from './model';
+export * from './altcha';
 export * from './tokens';
 export * from './flow';
 export * from './credentials';

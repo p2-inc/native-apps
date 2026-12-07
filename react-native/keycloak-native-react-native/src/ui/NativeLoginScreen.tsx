@@ -120,6 +120,7 @@ export function NativeLoginScreen({
         alternatives: phase.challenges.filter((c) => c.id !== selected.id),
         flowContext: phase.context,
         isSubmitting: state.isSubmitting,
+        isVerifying: state.isVerifying,
         isStepUp: phase.context.stepUp,
         offersSavedPasswords: controller.offersSavedPasswords,
         strings,
@@ -134,6 +135,9 @@ export function NativeLoginScreen({
         },
         enrollPush: (deviceLabel) => {
           controller.enrollPush(selected, deviceLabel);
+        },
+        solveCaptcha: (signal) => {
+          controller.solveCaptcha(selected, signal);
         },
         useSavedPassword: () => {
           controller.useSavedPassword(selected);

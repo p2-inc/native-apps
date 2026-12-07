@@ -24,6 +24,8 @@ export interface ChallengeProps<T extends ChallengeType = ChallengeType> {
   controller: LoginController;
   strings: LoginStrings;
   isSubmitting: boolean;
+  /** The controller is solving a `captcha` puzzle (`LoginState.verifying`, spec/03 §4.22). */
+  verifying?: boolean;
   submit: (answer: ChallengeAnswer) => Promise<void>;
 }
 
@@ -594,6 +596,30 @@ export function MagicLinkChallenge({ challenge, strings, isSubmitting, submit }:
   );
 }
 
+/**
+ * The captcha (spec/03 §4.22): the controller solves the ALTCHA puzzle by itself and continues, so
+ * this only says what is happening. If the browser could not solve it (`captcha_failed`, shown by
+ * `<SignIn>`), "Try again" solves it once more.
+ */
+export function CaptchaChallenge(props: ChallengeProps<'captcha'>) {
+  const { challenge, controller, strings, isSubmitting, verifying } = props;
+  if (!challenge.supported) return <UnsupportedChallenge {...(props as unknown as ChallengeProps)} />;
+  const busy = verifying === true || isSubmitting;
+  return (
+    <div data-kc-part="form" data-kc-challenge="captcha" data-kc-status={busy ? 'verifying' : 'idle'}>
+      {busy ? (
+        <p data-kc-part="status" role="status" aria-live="polite">
+          {strings.captchaVerifying}
+        </p>
+      ) : (
+        <button data-kc-part="submit" type="button" onClick={() => void controller.solveCaptcha(challenge)}>
+          {strings.retry}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Challenge types the web cannot answer in place (push enrollment is for phones, `select`, unknown). */
 export function UnsupportedChallenge({ challenge, strings, isSubmitting, submit }: ChallengeProps) {
   return (
@@ -622,6 +648,7 @@ export const defaultChallengeComponents: ChallengeComponents = {
   registration: RegistrationChallenge,
   organization_select: OrganizationSelectChallenge,
   magic_link: MagicLinkChallenge,
+  captcha: CaptchaChallenge,
   select: UnsupportedChallenge as ComponentType<ChallengeProps<'select'>>,
   unknown: UnsupportedChallenge as ComponentType<ChallengeProps<'unknown'>>,
 };

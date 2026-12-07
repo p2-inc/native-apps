@@ -100,6 +100,8 @@ public final class Protocol {
   // pin (spec/03 §4.17) and pin_setup (§4.18)
   public static final String PIN = "pin";
   public static final String PIN_CONFIRM = "pin_confirm";
+  /** {@code captcha}: the solved puzzle, ALTCHA's base64 JSON payload (spec/03 §4.22). */
+  public static final String PAYLOAD = "payload";
   // redirect_to_web (spec/03 §3.4) and step-up (§5, §6)
   public static final String REQUEST_URI = "request_uri";
   public static final String REDIRECT_URI = "redirect_uri";
@@ -174,6 +176,8 @@ public final class Protocol {
   public static final String DESC_ERR_INVALID_PROFILE = "invalid_profile";
   /** {@code organization_select}: the answer is not one of the user's organizations (spec/03 §4.20). */
   public static final String DESC_ERR_INVALID_ORGANIZATION = "invalid_organization";
+  /** {@code captcha}: the solution was wrong, tampered with, used before or issued for another flow (spec/03 §4.22). */
+  public static final String DESC_ERR_INVALID_CAPTCHA = "invalid_captcha";
 
   // ---- Keycloak client / realm attributes ----
   public static final String CLIENT_ATTR_ENABLED = "native-auth.enabled";

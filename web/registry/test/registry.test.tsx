@@ -212,6 +212,31 @@ describe('registry magic_link', () => {
   });
 });
 
+describe('registry captcha', () => {
+  it('solves the puzzle by itself, saying so, then signs cora in', async () => {
+    const { kc, transport } = replay(['CaptchaIT.coraSolvesThePuzzleAndSignsIn'], 'demo-native-captcha', {
+      metadataFrom: 'CaptchaIT.metadataAdvertisesCaptcha',
+    });
+    const results: LoginResult[] = [];
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn parameters={{ scope: 'openid profile', deviceName: 'NativeAuthIT' }} onResult={(r) => results.push(r)} />
+      </KeycloakProvider>
+    );
+    expect(await screen.findByText('Verifying you’re not a bot…')).toBeTruthy();
+    expect(document.querySelector('[data-kc-challenge="captcha"]')?.getAttribute('data-kc-status')).toBe('verifying');
+    await screen.findByLabelText(/username/i, undefined, { timeout: 10_000 });
+    type(/username/i, 'cora');
+    await act(async () => submit());
+    await screen.findByLabelText(/^password$/i);
+    type(/^password$/i, 'captcha-password');
+    await act(async () => submit());
+    await waitFor(() => expect(results.length).toBe(1));
+    if (results[0]!.kind === 'failed') throw results[0]!.error;
+    expect(transport.remaining).toBe(0);
+  });
+});
+
 describe('registry resend countdown', () => {
   afterEach(() => {
     vi.useRealTimers();
