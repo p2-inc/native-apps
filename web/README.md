@@ -29,4 +29,6 @@ docker compose up
 
 The demo pages sign in with the `demo-web` client; `VITE_KEYCLOAK_CLIENT_ID` picks another one, such as `demo-native-org` (organization selection) or `demo-native-magic-link` (magic link). On every page, `?prompt=select_account` and `?account_hint=<organization id>` in the URL are passed to the sign-in, e.g. http://localhost:5173/?prompt=select_account with `VITE_KEYCLOAK_CLIENT_ID=demo-native-org`.
 
+The README's sign-in GIFs (`docs/media/native-login-{light,dark}.gif`) are recorded from `/shadcn.html` in headless Chrome. With the demo realm and the dev server running, and `ffmpeg` installed, `pnpm --filter keycloak-web-demo record:gif` records both themes again (add `-- light` or `-- dark` for one). It isn't part of CI.
+
 Guide: [docs/web-integration.md](../docs/web-integration.md).

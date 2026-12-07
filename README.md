@@ -16,7 +16,12 @@ Sign users in to Keycloak with your app's own screens. Keycloak keeps running th
   <img alt="Native login for Keycloak: your app's screens, Keycloak's login flow" src="docs/media/banner-light.png">
 </picture>
 
-<!-- Demo GIF goes here: docs/media/native-login.gif (username → password → TOTP on the default screens). -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/native-login-dark.gif">
+  <img alt="Signing in on the web SDK's sign-in component: username, password and an authenticator code, all on the app's own page, then the signed-in account page" src="docs/media/native-login-light.gif" width="800">
+</picture>
+
+<!-- Re-record with `pnpm --filter keycloak-web-demo record:gif` from web/ (see web/demo/record/record-gif.mjs). -->
 
 ## ✨ Why
 
