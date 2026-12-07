@@ -1,0 +1,182 @@
+<!doctype html>
+<!-- The browser window record-gif.mjs records the demo in: its address bar stays on one URL for the
+     whole sign-in, which is the point of the GIF. The app runs in the iframe at full size. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Acme</title>
+    <style>
+      :root {
+        --page: #ffffff;
+        --window-border: #d0d7de;
+        --toolbar: #f3f4f6;
+        --toolbar-text: #57606a;
+        --pill: #ffffff;
+        --pill-border: #d0d7de;
+        --url: #1f2328;
+        --accent: #16a34a;
+        --caption-bg: #18181b;
+        --caption-text: #fafafa;
+        --shadow: 0 8px 28px rgb(31 35 40 / 0.14);
+        color-scheme: light;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #0d1117;
+          --window-border: #30363d;
+          --toolbar: #1c1f24;
+          --toolbar-text: #8b949e;
+          --pill: #0d1117;
+          --pill-border: #30363d;
+          --url: #e6edf3;
+          --accent: #3fb950;
+          --caption-bg: #fafafa;
+          --caption-text: #18181b;
+          --shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+          color-scheme: dark;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--page);
+        overflow: hidden;
+      }
+      .window {
+        position: absolute;
+        inset: 16px;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--window-border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+      .toolbar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 14px;
+        background: var(--toolbar);
+        border-bottom: 1px solid var(--window-border);
+        color: var(--toolbar-text);
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+      .nav {
+        display: flex;
+        gap: 14px;
+        margin-left: 14px;
+      }
+      .url {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 340px;
+        height: 28px;
+        padding: 0 12px;
+        box-sizing: border-box;
+        justify-content: center;
+        border: 1px solid var(--pill-border);
+        border-radius: 8px;
+        background: var(--pill);
+        color: var(--url);
+        font-size: 13px;
+      }
+      .url.pulse {
+        animation: pulse 1.1s ease-out;
+      }
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+          border-color: var(--accent);
+        }
+        70% {
+          box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent);
+          border-color: var(--accent);
+        }
+        100% {
+          box-shadow: none;
+        }
+      }
+      .content {
+        position: relative;
+        flex: 1;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .caption {
+        position: absolute;
+        left: 50%;
+        bottom: 22px;
+        transform: translate(-50%, 8px);
+        padding: 9px 18px;
+        border-radius: 999px;
+        background: var(--caption-bg);
+        color: var(--caption-text);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+        opacity: 0;
+        transition:
+          opacity 0.4s ease,
+          transform 0.4s ease;
+        white-space: nowrap;
+      }
+      .caption.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <div class="toolbar">
+        <span class="dot" style="background: #ff5f57"></span>
+        <span class="dot" style="background: #febc2e"></span>
+        <span class="dot" style="background: #28c840"></span>
+        <span class="nav" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <svg width="16" height="16" viewBox="0 0 16 16" style="opacity: 0.45"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </span>
+        <span class="url" id="url">
+          <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+          <span id="host"></span>
+        </span>
+      </div>
+      <div class="content">
+        <iframe id="app" title="Acme"></iframe>
+        <div class="caption" id="caption"></div>
+      </div>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.getElementById('host').textContent = params.get('host');
+      document.getElementById('caption').textContent = params.get('caption');
+      document.getElementById('app').src = params.get('app');
+      window.pulseUrl = () => {
+        const url = document.getElementById('url');
+        url.classList.remove('pulse');
+        void url.offsetWidth;
+        url.classList.add('pulse');
+      };
+      window.showCaption = () => document.getElementById('caption').classList.add('show');
+    </script>
+  </body>
+</html>

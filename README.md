@@ -18,7 +18,7 @@ Sign users in to Keycloak with your app's own screens. Keycloak keeps running th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/native-login-dark.gif">
-  <img alt="Signing in on the web SDK's sign-in component: username, password and an authenticator code, all on the app's own page, then the signed-in account page" src="docs/media/native-login-light.gif" width="800">
+  <img alt="Signing in with the web SDK: username, password and an authenticator code on the app's own page, with the address bar on the same URL throughout, then the signed-in account page" src="docs/media/native-login-light.gif" width="834">
 </picture>
 
 <!-- Re-record with `pnpm --filter keycloak-web-demo record:gif` from web/ (see web/demo/record/record-gif.mjs). -->

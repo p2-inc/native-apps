@@ -1,5 +1,7 @@
 // Records the README demo GIFs (docs/media/native-login-{light,dark}.gif): alice signs in with
-// username, password and TOTP on the shadcn/ui demo page, in headless Chromium.
+// username, password and TOTP on the shadcn/ui demo page, in headless Chromium. The page runs in a
+// drawn browser window (frame.html) whose address bar stays on one URL for the whole sign-in and
+// pulses at each step; the GIF ends on the caption "One page. No redirects."
 //
 // Needs the demo realm (keycloak-native-auth/demo: docker compose up --wait), the demo dev server
 // (pnpm --filter keycloak-web-demo dev) and ffmpeg. From web/:
@@ -11,19 +13,25 @@
 // the pacing below is what the GIF shows. Not part of CI.
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const APP = process.env.DEMO_URL ?? 'http://localhost:5173/shadcn.html';
+// What the address bar shows, and the closing caption.
+const HOST = process.env.DEMO_HOST ?? 'app.acme.example';
+const CAPTION = 'One page. No redirects.';
+// The window frame, served from the app's origin so the iframe is same-origin.
+const FRAME_URL = new URL('/__record-frame.html', APP).href;
 // alice in keycloak-native-auth/demo/realm-export/demo-realm.json: the raw secret's UTF-8 bytes are the HMAC key.
 const TOTP_SECRET = process.env.TOTP_SECRET ?? 'alice-totp-secret-20261014';
 const OUT_DIR = fileURLToPath(new URL('../../../docs/media/', import.meta.url));
-// Just wider than the md breakpoint (768), so the signed-in page keeps its two columns.
-const VIEWPORT = { width: 800, height: 500 };
-const GIF_WIDTH = 800;
+// The app gets 800x500 (just wider than the md breakpoint, 768, so the signed-in page keeps its two
+// columns), inside the window's 16 px margin, 1 px border and 45 px toolbar.
+const VIEWPORT = { width: 834, height: 579 };
+const GIF_WIDTH = 834;
 const GIF_FPS = 20;
 
 const themes = process.argv.slice(2).filter((a) => a === 'light' || a === 'dark');
@@ -39,26 +47,32 @@ function totp(now = Date.now()) {
 }
 
 async function record(theme) {
-  // The whole take is ~12 s: start it early in a TOTP window so the code typed is still valid.
-  while (Date.now() % 30000 > 12000) await new Promise((r) => setTimeout(r, 250));
+  // The whole take is ~15 s: start it early in a TOTP window so the code typed is still valid.
+  while (Date.now() % 30000 > 10000) await pause(250);
 
   // The installed Chrome when there is one, so no browser download is needed; else Playwright's own.
   const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: theme });
   const page = await context.newPage();
+  const frameHtml = readFileSync(new URL('frame.html', import.meta.url), 'utf8');
+  await page.route(`${FRAME_URL}*`, (route) => route.fulfill({ contentType: 'text/html', body: frameHtml }));
   await page.addInitScript(cursorScript);
-  await page.goto(APP);
+  await page.goto(`${FRAME_URL}?${new URLSearchParams({ app: APP, host: HOST, caption: CAPTION })}`);
+  const app = page.frameLocator('#app');
+  await app.locator('input[name="username"]').waitFor();
   // The demo's hint about the test users and its step-up test button are for people trying the
   // demo, not for the README.
-  await page.addStyleTag({ content: 'main > p.text-muted-foreground { display: none !important; }' });
-  await page.evaluate(() => {
+  await (await (await page.locator('#app').elementHandle()).contentFrame()).evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = 'main > p.text-muted-foreground { display: none !important; }';
+    document.head.append(style);
     const hide = () => {
       for (const b of document.querySelectorAll('header button')) if (b.textContent?.startsWith('Transfer')) b.style.display = 'none';
     };
     new MutationObserver(hide).observe(document.body, { childList: true, subtree: true });
   });
-  await page.locator('input[name="username"]').waitFor();
-  await page.mouse.move(VIEWPORT.width * 0.72, VIEWPORT.height * 0.86);
+  const rest = { x: VIEWPORT.width * 0.72, y: VIEWPORT.height * 0.86 };
+  await page.mouse.move(rest.x, rest.y);
 
   const frames = [];
   const cdp = await context.newCDPSession(page);
@@ -68,17 +82,26 @@ async function record(theme) {
   });
   await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
   const startedAt = Date.now() / 1000;
+  // The address bar pulses each time the app moves to the next step: same URL, new screen.
+  const pulse = () => page.evaluate(() => window.pulseUrl());
 
   await pause(900);
-  await fill(page, 'input[name="username"]', 'alice');
-  await submit(page);
-  await fill(page, 'input[name="password"]', 'alice-password');
-  await submit(page);
-  await fill(page, 'input[name="totp"]', totp());
-  await submit(page);
-  await page.getByText('Alice', { exact: false }).first().waitFor();
-  await page.mouse.move(VIEWPORT.width * 0.72, VIEWPORT.height * 0.86, { steps: 20 });
-  await pause(2800);
+  await fill(page, app.locator('input[name="username"]'), 'alice');
+  await submit(page, app);
+  await app.locator('input[name="password"]').waitFor();
+  await pulse();
+  await fill(page, app.locator('input[name="password"]'), 'alice-password');
+  await submit(page, app);
+  await app.locator('input[name="totp"]').waitFor();
+  await pulse();
+  await fill(page, app.locator('input[name="totp"]'), totp());
+  await submit(page, app);
+  await app.getByText('Personal info').waitFor();
+  await pulse();
+  await page.mouse.move(rest.x, rest.y, { steps: 20 });
+  await pause(600);
+  await page.evaluate(() => window.showCaption());
+  await pause(3200);
 
   const endedAt = Date.now() / 1000;
   await cdp.send('Page.stopScreencast');
@@ -86,8 +109,7 @@ async function record(theme) {
   toGif(frames, startedAt, endedAt, join(OUT_DIR, `native-login-${theme}.gif`));
 }
 
-async function fill(page, selector, text) {
-  const field = page.locator(selector);
+async function fill(page, field, text) {
   await field.waitFor();
   await pause(350);
   await glideTo(page, field);
@@ -97,8 +119,8 @@ async function fill(page, selector, text) {
   await pause(450);
 }
 
-async function submit(page) {
-  const button = page.locator('button[type="submit"]');
+async function submit(page, app) {
+  const button = app.locator('button[type="submit"]');
   await glideTo(page, button);
   await button.click();
 }
@@ -128,6 +150,8 @@ function toGif(frames, startedAt, endedAt, out) {
     lines.push(`file '${join(dir, `${String(shots.length - 1).padStart(5, '0')}.png`)}'`);
     writeFileSync(join(dir, 'frames.txt'), lines.join('\n'));
     mkdirSync(OUT_DIR, { recursive: true });
+    // stats_mode=full: the palette comes from every pixel, so small static colors (the red "Remove")
+    // aren't lost to the parts that move.
     const filters = `fps=${GIF_FPS},scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle`;
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(dir, 'frames.txt'), '-vf', filters, '-loop', '0', out], {
       stdio: 'inherit',
@@ -140,6 +164,8 @@ function toGif(frames, startedAt, endedAt, out) {
 
 /** A drawn pointer and click ripple: headless Chromium has no visible cursor. */
 function cursorScript() {
+  // Only in the app's iframe: the pointer is only ever over it.
+  if (window === window.top) return;
   addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
     style.textContent = `
@@ -154,14 +180,18 @@ function cursorScript() {
     cursor.innerHTML =
       '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M3 2l14 9.5-6.2 1.2 3.6 6.8-2.6 1.3-3.6-6.8L3.6 18z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>';
     document.body.append(cursor);
-    addEventListener('mousemove', (e) => (cursor.style.left = `${e.clientX}px`, cursor.style.top = `${e.clientY}px`), true);
-    addEventListener('mousedown', (e) => {
-      const ripple = document.createElement('div');
-      ripple.className = 'rec-ripple';
-      ripple.style.left = `${e.clientX}px`;
-      ripple.style.top = `${e.clientY}px`;
-      document.body.append(ripple);
-      setTimeout(() => ripple.remove(), 500);
-    }, true);
+    addEventListener('mousemove', (e) => ((cursor.style.left = `${e.clientX}px`), (cursor.style.top = `${e.clientY}px`)), true);
+    addEventListener(
+      'mousedown',
+      (e) => {
+        const ripple = document.createElement('div');
+        ripple.className = 'rec-ripple';
+        ripple.style.left = `${e.clientX}px`;
+        ripple.style.top = `${e.clientY}px`;
+        document.body.append(ripple);
+        setTimeout(() => ripple.remove(), 500);
+      },
+      true
+    );
   });
 }
