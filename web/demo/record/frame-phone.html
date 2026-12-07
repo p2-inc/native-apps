@@ -1,0 +1,153 @@
+<!doctype html>
+<!-- The phone record-gif.mjs records the demo in (`phone`): a generic phone with a status bar and a
+     home indicator, and the app filling the screen with no browser UI, the way an app's own
+     sign-in screens look. The app runs in the iframe. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Acme</title>
+    <style>
+      :root {
+        --page: #ffffff;
+        --screen: #ffffff;
+        --status-text: #000000;
+        --home: #000000;
+        --caption-bg: #18181b;
+        --caption-text: #fafafa;
+        --shadow: 0 14px 40px rgb(31 35 40 / 0.22);
+        color-scheme: light;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #0d1117;
+          --screen: #0a0a0a;
+          --status-text: #ffffff;
+          --home: #ffffff;
+          --caption-bg: #fafafa;
+          --caption-text: #18181b;
+          --shadow: 0 14px 40px rgb(0 0 0 / 0.6);
+          color-scheme: dark;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--page);
+        overflow: hidden;
+      }
+      .phone {
+        position: absolute;
+        inset: 20px 24px 28px;
+        padding: 11px;
+        border-radius: 54px;
+        background: linear-gradient(145deg, #3a3d42, #1d1f22 40%, #2b2e33);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1.5px #55595f;
+      }
+      .screen {
+        position: relative;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        border-radius: 44px;
+        overflow: hidden;
+        background: var(--screen);
+      }
+      .status {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 50px;
+        padding: 0 30px 0 36px;
+        color: var(--status-text);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .island {
+        position: absolute;
+        left: 50%;
+        top: 11px;
+        width: 112px;
+        height: 32px;
+        transform: translateX(-50%);
+        border-radius: 20px;
+        background: #000;
+      }
+      .icons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      iframe {
+        display: block;
+        flex: 1;
+        width: 100%;
+        border: 0;
+      }
+      .home {
+        position: absolute;
+        left: 50%;
+        bottom: 8px;
+        width: 128px;
+        height: 5px;
+        transform: translateX(-50%);
+        border-radius: 3px;
+        background: var(--home);
+        opacity: 0.85;
+      }
+      .caption {
+        position: absolute;
+        left: 50%;
+        bottom: 44px;
+        transform: translate(-50%, 8px);
+        padding: 9px 16px;
+        border-radius: 999px;
+        background: var(--caption-bg);
+        color: var(--caption-text);
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+        opacity: 0;
+        transition:
+          opacity 0.4s ease,
+          transform 0.4s ease;
+        white-space: nowrap;
+      }
+      .caption.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="phone">
+      <div class="screen">
+        <div class="status">
+          <span>9:41</span>
+          <span class="island"></span>
+          <span class="icons" aria-hidden="true">
+            <svg width="18" height="12" viewBox="0 0 18 12"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></g></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 10.4 8.6a3.4 3.4 0 0 0-4.8 0zM3.9 6.9a5.8 5.8 0 0 1 8.2 0l1.5-1.8a8.2 8.2 0 0 0-11.2 0zM.6 3.3a10.6 10.6 0 0 1 14.8 0L16 2.6A11.6 11.6 0 0 0 0 2.6z" fill="currentColor" /></svg>
+            <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4" /><rect x="2" y="2" width="20" height="9" rx="2" fill="currentColor" /><path d="M25 4.5v4a2 2 0 0 0 0-4z" fill="currentColor" opacity="0.4" /></svg>
+          </span>
+        </div>
+        <iframe id="app" title="Acme"></iframe>
+        <div class="home"></div>
+        <div class="caption" id="caption"></div>
+      </div>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.getElementById('caption').textContent = params.get('caption');
+      document.getElementById('app').src = params.get('app');
+      // No address bar to pulse on a phone.
+      window.pulseUrl = () => {};
+      window.showCaption = () => document.getElementById('caption').classList.add('show');
+    </script>
+  </body>
+</html>
