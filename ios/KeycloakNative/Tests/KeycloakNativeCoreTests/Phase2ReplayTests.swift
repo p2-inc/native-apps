@@ -70,6 +70,69 @@ import Testing
     #expect(error?.code == NativeAuthError.Code.credentialsNotFound)
   }
 
+  // MARK: - claims (spec/03 §2.1, §3.5)
+
+  @Test func essentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements() async throws {
+    let (h, transport, _) = try Harness.replay(["StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements"], clientId: Self.stepUpClient)
+    var parameters = Self.itParameters
+    parameters.claims = try LoginParameters.essentialAcrClaims(["2"])
+    let flow = h.sdk.authentication().startLogin(parameters)
+    var step = try await flow.start()
+    step = try await flow.respond(.username("bob"), to: try #require(step.challenges?.first(.username)))
+    let password = try #require(step.challenges?.first(.password))
+    let error = await #expect(throws: NativeAuthError.self) { try await flow.respond(.password("bob-password"), to: password) }
+    #expect(error?.code == NativeAuthError.Code.unmetAuthenticationRequirements)
+    #expect(error?.statusCode == 403)
+    #expect(await flow.currentState == .finished)
+    #expect(transport.remaining == 0)
+  }
+
+  @Test func essentialAcrThatMapsToNoLevelIsAnInvalidRequest() async throws {
+    let (h, transport, _) = try Harness.replay(["StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest"], clientId: Self.stepUpClient)
+    let flow = h.sdk.authentication().startLogin(LoginParameters(scope: "openid profile", claims: try LoginParameters.essentialAcrClaims(["gold"])))
+    let error = await #expect(throws: NativeAuthError.self) { try await flow.start() }
+    #expect(error?.code == NativeAuthError.Code.invalidRequest)
+    #expect(transport.remaining == 0)
+  }
+
+  @Test func claimsInAdditionalParametersAloneIsStillSentAsIs() async throws {
+    let (h, transport, _) = try Harness.replay(["StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest"], clientId: Self.stepUpClient)
+    let flow = h.sdk.authentication().startLogin(LoginParameters(
+      scope: "openid profile", additionalParameters: ["claims": #"{"id_token":{"acr":{"essential":true,"values":["gold"]}}}"#]))
+    let error = await #expect(throws: NativeAuthError.self) { try await flow.start() }
+    #expect(error?.code == NativeAuthError.Code.invalidRequest)
+    #expect(transport.remaining == 0)
+  }
+
+  @Test func claimsNextToAnAdditionalParametersClaimsIsInvalidParameter() async throws {
+    let (h, transport, _) = try Harness.replay([], clientId: Self.stepUpClient)
+    let flow = h.sdk.authentication().startLogin(LoginParameters(
+      claims: try LoginParameters.essentialAcrClaims(["2"]), additionalParameters: ["claims": "{}"]))
+    let error = await #expect(throws: NativeAuthError.self) { try await flow.start() }
+    #expect(error?.code == NativeAuthError.Code.invalidParameter)
+    #expect(!transport.sent.contains { $0.url.path.hasSuffix("/challenge") })
+  }
+
+  @Test func claimsLongerThan4096CharactersIsInvalidParameter() async throws {
+    let (h, transport, _) = try Harness.replay([], clientId: Self.stepUpClient)
+    let long: JSONValue = .object(["userinfo": .object(["x": .string(String(repeating: "a", count: LoginParameters.claimsMaxLength))])])
+    let flow = h.sdk.authentication().startLogin(LoginParameters(claims: long))
+    let error = await #expect(throws: NativeAuthError.self) { try await flow.start() }
+    #expect(error?.code == NativeAuthError.Code.invalidParameter)
+    #expect(!transport.sent.contains { $0.url.path.hasSuffix("/challenge") })
+  }
+
+  @Test func claimsSerializeCompactlyUpTo4096CharactersAndOnlyAsAnObject() throws {
+    #expect(try LoginParameters.serializeClaims(LoginParameters.essentialAcrClaims(["2", "gold"])) == #"{"id_token":{"acr":{"essential":true,"values":["2","gold"]}}}"#)
+    func padding(_ n: Int) -> JSONValue { .object(["p": .string(String(repeating: "a", count: n - #"{"p":""}"#.count))]) }
+    #expect(try LoginParameters.serializeClaims(padding(LoginParameters.claimsMaxLength)).utf16.count == LoginParameters.claimsMaxLength)
+    #expect(throws: NativeAuthError.self) { try LoginParameters.serializeClaims(padding(LoginParameters.claimsMaxLength + 1)) }
+    for bad: JSONValue in [.null, .array([]), .string("x")] {
+      #expect(throws: NativeAuthError.self) { try LoginParameters.serializeClaims(bad) }
+    }
+    #expect(throws: NativeAuthError.self) { try LoginParameters.essentialAcrClaims([]) }
+  }
+
   @Test func staleRegistrationIsRefusedWithAStepUpSessionAndMaxAge() async throws {
     let (h, transport, t) = try Harness.replay(["PasskeyIT.staleAuthenticationIsRefusedForRegistrationUntilAStepUpWithMaxAge"], clientId: TranscriptReplayTests.demoIOS, range: 1...11)
     let login = h.sdk.authentication().startLogin(Self.itParameters)

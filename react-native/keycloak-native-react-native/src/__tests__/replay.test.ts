@@ -1,9 +1,12 @@
 import {
+  CLAIMS_MAX_LENGTH,
   KeycloakNative,
   NativeLoginFlow,
+  essentialAcrClaims,
+  serializeClaims,
   setNativeModuleForTesting,
 } from '../KeycloakNative';
-import { NativeAuthError, type FlowStep } from '../model';
+import { NativeAuthError, NativeAuthErrorCode, type FlowStep } from '../model';
 import { TranscriptNative } from './support/TranscriptNative';
 import { loadTranscript } from './support/transcripts';
 
@@ -208,5 +211,116 @@ describe('transcript replay', () => {
     expect(step.challenges.map((c) => c.type)).toEqual(
       expect.arrayContaining(['password'])
     );
+  });
+});
+
+describe('claims (essential acr)', () => {
+  const STEP_UP = 'demo-native-stepup';
+
+  it('an essential acr the flow cannot reach ends with unmet_authentication_requirements', async () => {
+    const { native, kc } = replay(
+      'StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements',
+      STEP_UP
+    );
+    const flow = await kc.authentication.startLogin({
+      ...loginParameters,
+      claims: essentialAcrClaims(['2']),
+    });
+    let step = challenges(await flow.start());
+    step = challenges(
+      await flow.respond(
+        { kind: 'username', username: 'bob' },
+        step.challenges[0]!
+      )
+    );
+    await expect(
+      flow.respond(
+        { kind: 'password', password: 'bob-password' },
+        step.challenges[0]!
+      )
+    ).rejects.toMatchObject({
+      code: NativeAuthErrorCode.unmetAuthenticationRequirements,
+      statusCode: 403,
+    });
+    expect(flow.state).toBe('finished');
+    expect(native.remaining).toHaveLength(0);
+  });
+
+  it('an essential acr that maps to no level is invalid_request', async () => {
+    const { native, kc } = replay(
+      'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+      STEP_UP
+    );
+    const flow = await kc.authentication.startLogin({
+      scope: 'openid profile',
+      claims: essentialAcrClaims(['gold']),
+    });
+    await expect(flow.start()).rejects.toMatchObject({
+      code: NativeAuthErrorCode.invalidRequest,
+    });
+    expect(native.remaining).toHaveLength(0);
+  });
+
+  it('claims in additionalParameters alone is still sent as is', async () => {
+    const { native, kc } = replay(
+      'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+      STEP_UP
+    );
+    const flow = await kc.authentication.startLogin({
+      scope: 'openid profile',
+      additionalParameters: {
+        claims: '{"id_token":{"acr":{"essential":true,"values":["gold"]}}}',
+      },
+    });
+    await expect(flow.start()).rejects.toMatchObject({
+      code: NativeAuthErrorCode.invalidRequest,
+    });
+    expect(native.remaining).toHaveLength(0);
+  });
+
+  it('claims next to an additionalParameters claims is invalid_parameter', async () => {
+    const { native, kc } = replay(
+      'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+      STEP_UP
+    );
+    const before = native.remaining.length;
+    await expect(
+      kc.authentication.startLogin({
+        claims: essentialAcrClaims(['2']),
+        additionalParameters: { claims: '{}' },
+      })
+    ).rejects.toMatchObject({ code: NativeAuthErrorCode.invalidParameter });
+    expect(native.remaining).toHaveLength(before);
+  });
+
+  it('claims longer than 4096 characters is invalid_parameter', async () => {
+    const { kc } = replay(
+      'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+      STEP_UP
+    );
+    await expect(
+      kc.authentication.stepUp({
+        claims: { userinfo: { x: 'a'.repeat(CLAIMS_MAX_LENGTH) } },
+      })
+    ).rejects.toMatchObject({ code: NativeAuthErrorCode.invalidParameter });
+  });
+
+  it('serializes compactly, allows exactly 4096 characters and refuses non-objects', () => {
+    expect(serializeClaims(essentialAcrClaims(['2', 'gold']))).toBe(
+      '{"id_token":{"acr":{"essential":true,"values":["2","gold"]}}}'
+    );
+    const padding = (n: number) => ({
+      p: 'a'.repeat(n - '{"p":""}'.length),
+    });
+    expect(serializeClaims(padding(CLAIMS_MAX_LENGTH))).toHaveLength(
+      CLAIMS_MAX_LENGTH
+    );
+    expect(() => serializeClaims(padding(CLAIMS_MAX_LENGTH + 1))).toThrow(
+      /longer than 4096/
+    );
+    for (const bad of [null, [], 'x']) {
+      expect(() => serializeClaims(bad as never)).toThrow(/JSON object/);
+    }
+    expect(() => essentialAcrClaims([])).toThrow(/at least one value/);
   });
 });

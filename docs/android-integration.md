@@ -259,6 +259,23 @@ val elevatedFlow = kc.authentication().stepUp(acrValues = "2")
 val elevatedFirstStep = elevatedFlow.start()
 ```
 
+To require a level rather than request it, pass an essential `acr` in `claims` (spec/03 §2.1): a login that cannot reach the level then fails with `unmet_authentication_requirements` instead of signing in at a lower `acr`. The flow ends; start again without the essential claim, or let the user set up a stronger method first.
+
+```kotlin
+val flow = kc.authentication().startLogin(
+  LoginParameters(scope = "openid profile", claims = LoginParameters.essentialAcrClaims(listOf("2"))),
+)
+try {
+  // drive the flow as usual
+} catch (e: NativeAuthError) {
+  if (e.code == NativeAuthError.Code.UNMET_AUTHENTICATION_REQUIREMENTS) {
+    // the user has no credential for level 2
+  }
+}
+```
+
+`claims` takes any `JsonObject`, serialized compactly. `start()` refuses with `invalid_parameter` a value longer than 4096 characters once serialized, or one that comes with a `claims` entry in `additionalParameters`.
+
 Drive it like a login (or pass it to `NativeLoginScreen`); store its authorized credentials and retry the protected operation yourself. For an `insufficient_authorization` from a registration endpoint carrying an `auth_session` and `maxAge`, use `kc.authentication().continueAfterTokenChallenge(error)` then `flow.start()`. A refresh refused with `invalid_grant` clears stored credentials and maps to `reauthentication_required`; one refused with `insufficient_authorization` maps to `reauthentication_required` carrying an `auth_session` for `continueAfterTokenChallenge`. Start a fresh login when no session comes with it.
 
 For post-login passkey enrollment:

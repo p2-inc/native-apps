@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'answers.dart';
 import 'challenges.dart';
 import 'credentials.dart';
@@ -11,6 +13,7 @@ final class LoginParameters {
   const LoginParameters({
     this.scope = 'openid',
     this.acrValues,
+    this.claims,
     this.loginHint,
     this.accountHint,
     this.prompt,
@@ -26,6 +29,13 @@ final class LoginParameters {
 
   final String? scope;
   final String? acrValues;
+
+  /// The OIDC `claims` request parameter (spec/03 §2.1), a JSON object the plugin serializes. An
+  /// essential `id_token.acr` forces that level, and a login that cannot reach it fails with
+  /// `unmet_authentication_requirements` (§3.5). [essentialAcrClaims] builds that case. A value longer
+  /// than 4096 characters once serialized, or one next to a `claims` entry in [additionalParameters],
+  /// is `invalid_parameter` when the flow is created.
+  final Map<String, Object?>? claims;
   final String? loginHint;
 
   /// The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20,
@@ -54,6 +64,39 @@ final class LoginParameters {
 
   /// Extra fields appended to every continuation request of the flow.
   final Map<String, String> continuationParameters;
+
+  /// The longest `claims` value the server accepts (spec/03 §2.1), in UTF-16 code units.
+  static const claimsMaxLength = 4096;
+
+  /// `{"id_token":{"acr":{"essential":true,"values":[...]}}}` for [claims]: the login must reach one of
+  /// [values] or fail with `unmet_authentication_requirements` (spec/03 §2.1, §3.5).
+  static Map<String, Object?> essentialAcrClaims(List<String> values) {
+    if (values.isEmpty) {
+      throw const NativeAuthException(NativeAuthErrorCode.invalidParameter, description: 'An essential acr needs at least one value');
+    }
+    return {
+      'id_token': {
+        'acr': {'essential': true, 'values': List<String>.of(values)},
+      },
+    };
+  }
+
+  /// [claims] as the form value: compact JSON of at most [claimsMaxLength] characters.
+  static String serializeClaims(Map<String, Object?> claims) {
+    final String value;
+    try {
+      value = jsonEncode(claims);
+    } on JsonUnsupportedObjectError {
+      throw const NativeAuthException(NativeAuthErrorCode.invalidParameter, description: 'claims must be JSON');
+    }
+    if (value.length > claimsMaxLength) {
+      throw NativeAuthException(
+        NativeAuthErrorCode.invalidParameter,
+        description: 'claims is ${value.length} characters, longer than $claimsMaxLength',
+      );
+    }
+    return value;
+  }
 }
 
 /// What the flow hands back after `start()` / `respond(...)` (spec/05 §2.1).

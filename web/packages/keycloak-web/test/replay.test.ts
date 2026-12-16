@@ -5,9 +5,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  CLAIMS_MAX_LENGTH,
   KeycloakWeb,
   NativeAuthErrorCode,
   accessTokenClaims,
+  essentialAcrClaims,
+  serializeClaims,
   parseChallengeResponse,
   type Credentials,
 } from '../src';
@@ -309,6 +312,71 @@ describe('step-up and app-initiated actions', () => {
   it('step-up without a stored session is credentials_not_found', async () => {
     const { kc } = replay(['NativeAuthIT.passwordOnlyUserSkipsConditionalSecondFactor'], DEMO);
     expect((await expectError(() => kc.authentication().stepUp())).code).toBe(NativeAuthErrorCode.credentialsNotFound);
+  });
+});
+
+describe('claims (essential acr)', () => {
+  const STEP_UP = 'demo-native-stepup';
+  const challengeRequests = (sent: { url: string }[]) => sent.filter((r) => r.url.endsWith('/challenge'));
+
+  it('an essential acr the flow cannot reach ends with unmet_authentication_requirements', async () => {
+    const { kc, transport } = replay(
+      ['StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements'],
+      STEP_UP
+    );
+    const flow = await kc.authentication().startLogin({ ...IT_PARAMETERS, claims: essentialAcrClaims(['2']) });
+    const error = await expectError(() => usernamePassword(flow, 'bob', 'bob-password'));
+    expect(error.code).toBe(NativeAuthErrorCode.unmetAuthenticationRequirements);
+    expect(error.statusCode).toBe(403);
+    expect(flow.state).toBe('finished');
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('an essential acr that maps to no level is invalid_request', async () => {
+    const { kc, transport } = replay(['StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest'], STEP_UP);
+    const flow = await kc.authentication().startLogin({ scope: 'openid profile', claims: essentialAcrClaims(['gold']) });
+    expect((await expectError(() => flow.start())).code).toBe(NativeAuthErrorCode.invalidRequest);
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('claims in additionalParameters alone is still sent as is', async () => {
+    const { kc, transport } = replay(['StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest'], STEP_UP);
+    const flow = await kc.authentication().startLogin({
+      scope: 'openid profile',
+      additionalParameters: { claims: '{"id_token":{"acr":{"essential":true,"values":["gold"]}}}' },
+    });
+    expect((await expectError(() => flow.start())).code).toBe(NativeAuthErrorCode.invalidRequest);
+    expect(transport.remaining).toBe(0);
+  });
+
+  it('claims next to an additionalParameters claims is invalid_parameter and sends nothing', async () => {
+    const { kc, transport } = replay([], STEP_UP);
+    const flow = await kc.authentication().startLogin({
+      claims: essentialAcrClaims(['2']),
+      additionalParameters: { claims: '{}' },
+    });
+    expect((await expectError(() => flow.start())).code).toBe(NativeAuthErrorCode.invalidParameter);
+    expect(challengeRequests(transport.sent)).toHaveLength(0);
+  });
+
+  it('claims longer than 4096 characters is invalid_parameter and sends nothing', async () => {
+    const { kc, transport } = replay([], STEP_UP);
+    const flow = await kc.authentication().startLogin({ claims: { userinfo: { x: 'a'.repeat(CLAIMS_MAX_LENGTH) } } });
+    expect((await expectError(() => flow.start())).code).toBe(NativeAuthErrorCode.invalidParameter);
+    expect(challengeRequests(transport.sent)).toHaveLength(0);
+  });
+
+  it('serializes compactly, allows exactly 4096 characters and refuses non-objects', () => {
+    expect(serializeClaims(essentialAcrClaims(['2', 'gold']))).toBe(
+      '{"id_token":{"acr":{"essential":true,"values":["2","gold"]}}}'
+    );
+    const padding = (n: number) => ({ p: 'a'.repeat(n - '{"p":""}'.length) });
+    expect(serializeClaims(padding(CLAIMS_MAX_LENGTH))).toHaveLength(CLAIMS_MAX_LENGTH);
+    expect(() => serializeClaims(padding(CLAIMS_MAX_LENGTH + 1))).toThrow(/longer than 4096/);
+    for (const bad of [null, [], 'x']) {
+      expect(() => serializeClaims(bad as never)).toThrow(/JSON object/);
+    }
+    expect(() => essentialAcrClaims([])).toThrow(/at least one value/);
   });
 });
 

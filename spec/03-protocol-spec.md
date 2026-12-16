@@ -75,6 +75,8 @@ The server SHOULD also advertise `authorization_challenge_endpoint` in `/.well-k
 | `device_name`, `device_id` | opt | Free-text label + stable app-generated UUID; used in events and push prompts. |
 | `x_*` | opt | Extension parameters (§2.3). |
 
+**`claims` in the SDKs.** Every SDK has a typed `LoginParameters.claims` option: a JSON object (Swift `JSONValue`, Kotlin `JsonObject`, Dart `Map<String, Object?>`, TypeScript `JsonObject`) that the SDK serializes to compact JSON and sends as `claims`. `essentialAcrClaims(values)` (Swift and Kotlin `LoginParameters.essentialAcrClaims`, Dart `LoginParameters.essentialAcrClaims`, TypeScript `essentialAcrClaims`) builds `{"id_token":{"acr":{"essential":true,"values":[...]}}}`. The SDK refuses with the SDK-local `invalid_parameter`, before the request is sent: a serialized value longer than 4096 characters (UTF-16 code units, as the server counts), an empty `values` list, and `claims` set both as the option and in `additionalParameters`. A `claims` sent only through `additionalParameters` is sent unchanged, as before. iOS, Android and web check when `start()` runs; React Native and Flutter, which pass the value to the native SDK as an additional parameter, check when the flow is created. `unmet_authentication_requirements` (§3.5) ends the flow in every SDK, as `access_denied` does, and reaches the app as that error code.
+
 Optional headers: `DPoP: <proof>` (see §8). If present on the first request, the server binds `auth_session` and the eventual authorization code to the key (FiPA §9.5.1/9.6.1) and rejects later requests of the same session that present a different key or no key (`invalid_session`); an unverifiable proof is `invalid_dpop_proof`.
 
 ### 2.2 Continuation request parameters

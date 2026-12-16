@@ -9,6 +9,9 @@ import io.phasetwo.keycloak.nativeauth.sdk.logging.NativeAuthLogger
 import io.phasetwo.keycloak.nativeauth.sdk.tokens.Tokens
 import io.phasetwo.keycloak.nativeauth.sdk.transport.Transport
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Parameters of the initial request (spec/03 §2.1). */
 public data class LoginParameters(
@@ -52,7 +55,46 @@ public data class LoginParameters(
    * `respond(answer, challenge, additionalFields)`.
    */
   public val continuationParameters: Map<String, String> = emptyMap(),
-)
+  /**
+   * The OIDC `claims` request parameter (spec/03 §2.1), a JSON object the SDK serializes. An essential
+   * `id_token.acr` forces that level, and a login that cannot reach it fails with
+   * `unmet_authentication_requirements` (§3.5). [essentialAcrClaims] builds that case. `start()`
+   * refuses with `invalid_parameter` a value longer than 4096 characters once serialized, or one that
+   * comes with a `claims` entry in [additionalParameters].
+   */
+  public val claims: JsonObject? = null,
+) {
+  public companion object {
+    /** The longest `claims` value the server accepts (spec/03 §2.1), in UTF-16 code units. */
+    public const val CLAIMS_MAX_LENGTH: Int = 4096
+
+    /**
+     * `{"id_token":{"acr":{"essential":true,"values":[...]}}}` for [claims]: the login must reach one
+     * of [values] or fail with `unmet_authentication_requirements` (spec/03 §2.1, §3.5).
+     */
+    @JvmStatic
+    public fun essentialAcrClaims(values: List<String>): JsonObject {
+      if (values.isEmpty()) {
+        throw NativeAuthError(NativeAuthError.Code.INVALID_PARAMETER, errorDescription = "An essential acr needs at least one value")
+      }
+      val acr = JsonObject(mapOf("essential" to JsonPrimitive(true), "values" to JsonArray(values.map(::JsonPrimitive))))
+      return JsonObject(mapOf("id_token" to JsonObject(mapOf("acr" to acr))))
+    }
+
+    /** [claims] as the form value: compact JSON of at most [CLAIMS_MAX_LENGTH] characters. */
+    @JvmStatic
+    public fun serializeClaims(claims: JsonObject): String {
+      val value = claims.toString()
+      if (value.length > CLAIMS_MAX_LENGTH) {
+        throw NativeAuthError(
+          NativeAuthError.Code.INVALID_PARAMETER,
+          errorDescription = "claims is ${value.length} characters, longer than $CLAIMS_MAX_LENGTH",
+        )
+      }
+      return value
+    }
+  }
+}
 
 /** The challenge-driven state machine (spec/05 §2): `start() -> Challenges -> respond(...) -> Authorized`. */
 public interface LoginFlow {
@@ -139,6 +181,8 @@ public class NativeLoginFlow internal constructor(
     fields += "code_challenge" to pkce.challenge
     fields += "code_challenge_method" to Pkce.METHOD
     parameters.acrValues?.let { fields += "acr_values" to it }
+    // An additionalParameters "claims" next to it is refused by extraFields (already set).
+    parameters.claims?.let { fields += "claims" to LoginParameters.serializeClaims(it) }
     parameters.loginHint?.let { fields += "login_hint" to it }
     parameters.prompt?.let { fields += "prompt" to it }
     parameters.maxAge?.let { fields += "max_age" to it.toString() }
@@ -258,8 +302,8 @@ public class NativeLoginFlow internal constructor(
 
   private fun noteFailure(error: NativeAuthError) = synchronized(lock) {
     when (error.code) {
-      NativeAuthError.Code.INVALID_SESSION, NativeAuthError.Code.ACCESS_DENIED, NativeAuthError.Code.INVALID_CLIENT,
-      NativeAuthError.Code.REDIRECT_TO_WEB, NativeAuthError.Code.SERVER_ERROR,
+      NativeAuthError.Code.INVALID_SESSION, NativeAuthError.Code.ACCESS_DENIED, NativeAuthError.Code.UNMET_AUTHENTICATION_REQUIREMENTS,
+      NativeAuthError.Code.INVALID_CLIENT, NativeAuthError.Code.REDIRECT_TO_WEB, NativeAuthError.Code.SERVER_ERROR,
       -> {
         // Terminal for this flow (spec/03 §3.5): the server removed the authentication session.
         state = State.FINISHED

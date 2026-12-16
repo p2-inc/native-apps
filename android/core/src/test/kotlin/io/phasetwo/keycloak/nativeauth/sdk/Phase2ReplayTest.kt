@@ -24,6 +24,8 @@ import io.phasetwo.keycloak.nativeauth.sdk.web.WebFallback
 import java.net.URI
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -106,6 +108,74 @@ class Phase2ReplayTest {
   fun stepUpWithoutStoredSessionIsCredentialsNotFound() = runTest {
     val (h, _, _) = Harness.replay(emptyList(), STEP_UP_CLIENT)
     assertEquals(NativeAuthError.Code.CREDENTIALS_NOT_FOUND, expectError { h.sdk.authentication().stepUp(acrValues = "2") }.code)
+  }
+
+  // claims (spec/03 §2.1, §3.5)
+
+  @Test
+  fun essentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements() = runTest {
+    val (h, transport, _) = Harness.replay(listOf("StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements"), STEP_UP_CLIENT)
+    val flow = h.sdk.authentication().startLogin(IT_PARAMETERS.copy(claims = LoginParameters.essentialAcrClaims(listOf("2"))))
+    val error = expectError { flow.usernamePassword("bob", "bob-password") }
+    assertEquals(NativeAuthError.Code.UNMET_AUTHENTICATION_REQUIREMENTS, error.code)
+    assertEquals(403, error.statusCode)
+    assertEquals(NativeLoginFlow.State.FINISHED, flow.currentState)
+    assertEquals(0, transport.remaining)
+  }
+
+  @Test
+  fun essentialAcrThatMapsToNoLevelIsAnInvalidRequest() = runTest {
+    val (h, transport, _) = Harness.replay(listOf("StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest"), STEP_UP_CLIENT)
+    val flow = h.sdk.authentication().startLogin(LoginParameters(scope = "openid profile", claims = LoginParameters.essentialAcrClaims(listOf("gold"))))
+    assertEquals(NativeAuthError.Code.INVALID_REQUEST, expectError { flow.start() }.code)
+    assertEquals(0, transport.remaining)
+  }
+
+  @Test
+  fun claimsInAdditionalParametersAloneIsStillSentAsIs() = runTest {
+    val (h, transport, _) = Harness.replay(listOf("StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest"), STEP_UP_CLIENT)
+    val flow = h.sdk.authentication().startLogin(
+      LoginParameters(scope = "openid profile", additionalParameters = mapOf("claims" to """{"id_token":{"acr":{"essential":true,"values":["gold"]}}}""")),
+    )
+    assertEquals(NativeAuthError.Code.INVALID_REQUEST, expectError { flow.start() }.code)
+    assertEquals(0, transport.remaining)
+  }
+
+  @Test
+  fun claimsNextToAnAdditionalParametersClaimsIsInvalidParameter() = runTest {
+    val (h, transport, _) = Harness.replay(emptyList(), STEP_UP_CLIENT)
+    val flow = h.sdk.authentication().startLogin(
+      LoginParameters(claims = LoginParameters.essentialAcrClaims(listOf("2")), additionalParameters = mapOf("claims" to "{}")),
+    )
+    assertEquals(NativeAuthError.Code.INVALID_PARAMETER, expectError { flow.start() }.code)
+    assertTrue(transport.sent.none { it.url.path.endsWith("/challenge") })
+  }
+
+  @Test
+  fun claimsLongerThan4096CharactersIsInvalidParameter() = runTest {
+    val (h, transport, _) = Harness.replay(emptyList(), STEP_UP_CLIENT)
+    val long = JsonObject(mapOf("userinfo" to JsonObject(mapOf("x" to JsonPrimitive("a".repeat(LoginParameters.CLAIMS_MAX_LENGTH))))))
+    val flow = h.sdk.authentication().startLogin(LoginParameters(claims = long))
+    assertEquals(NativeAuthError.Code.INVALID_PARAMETER, expectError { flow.start() }.code)
+    assertTrue(transport.sent.none { it.url.path.endsWith("/challenge") })
+  }
+
+  @Test
+  fun claimsSerializeCompactlyUpTo4096Characters() {
+    assertEquals(
+      """{"id_token":{"acr":{"essential":true,"values":["2","gold"]}}}""",
+      LoginParameters.serializeClaims(LoginParameters.essentialAcrClaims(listOf("2", "gold"))),
+    )
+    fun padding(n: Int) = JsonObject(mapOf("p" to JsonPrimitive("a".repeat(n - """{"p":""}""".length))))
+    assertEquals(LoginParameters.CLAIMS_MAX_LENGTH, LoginParameters.serializeClaims(padding(LoginParameters.CLAIMS_MAX_LENGTH)).length)
+    assertEquals(
+      NativeAuthError.Code.INVALID_PARAMETER,
+      assertThrows(NativeAuthError::class.java) { LoginParameters.serializeClaims(padding(LoginParameters.CLAIMS_MAX_LENGTH + 1)) }.code,
+    )
+    assertEquals(
+      NativeAuthError.Code.INVALID_PARAMETER,
+      assertThrows(NativeAuthError::class.java) { LoginParameters.essentialAcrClaims(emptyList()) }.code,
+    )
   }
 
   @Test

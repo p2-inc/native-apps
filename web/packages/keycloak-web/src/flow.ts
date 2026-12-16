@@ -1,7 +1,7 @@
 import { DPoPSigner } from './dpop';
 import { base64UrlEncode, randomBytes, sha256 } from './encoding';
 import { NativeAuthError, NativeAuthErrorCode } from './errors';
-import { arr, asObject, int, str } from './json';
+import { arr, asObject, int, str, type JsonObject } from './json';
 import type { MetadataClient } from './metadata';
 import {
   answerChallengeType,
@@ -29,6 +29,14 @@ export interface LoginParameters {
   /** Default `openid`. */
   scope?: string;
   acrValues?: string;
+  /**
+   * The OIDC `claims` request parameter (spec/03 §2.1) as a JSON object; the SDK serializes it. An
+   * essential `id_token.acr` forces that level, and a login that cannot reach it fails with
+   * `unmet_authentication_requirements` (§3.5). `essentialAcrClaims(['2'])` builds that case. At most
+   * 4096 characters once serialized, and `claims` in `additionalParameters` as well is
+   * `invalid_parameter`.
+   */
+  claims?: JsonObject;
   loginHint?: string;
   /** The organization to sign in to, with keycloak-orgs (spec/03 §4.20): its id (or name, by configuration). */
   accountHint?: string;
@@ -84,6 +92,35 @@ export interface Pkce {
 export async function generatePkce(): Promise<Pkce> {
   const verifier = base64UrlEncode(randomBytes(32));
   return { verifier, challenge: base64UrlEncode(await sha256(verifier)) };
+}
+
+/** The longest `claims` value the server accepts (spec/03 §2.1), in UTF-16 code units. */
+export const CLAIMS_MAX_LENGTH = 4096;
+
+/**
+ * `{"id_token":{"acr":{"essential":true,"values":[...]}}}` for `LoginParameters.claims`: the login must
+ * reach one of `values` or fail with `unmet_authentication_requirements` (spec/03 §2.1, §3.5).
+ */
+export function essentialAcrClaims(values: readonly string[]): JsonObject {
+  if (values.length === 0) {
+    throw new NativeAuthError(NativeAuthErrorCode.invalidParameter, 'An essential acr needs at least one value');
+  }
+  return { id_token: { acr: { essential: true, values: [...values] } } };
+}
+
+/** `claims` as the form value: a JSON object of at most `CLAIMS_MAX_LENGTH` characters. */
+export function serializeClaims(claims: JsonObject): string {
+  if (asObject(claims) === undefined) {
+    throw new NativeAuthError(NativeAuthErrorCode.invalidParameter, 'claims must be a JSON object');
+  }
+  const value = JSON.stringify(claims);
+  if (value.length > CLAIMS_MAX_LENGTH) {
+    throw new NativeAuthError(
+      NativeAuthErrorCode.invalidParameter,
+      `claims is ${value.length} characters, longer than ${CLAIMS_MAX_LENGTH}`
+    );
+  }
+  return value;
 }
 
 const RESERVED_FIELD_NAMES = new Set([
@@ -268,6 +305,8 @@ export class NativeLoginFlow {
     if (scope.length > 0) fields.push(['scope', scope]);
     fields.push(['code_challenge', this.pkce.challenge], ['code_challenge_method', 'S256']);
     if (p.acrValues !== undefined) fields.push(['acr_values', p.acrValues]);
+    // An additionalParameters 'claims' next to it is refused by extraFields (already set).
+    if (p.claims !== undefined) fields.push(['claims', serializeClaims(p.claims)]);
     if (p.loginHint !== undefined) fields.push(['login_hint', p.loginHint]);
     if (p.accountHint !== undefined) fields.push(['account_hint', p.accountHint]);
     if (p.prompt !== undefined) fields.push(['prompt', p.prompt]);
@@ -408,6 +447,7 @@ export class NativeLoginFlow {
     switch (error.code) {
       case NativeAuthErrorCode.invalidSession:
       case NativeAuthErrorCode.accessDenied:
+      case NativeAuthErrorCode.unmetAuthenticationRequirements:
       case NativeAuthErrorCode.invalidClient:
       case NativeAuthErrorCode.redirectToWeb:
       case NativeAuthErrorCode.serverError:

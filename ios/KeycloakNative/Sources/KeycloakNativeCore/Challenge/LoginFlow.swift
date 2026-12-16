@@ -4,6 +4,12 @@ import Foundation
 public struct LoginParameters: Sendable, Equatable {
   public var scope: String?
   public var acrValues: String?
+  /// The OIDC `claims` request parameter (spec/03 §2.1), a JSON object the SDK serializes. An essential
+  /// `id_token.acr` forces that level, and a login that cannot reach it fails with
+  /// `unmet_authentication_requirements` (§3.5). `LoginParameters.essentialAcrClaims(["2"])` builds that
+  /// case. `start()` refuses with `invalid_parameter` a value that is not an object, is longer than 4096
+  /// characters once serialized, or comes with a `claims` entry in `additionalParameters`.
+  public var claims: JSONValue?
   public var loginHint: String?
   /// The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20): its id
   /// (or its name, when the server matches by name). Sent as `account_hint` on the initial request
@@ -37,6 +43,7 @@ public struct LoginParameters: Sendable, Equatable {
   public init(
     scope: String? = "openid",
     acrValues: String? = nil,
+    claims: JSONValue? = nil,
     loginHint: String? = nil,
     accountHint: String? = nil,
     prompt: String? = nil,
@@ -52,6 +59,7 @@ public struct LoginParameters: Sendable, Equatable {
   ) {
     self.scope = scope
     self.acrValues = acrValues
+    self.claims = claims
     self.loginHint = loginHint
     self.accountHint = accountHint
     self.prompt = prompt
@@ -64,6 +72,33 @@ public struct LoginParameters: Sendable, Equatable {
     self.flow = flow
     self.additionalParameters = additionalParameters
     self.continuationParameters = continuationParameters
+  }
+}
+
+extension LoginParameters {
+  /// The longest `claims` value the server accepts (spec/03 §2.1), in UTF-16 code units.
+  public static let claimsMaxLength = 4096
+
+  /// `{"id_token":{"acr":{"essential":true,"values":[...]}}}` for `claims`: the login must reach one of
+  /// `values` or fail with `unmet_authentication_requirements` (spec/03 §2.1, §3.5).
+  public static func essentialAcrClaims(_ values: [String]) throws -> JSONValue {
+    guard !values.isEmpty else {
+      throw NativeAuthError(code: NativeAuthError.Code.invalidParameter, description: "An essential acr needs at least one value")
+    }
+    return .object(["id_token": .object(["acr": .object(["essential": .bool(true), "values": .array(values.map(JSONValue.string))])])])
+  }
+
+  /// `claims` as the form value: a JSON object of at most `claimsMaxLength` characters, keys sorted.
+  public static func serializeClaims(_ claims: JSONValue) throws -> String {
+    guard claims.objectValue != nil else {
+      throw NativeAuthError(code: NativeAuthError.Code.invalidParameter, description: "claims must be a JSON object")
+    }
+    let value = claims.serialized()
+    let length = value.utf16.count
+    guard length <= claimsMaxLength else {
+      throw NativeAuthError(code: NativeAuthError.Code.invalidParameter, description: "claims is \(length) characters, longer than \(claimsMaxLength)")
+    }
+    return value
   }
 }
 
@@ -166,6 +201,8 @@ public actor NativeLoginFlow: LoginFlow {
     fields.append(("code_challenge", pkce.challenge))
     fields.append(("code_challenge_method", PKCE.method))
     if let v = parameters.acrValues { fields.append(("acr_values", v)) }
+    // An additionalParameters "claims" next to it is refused by extraFields (already set).
+    if let v = parameters.claims { fields.append(("claims", try LoginParameters.serializeClaims(v))) }
     if let v = parameters.loginHint { fields.append(("login_hint", v)) }
     if let v = parameters.accountHint { fields.append(("account_hint", v)) }
     if let v = parameters.prompt { fields.append(("prompt", v)) }
@@ -293,8 +330,8 @@ public actor NativeLoginFlow: LoginFlow {
 
   private func noteFailure(_ error: NativeAuthError) {
     switch error.code {
-    case NativeAuthError.Code.invalidSession, NativeAuthError.Code.accessDenied, NativeAuthError.Code.invalidClient,
-      NativeAuthError.Code.redirectToWeb, NativeAuthError.Code.serverError:
+    case NativeAuthError.Code.invalidSession, NativeAuthError.Code.accessDenied, NativeAuthError.Code.unmetAuthenticationRequirements,
+      NativeAuthError.Code.invalidClient, NativeAuthError.Code.redirectToWeb, NativeAuthError.Code.serverError:
       // Terminal for this flow (spec/03 §3.5): the server removed the authentication session.
       state = .finished
       pending = []

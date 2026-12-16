@@ -172,6 +172,20 @@ let elevatedFlow = try await kc.authentication().stepUp(acrValues: "2")
 let elevatedFirstStep = try await elevatedFlow.start()
 ```
 
+To require a level rather than request it, pass an essential `acr` in `claims` (spec/03 §2.1): a login that cannot reach the level then fails with `unmet_authentication_requirements` instead of signing in at a lower `acr`. The flow ends; start again without the essential claim, or let the user set up a stronger method first.
+
+```swift
+let parameters = LoginParameters(scope: "openid profile", claims: try LoginParameters.essentialAcrClaims(["2"]))
+let flow = kc.authentication().startLogin(parameters)
+do {
+  // drive the flow as usual
+} catch let error as NativeAuthError where error.code == NativeAuthError.Code.unmetAuthenticationRequirements {
+  // the user has no credential for level 2
+}
+```
+
+`claims` takes any JSON object (`JSONValue`), serialized with sorted keys. `start()` refuses with `invalid_parameter` a value that is not an object, is longer than 4096 characters once serialized, or comes with a `claims` entry in `additionalParameters`.
+
 Drive it like a login; store its authorized credentials and retry the protected operation yourself. For a registration `insufficient_authorization` carrying `authSession`/`maxAge`, use `try kc.authentication().continueAfterTokenChallenge(error)` then `await flow.start()`. A plain refresh `invalid_grant` clears stored credentials and maps to `reauthentication_required`; start fresh if no session is provided. The current server never injects a challenge into standard token refresh, although SDK parsing supports one.
 
 For post-login passkey enrollment:

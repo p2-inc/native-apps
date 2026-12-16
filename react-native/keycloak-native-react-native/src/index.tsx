@@ -3,8 +3,11 @@
 // challenge model and default React screens.
 
 export {
+  CLAIMS_MAX_LENGTH,
   KeycloakNative,
   NativeLoginFlow,
+  essentialAcrClaims,
+  serializeClaims,
   setNativeModuleForTesting,
   type DPoPMode,
   type FlowState,

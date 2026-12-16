@@ -277,6 +277,90 @@ void main() {
     expect(tooSoon.resendAllowedAt, DateTime.fromMillisecondsSinceEpoch(1796274317000, isUtc: true));
   });
 
+  group('claims (essential acr)', () {
+    Future<(NativeLoginFlow, TranscriptHostApi)> claimsLogin(String name, LoginParameters parameters) async {
+      final host = TranscriptHostApi(loadTranscript(name));
+      final kc = await KeycloakNative.configure(issuer: Uri.parse('http://localhost/realms/demo'), clientId: 'demo-native-stepup', hostApi: host);
+      return (await kc.authentication.startLogin(parameters), host);
+    }
+
+    test('an essential acr the flow cannot reach ends with unmet_authentication_requirements', () async {
+      final (flow, host) = await claimsLogin(
+        'StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements',
+        LoginParameters(scope: 'openid profile', deviceName: 'NativeAuthIT', claims: LoginParameters.essentialAcrClaims(['2'])),
+      );
+      var step = await flow.start() as ChallengesStep;
+      step = await flow.respond(const ChallengeAnswer.username('bob'), step.challenges.single) as ChallengesStep;
+      await expectLater(
+        flow.respond(const ChallengeAnswer.password('bob-password'), step.challenges.single),
+        throwsA(
+          isA<NativeAuthException>()
+              .having((e) => e.code, 'code', NativeAuthErrorCode.unmetAuthenticationRequirements)
+              .having((e) => e.statusCode, 'status', 403),
+        ),
+      );
+      expect(host.consumed, 3);
+    });
+
+    test('an essential acr that maps to no level is invalid_request', () async {
+      final (flow, host) = await claimsLogin(
+        'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+        LoginParameters(scope: 'openid profile', claims: LoginParameters.essentialAcrClaims(['gold'])),
+      );
+      await expectLater(flow.start(), throwsA(isA<NativeAuthException>().having((e) => e.code, 'code', NativeAuthErrorCode.invalidRequest)));
+      expect(host.consumed, 1);
+    });
+
+    test('claims in additionalParameters alone is still sent as is', () async {
+      final (flow, host) = await claimsLogin(
+        'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+        const LoginParameters(
+          scope: 'openid profile',
+          additionalParameters: {'claims': '{"id_token":{"acr":{"essential":true,"values":["gold"]}}}'},
+        ),
+      );
+      await expectLater(flow.start(), throwsA(isA<NativeAuthException>().having((e) => e.code, 'code', NativeAuthErrorCode.invalidRequest)));
+      expect(host.consumed, 1);
+    });
+
+    test('claims next to an additionalParameters claims is invalid_parameter', () async {
+      await expectLater(
+        claimsLogin(
+          'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+          LoginParameters(claims: LoginParameters.essentialAcrClaims(['2']), additionalParameters: const {'claims': '{}'}),
+        ),
+        throwsA(isA<NativeAuthException>().having((e) => e.code, 'code', NativeAuthErrorCode.invalidParameter)),
+      );
+    });
+
+    test('claims longer than 4096 characters is invalid_parameter', () async {
+      await expectLater(
+        claimsLogin(
+          'StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest',
+          LoginParameters(
+            claims: {
+              'userinfo': {'x': 'a' * LoginParameters.claimsMaxLength},
+            },
+          ),
+        ),
+        throwsA(isA<NativeAuthException>().having((e) => e.code, 'code', NativeAuthErrorCode.invalidParameter)),
+      );
+    });
+
+    test('serializes compactly, allows exactly 4096 characters and refuses non-JSON values', () {
+      expect(
+        LoginParameters.serializeClaims(LoginParameters.essentialAcrClaims(['2', 'gold'])),
+        '{"id_token":{"acr":{"essential":true,"values":["2","gold"]}}}',
+      );
+      Map<String, Object?> padding(int n) => {'p': 'a' * (n - '{"p":""}'.length)};
+      expect(LoginParameters.serializeClaims(padding(LoginParameters.claimsMaxLength)).length, LoginParameters.claimsMaxLength);
+      final invalid = throwsA(isA<NativeAuthException>().having((e) => e.code, 'code', NativeAuthErrorCode.invalidParameter));
+      expect(() => LoginParameters.serializeClaims(padding(LoginParameters.claimsMaxLength + 1)), invalid);
+      expect(() => LoginParameters.serializeClaims({'x': Object()}), invalid);
+      expect(() => LoginParameters.essentialAcrClaims([]), invalid);
+    });
+  });
+
   test('a request the native SDK would not send fails the replay', () async {
     final (_, flow, _) = await _begin('NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri');
     final step = await flow.start() as ChallengesStep;
