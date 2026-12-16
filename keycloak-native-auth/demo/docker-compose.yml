@@ -1,4 +1,4 @@
-# Keycloak 26.8.1 + Postgres with the native-auth providers and the demo realm.
+# Keycloak 26.8.3 + Postgres with the native-auth providers and the demo realm.
 #
 #   mvn -f ../pom.xml -DskipTests -DskipITs package   # builds ./target/providers/*.jar
 #   docker compose up --wait                           # KC_PORT=8089 docker compose up --wait  to use another host port
@@ -51,7 +51,7 @@ services:
 
   keycloak:
     # Keep in sync with keycloak.version in ../pom.xml (spec/08 Q4).
-    image: quay.io/keycloak/keycloak:26.8.1
+    image: quay.io/keycloak/keycloak:26.8.3
     command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: postgres

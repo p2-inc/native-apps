@@ -26,7 +26,7 @@ Decisions are recorded in `../spec/09-phase0-decisions.md` (Phase 0), `../spec/1
 | `native-auth-registration` | yes | `native-registration` (the `registration` challenge from the realm's user profile, spec/03 §4.19) and `native-reset-credentials` (forgot password: username or email, an emailed code, Update Password), for `native_flow=registration` / `reset_credentials` (spec/22) |
 | `native-auth-required-actions` | yes | `native-passkey-register`, `native-update-password`, `native-verify-email`, `native-terms` (spec/03 §4.11–§4.14) plus the passkey registration helpers (`PasskeyRegistrationOptions`, `PasskeyRegistrationVerifier`) |
 | `native-auth-endpoint` | yes | `RealmResourceProvider` id `native-auth`: `GET /metadata`, `POST /challenge`, `POST /passkey/register/options|finish`, `POST /push/enroll/start`; `ChallengeFlowDriver`, `CodeIssuer`, `RequiredActionDriver`, `PasskeyRegistrationDriver`, `DPoPProofChecker`, `RedirectToWebBuilder` |
-| `push-mfa-extension-java21` | yes | ba-itsys [`keycloak-push-mfa-extension`](https://github.com/ba-itsys/keycloak-push-mfa-extension) (`push-mfa.version` in `pom.xml`) recompiled for Java 21 from its published sources jar: the published jars target Java 25 and the Keycloak 26.8.1 image runs Java 21 (spec/14 D9). Credential type `push-mfa`, `push-mfa-authenticator` (browser), `push-mfa-register`, the device API `/realms/{realm}/push-mfa/*` |
+| `push-mfa-extension-java21` | yes | ba-itsys [`keycloak-push-mfa-extension`](https://github.com/ba-itsys/keycloak-push-mfa-extension) (`push-mfa.version` in `pom.xml`) recompiled for Java 21 from its published sources jar: the published jars target Java 25 and the Keycloak 26.8 image runs Java 21 (spec/14 D9). Credential type `push-mfa`, `push-mfa-authenticator` (browser), `push-mfa-register`, the device API `/realms/{realm}/push-mfa/*` |
 | `native-auth-push` | yes | `native-push` authenticator (spec/03 §4.7), `native-push-enroll` required action (§4.15, substitutes for `push-mfa-register`), `PushEnrolment` (programmatic enrolment start/complete) and the `native-auth-push-enrolment` SPI behind `/push/enroll/start` and the metadata `push` block (spec/14 D9) |
 | `native-auth-pin` | yes | `native-pin` authenticator (spec/03 §4.17) and `native-configure-pin` required action (§4.18, substitutes for keycloak-pin's `phasetwo-configure-pin`); every PIN check and change goes through keycloak-pin's `PinCredentialProvider` (spec/20 D7). Requires `keycloak-pin` in `providers/`; the demo module copies it next to the other jars, so the providers zip carries it. Its version is the `keycloak-pin.version` property in `pom.xml` |
 | `native-auth-orgs` | yes | `native-select-org` authenticator (spec/03 §4.20) on Phase Two's keycloak-orgs: the `organization_select` challenge and `account_hint`, with the rules of keycloak-orgs' `ext-select-org`. Needs keycloak-orgs in `providers/`, which the zip does not include; without it the authenticator is not registered |
@@ -35,28 +35,30 @@ Decisions are recorded in `../spec/09-phase0-decisions.md` (Phase 0), `../spec/1
 | `native-auth-push-apns` | yes | `apns` push notification sender for ba-itsys' `push-notification-sender` SPI: HTTP/2, token-based provider auth, no third-party client (spec/14 D10) |
 | `demo` | no | `docker-compose.yml` (Keycloak, Postgres, mailpit, a Node resource server for the step-up demo), `realm-export/demo-realm.json`, `scripts/walkthrough.sh`, `scripts/passkey-walkthrough.md`, Testcontainers integration tests |
 
-Builds against **Keycloak 26.8.1** (`keycloak.version` in `pom.xml`) with Java 21; the same JARs run on **Keycloak 26.4, 26.6 and 26.8** (see [Keycloak versions](#keycloak-versions)).
+Builds against **Keycloak 26.8.3** (`keycloak.version` in `pom.xml`) with Java 21; the same JARs run on **Keycloak 26.4, 26.6 and 26.8** (see [Keycloak versions](#keycloak-versions)). Use 26.8.3 or later in production.
 
 ### Keycloak versions
 
 | Keycloak | Status | How it is verified |
 |---|---|---|
-| 26.8.x | supported, build target | `mvn verify` (default image `26.8.1`), CI |
+| 26.8.x | supported, build target; 26.8.3 or later recommended for production | `mvn verify` (default image `26.8.3`), CI |
 | 26.6.x | supported | CI runs the full IT suite against a stock `26.6.4` container |
 | 26.4.x | supported | CI runs the full IT suite against a stock `26.4.5` container |
 
-The extensions compile against the newest version only. The Keycloak APIs that differ between these versions (`OAuth2Code`'s constructor, the PAR single-use key and `PAR_CLIENT_ID`, `WebAuthnPolicy.getResidentKey`, `KeycloakTrustAnchorRepository`, `AuthenticatorUtils.isUsernameTooLong`, the `kid` overload of `TokenUtil.jweDirectEncode`) are resolved once at runtime in `KeycloakCompat` (core), `ServicesCompat` (endpoint) and `WebAuthnCompat` (required actions); no other class may call them directly (spec/16). Run the ITs against another version with `mvn verify -Dkeycloak.image=quay.io/keycloak/keycloak:<version>`.
+Keycloak 26.8.3 carries security fixes (among them CVE-2026-127227 and CVE-2026-114461) that 26.4.x, 26.6.x and 26.8.0–26.8.2 do not have; the extensions run on those versions, but the Keycloak server itself stays exposed. native-auth 0.6.0 and earlier do not work on Keycloak 26.8.2 or later: every login fails with HTTP 500 when the authorization code is issued, and a step-up that asks for nothing new fails with `access_denied`. The next release fixes this.
+
+The extensions compile against the newest version only. The Keycloak APIs that differ between these versions (`OAuth2Code`'s constructor, the PAR single-use key and `PAR_CLIENT_ID`, `WebAuthnPolicy.getResidentKey`, `KeycloakTrustAnchorRepository`, `AuthenticatorUtils.isUsernameTooLong`, `AcrStore.setAuthFlowLevelAuthenticatedToCurrentRequest`, the `kid` overload of `TokenUtil.jweDirectEncode`) are resolved once at runtime in `KeycloakCompat` (core), `ServicesCompat` (endpoint) and `WebAuthnCompat` (required actions); no other class may call them directly (spec/16). Run the ITs against another version with `mvn verify -Dkeycloak.image=quay.io/keycloak/keycloak:<version>`.
 
 Version notes:
 
 - **Attestation trust anchors.** With a server truststore, registration verifies attestation chains against it: through `KeycloakTrustAnchorRepository` on 26.8, through webauthn4j's `KeyStoreTrustAnchorRepository` over the same truststore before (what Keycloak's own `WebAuthnRegisterFactory` does there). Without a truststore every version uses `NullCertPathTrustworthinessVerifier`, which is only safe with the demo's `attestation: none`.
-- **Realm exports.** `webAuthnPolicyPasswordlessResidentKey` is 26.8-only and the 26.4/26.6 importers reject it; the demo export carries it next to `webAuthnPolicyPasswordlessRequireResidentKey: Yes`, which older versions read instead. The ITs strip it for older images; remove it by hand to import the demo realm into 26.4/26.6 (`docker compose` pins 26.8.1).
+- **Realm exports.** `webAuthnPolicyPasswordlessResidentKey` is 26.8-only and the 26.4/26.6 importers reject it; the demo export carries it next to `webAuthnPolicyPasswordlessRequireResidentKey: Yes`, which older versions read instead. The ITs strip it for older images; remove it by hand to import the demo realm into 26.4/26.6 (`docker compose` pins 26.8.3).
 - **Push MFA.** The ba-itsys rebuild (`push-mfa-extension-java21`) passes `PushMfaIT` on all three versions.
 
 ## Build and test
 
 ```bash
-mvn verify                 # unit tests + integration tests (needs Docker; pulls quay.io/keycloak/keycloak:26.8.1)
+mvn verify                 # unit tests + integration tests (needs Docker; pulls quay.io/keycloak/keycloak:26.8.3)
 mvn verify -DskipITs       # unit tests only
 ```
 
@@ -88,7 +90,7 @@ challenge with number match, deny / resend rate limit, APNs token update, key ro
 ```bash
 mvn -DskipTests -DskipITs package          # builds demo/target/providers/*.jar
 cd demo
-docker compose up --wait                   # Keycloak 26.8.1 + Postgres + mailpit (http://localhost:8025) + resource server (:8091)
+docker compose up --wait                   # Keycloak 26.8.3 + Postgres + mailpit (http://localhost:8025) + resource server (:8091)
 ./scripts/walkthrough.sh                   # username -> password -> totp -> code -> tokens, exit 0 on success
 docker compose down -v
 ```

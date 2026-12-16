@@ -311,7 +311,13 @@ final class ChallengeFlowDriver {
         // cookie satisfies the login (CookieAuthenticator's cookie-only branch). Without this, a flow
         // without LoA conditions would re-run every factor and the realm's max-age would never apply.
         log.debugf("step-up for user session %s: kc_action within max age, no authentication needed", ref);
-        return complete(authSession, event);
+        try {
+          return complete(authSession, event);
+        } catch (AuthenticationFlowException e) {
+          return failed(authSession, event, e);
+        } catch (WebApplicationException e) {
+          return failed(authSession, event, e);
+        }
       }
     }
     return run(authSession, flow, event);
@@ -496,6 +502,7 @@ final class ChallengeFlowDriver {
     CodeIssuer issuer = new CodeIssuer(session, realm, connection, request, event);
     RequiredActionDriver actions = new RequiredActionDriver(session, realm, request, event);
     UserSessionModel existingUserSession = null;
+    boolean ssoAuthentication = false;
     if ("true".equals(authSession.getClientNote(NativeRequestContext.CLIENT_NOTE_STEP_UP))) {
       existingUserSession =
           session.sessions().getUserSession(realm, authSession.getClientNote(NativeRequestContext.CLIENT_NOTE_STEP_UP_USER_SESSION));
@@ -503,15 +510,16 @@ final class ChallengeFlowDriver {
         sessions.removeAuthenticationSession(realm, authSession, false);
         throw invalidSession("the user session behind auth_session ended during the step-up; start a new login");
       }
-      if (!factorAuthenticated(authSession)) {
-        // Nothing had to be asked (level already satisfied): an SSO-style authentication, which keeps
-        // AUTH_TIME untouched, exactly like CookieAuthenticator's cookie-only branch.
-        authSession.setAuthNote(AuthenticationManager.SSO_AUTH, "true");
-      }
+      // Nothing had to be asked (level already satisfied): an SSO-style authentication, which keeps
+      // AUTH_TIME untouched, exactly like CookieAuthenticator's cookie-only branch. The flag is passed
+      // to CodeIssuer instead of being written as the SSO_AUTH auth note: the note's value differs
+      // between Keycloak versions ("true" before 26.8.2, the user id from 26.8.2 on, where any other
+      // value fails the login with USER_CONFLICT), and only CodeIssuer reads it here.
+      ssoAuthentication = !factorAuthenticated(authSession);
     }
     String previous = null;
     while (true) {
-      CodeIssuer.Outcome outcome = issuer.complete(authSession, existingUserSession);
+      CodeIssuer.Outcome outcome = issuer.complete(authSession, existingUserSession, ssoAuthentication);
       String alias = outcome.pendingRequiredAction();
       if (alias == null) {
         event.success();

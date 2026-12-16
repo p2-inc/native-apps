@@ -46,13 +46,13 @@ class OrganizationIT {
 
   @BeforeAll
   static void createOrganizationsAndUsers() {
-    // keycloak-orgs 0.201 (keycloak-orgs.version) calls Keycloak APIs that 26.4 lacks (creating an
+    // keycloak-orgs (keycloak-orgs.version) calls Keycloak APIs that 26.4 lacks (creating an
     // organization fails with NoSuchMethodError on Cors.checkAllowedOrigins), so the 26.4 leg of the CI
     // matrix skips this class. native-auth-orgs itself has no such dependency.
-    String image = System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.1");
+    String image = System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.3");
     Assumptions.assumeFalse(
         KeycloakContainerSupport.olderThan(image.substring(image.lastIndexOf(':') + 1), "26.6"),
-        "keycloak-orgs 0.201 needs Keycloak 26.6 or later");
+        "keycloak-orgs needs Keycloak 26.6 or later");
     baseUrl();
     acme = createOrganization("acme", "Acme Inc.");
     globex = createOrganization("globex", "Globex Corporation");

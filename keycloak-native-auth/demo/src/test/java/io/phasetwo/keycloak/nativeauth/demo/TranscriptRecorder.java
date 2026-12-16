@@ -245,7 +245,7 @@ public final class TranscriptRecorder implements Filter, BeforeEachCallback, Aft
     Map<String, Object> doc = new LinkedHashMap<>();
     doc.put("test", scenario.name);
     doc.put("recorded_at", Instant.now().toString());
-    doc.put("keycloak_image", System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.1"));
+    doc.put("keycloak_image", System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.3"));
     doc.put("base_url", KeycloakContainerSupport.baseUrl());
     doc.put("masked_form_fields", new TreeSet<>(MASKED_FORM_FIELDS));
     doc.put("exchanges", scenario.exchanges);

@@ -19,8 +19,8 @@
     <!-- Provider JARs are copied here; docker-compose.yml and the ITs mount this directory. -->
     <providers.dir>${project.build.directory}/providers</providers.dir>
     <skipITs>false</skipITs>
-    <!-- The jackson-databind version keycloak-core 26.8.1 resolves to (mvn dependency:tree). -->
-    <jackson.version>2.21.7</jackson.version>
+    <!-- The jackson-databind version keycloak-core 26.8.3 resolves to (mvn dependency:tree). -->
+    <jackson.version>2.21.8</jackson.version>
   </properties>
 
   <dependencyManagement>
