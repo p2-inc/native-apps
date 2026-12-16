@@ -1,6 +1,6 @@
 # @p2-inc/keycloak-web-vue
 
-Reactive Keycloak auth state for Vue 3 apps, on [`@p2-inc/keycloak-web`](https://www.npmjs.com/package/@p2-inc/keycloak-web): a plugin that restores the session and a `useKeycloak()` composable that follows sign-in, refresh and sign-out in every tab. No UI components: render the screens with [`@p2-inc/keycloak-elements`](https://www.npmjs.com/package/@p2-inc/keycloak-elements) or your own components on `LoginController`.
+Reactive Keycloak auth state for Vue 3 apps, on [`@p2-inc/keycloak-web`](https://www.npmjs.com/package/@p2-inc/keycloak-web): a plugin that restores the session and a `useKeycloak()` composable that follows sign-in, refresh and sign-out in every tab. No UI components: render the screens with [`@p2-inc/keycloak-web-vue-components`](https://www.npmjs.com/package/@p2-inc/keycloak-web-vue-components) (Vue components on this plugin), [`@p2-inc/keycloak-elements`](https://www.npmjs.com/package/@p2-inc/keycloak-elements) (web components) or your own components on `LoginController`.
 
 ## Install
 
@@ -21,7 +21,7 @@ const kc = KeycloakWeb.configure({ issuer: 'https://auth.example.com/realms/acme
 createApp(App).use(createKeycloak(kc)).mount('#app');
 ```
 
-The plugin restores the stored session once (and finishes a full-page browser fallback that returned to this page). Options: `restore: false` when something else already restored it, and `onRestored(credentials)` for the outcome. To scope an instance to part of the app instead, call `provideKeycloak(kc, options?)` in a parent component's `setup`.
+The plugin restores the stored session once (and finishes a full-page browser fallback that returned to this page). Options: `restore: false` when something else already restored it, `onRestored(credentials)` for the outcome, and `strings` to replace some of the default strings the Vue components show. To scope an instance to part of the app instead, call `provideKeycloak(kc, options?)` in a parent component's `setup`.
 
 ## Use the state
 
@@ -42,7 +42,7 @@ const { isAuthenticated, restoring, user, signOut } = useKeycloak();
 </template>
 ```
 
-`useKeycloak()` returns `kc` (the `KeycloakWeb` instance), `signOut()`, and read-only refs: `isAuthenticated`, `restoring` (`true` until the stored session has been restored or found gone), `user` (the unverified ID token claims, for display) and `credentials`. It throws when neither the plugin nor `provideKeycloak` is above the component. Call APIs with `kc.fetch(...)`, which adds the access token (and DPoP proof) and refreshes it as needed.
+`useKeycloak()` returns `kc` (the `KeycloakWeb` instance), `signOut()`, `strings` (the defaults with the plugin's `strings` applied), and read-only refs: `isAuthenticated`, `restoring` (`true` until the stored session has been restored or found gone), `user` (the unverified ID token claims, for display) and `credentials`. It throws when neither the plugin nor `provideKeycloak` is above the component. Call APIs with `kc.fetch(...)`, which adds the access token (and DPoP proof) and refreshes it as needed.
 
 ## With the web components
 

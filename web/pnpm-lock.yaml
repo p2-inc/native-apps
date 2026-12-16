@@ -213,6 +213,12 @@ importers:
       '@p2-inc/keycloak-web-react':
         specifier: workspace:*
         version: link:../packages/keycloak-web-react
+      '@p2-inc/keycloak-web-vue':
+        specifier: workspace:*
+        version: link:../packages/keycloak-web-vue
+      '@p2-inc/keycloak-web-vue-components':
+        specifier: workspace:*
+        version: link:../packages/keycloak-web-vue-components
       keycloak-web-registry:
         specifier: workspace:*
         version: link:../registry
@@ -222,6 +228,9 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.3.1(react@19.3.1)
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.46(typescript@6.0.3)
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.5
@@ -235,6 +244,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.0.0
         version: 6.3.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3))
       playwright:
         specifier: 1.64.1
         version: 1.64.1
@@ -302,6 +314,42 @@ importers:
       jsdom:
         specifier: ^26.0.0
         version: 26.1.0
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.46(typescript@6.0.3)
+
+  packages/keycloak-web-vue-components:
+    devDependencies:
+      '@p2-inc/keycloak-web':
+        specifier: workspace:*
+        version: link:../keycloak-web
+      '@p2-inc/keycloak-web-react':
+        specifier: workspace:*
+        version: link:../keycloak-web-react
+      '@p2-inc/keycloak-web-vue':
+        specifier: workspace:*
+        version: link:../keycloak-web-vue
+      '@testing-library/dom':
+        specifier: ^10.4.0
+        version: 10.4.2
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vue/test-utils':
+        specifier: ^2.4.6
+        version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@6.0.3))
+      jsdom:
+        specifier: ^26.0.0
+        version: 26.1.0
+      react:
+        specifier: ^19.2.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.3.1(react@19.3.1)
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@6.0.3)
@@ -910,6 +958,13 @@ packages:
         optional: true
       oxc-transform-react:
         optional: true
+
+  '@vitejs/plugin-vue@6.1.1':
+    resolution: {integrity: sha512-ESHe2nVa454xILK3YHLF0NCbtk6CMib3VdxAcGuyis1P6amD5WtTxkPXrQc6s6NtGzqz/Nf9aNA22wJJA8rK7g==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+      vue: ^3.2.25 || ^3.6.0-rc.15
 
   '@vitest/expect@4.1.12':
     resolution: {integrity: sha512-vFlTt+YEu9WBpNjdGayNmlMVzrWPi1+sv853/7t2FU7hpO5gAFBKHzQmkCq5Xjpr+evegF2994LQT3hF3mRlqQ==}
@@ -2788,6 +2843,12 @@ snapshots:
     dependencies:
       '@rolldown/pluginutils': 1.1.1
       vite: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+
+  '@vitejs/plugin-vue@6.1.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3))':
+    dependencies:
+      '@rolldown/pluginutils': 1.1.1
+      vite: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+      vue: 3.5.46(typescript@6.0.3)
 
   '@vitest/expect@4.1.12':
     dependencies:

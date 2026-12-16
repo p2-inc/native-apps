@@ -81,7 +81,9 @@ function onResult(event: CustomEvent<LoginResult>) {
 
 Instead of the `shallowRef` above, `@p2-inc/keycloak-web-vue` gives every component the auth state: `app.use(createKeycloak(kc))`, then `const { isAuthenticated, user, signOut } = useKeycloak()` with reactive refs ([README](../web/packages/keycloak-web-vue/README.md)).
 
-In a Nuxt app, render the elements on the client only (`<ClientOnly>`, or a `.client.vue` component) and call `configure()` in a client plugin (`plugins/keycloak.client.ts`).
+For Vue components instead of custom elements, `@p2-inc/keycloak-web-vue-components` has `<SignIn>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>` and the account widgets as native Vue components on that plugin, with props, events and slots ([README](../web/packages/keycloak-web-vue-components/README.md)). They render the same markup as the elements, so `@p2-inc/keycloak-elements/theme.css` styles both; no `isCustomElement` setting is needed for them.
+
+In a Nuxt app, render the elements or the Vue components on the client only (`<ClientOnly>`, or a `.client.vue` component), and call `configure()` (or create the instance and install `createKeycloak`) in a client plugin (`plugins/keycloak.client.ts`): the SDK needs `window`, IndexedDB and WebCrypto.
 
 ## Angular
 
