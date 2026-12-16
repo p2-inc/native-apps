@@ -84,7 +84,7 @@ final class KeycloakContainerSupport {
 
   static synchronized String baseUrl() {
     if (container == null) {
-      String image = System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.1");
+      String image = System.getProperty("keycloak.image", "quay.io/keycloak/keycloak:26.8.3");
       File providers = new File(System.getProperty("providers.dir", "target/providers"));
       File realmExport = realmExportFor(image, new File(System.getProperty("realm.export", "realm-export/demo-realm.json")));
       File[] jars = providers.listFiles((dir, name) -> name.endsWith(".jar"));

@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        keycloak: ["26.8.1", "26.6.4", "26.4.5"]
+        keycloak: ["26.8.3", "26.6.4", "26.4.5"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

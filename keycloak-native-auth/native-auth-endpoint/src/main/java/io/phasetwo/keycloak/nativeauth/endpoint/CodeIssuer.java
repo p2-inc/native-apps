@@ -4,7 +4,6 @@ import java.util.Optional;
 import org.jboss.logging.Logger;
 import org.keycloak.OAuth2Constants;
 import org.keycloak.authentication.AuthenticationProcessor;
-import org.keycloak.authentication.AuthenticatorUtil;
 import org.keycloak.authentication.authenticators.util.AcrStore;
 import org.keycloak.common.ClientConnection;
 import org.keycloak.common.util.SecretGenerator;
@@ -61,17 +60,16 @@ final class CodeIssuer {
     this.event = event;
   }
 
-  Outcome complete(AuthenticationSessionModel authSession) {
-    return complete(authSession, null);
-  }
-
   /**
    * @param existingUserSession the user session a step-up continues (spec/03 §5), or {@code null}
    *     for a fresh login (a new user session is created)
+   * @param ssoAuthentication true when a step-up asked for nothing (the level was already satisfied),
+   *     the equivalent of Keycloak's {@code SSO_AUTH} note: {@code AUTH_TIME} stays untouched
    */
-  Outcome complete(AuthenticationSessionModel authSession, UserSessionModel existingUserSession) {
-    // Same preamble as AuthenticationProcessor.authenticationComplete():
-    new AcrStore(session, authSession).setAuthFlowLevelAuthenticatedToCurrentRequest();
+  Outcome complete(AuthenticationSessionModel authSession, UserSessionModel existingUserSession, boolean ssoAuthentication) {
+    // Same preamble as AuthenticationProcessor.authenticationComplete() (before 26.8.3; from 26.8.3 on
+    // the flow sets the level itself when the top-level flow succeeds).
+    ServicesCompat.setAuthFlowLevelAuthenticatedToCurrentRequest(new AcrStore(session, authSession));
     AuthenticationManager.setClientScopesInSession(session, authSession);
 
     String nextRequiredAction =
@@ -98,7 +96,6 @@ final class CodeIssuer {
     String rootSessionId = authSession.getParentSession().getId();
     // Outcome of an application-initiated action (spec/21), set by AuthenticationManager.setKcActionStatus.
     String kcActionStatus = authSession.getClientNote(Constants.KC_ACTION_STATUS);
-    boolean ssoAuthentication = AuthenticatorUtil.isSSOAuthentication(authSession);
     int authTime =
         Optional.ofNullable(authSession.getClientNote(AuthenticationManager.AUTH_TIME_BROKER))
             .map(Integer::parseInt)
@@ -137,7 +134,8 @@ final class CodeIssuer {
             codeChallenge,
             codeChallengeMethod,
             dpopJkt,
-            userSession.getId());
+            userSession.getId(),
+            userSession.getUser().getId());
     String code = OAuth2CodeParser.persistCode(session, clientSession, codeData);
 
     event.session(userSession).user(userSession.getUser());
