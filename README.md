@@ -93,7 +93,7 @@ Other demo users show other parts of the flow: `bob` gets an email code (read it
 
 ## 🛠️ Add it to your Keycloak
 
-Keycloak 26.4 or later; use 26.8.3 or later in production, since older Keycloak releases lack upstream security fixes. native-auth 0.6.0 and earlier fail every login on Keycloak 26.8.2 and later (HTTP 500 when the authorization code is issued); the next release fixes this.
+Keycloak 26.4 or later; use 26.8.3 or later in production, since older Keycloak releases lack upstream security fixes. native-auth 0.7.0 and earlier fail every login on Keycloak 26.8.2 and later (HTTP 500 when the authorization code is issued); 0.7.1 fixes this.
 
 1. Download `keycloak-native-auth-providers-<version>.zip` from the [latest release](https://github.com/p2-inc/native-apps/releases) and put all its jars in Keycloak's `providers/` directory; they depend on each other. The zip also carries the optional factors' extensions (push MFA, and [keycloak-pin](https://github.com/p2-inc/keycloak-pin) for PIN codes); they do nothing until a flow uses them.
 2. Create an authentication flow named `native` from the native steps (`native-username`, `native-password`, `native-totp`, `native-passkey` and so on). Don't bind it as the browser flow: the native endpoint finds it by name, and a client or realm can choose another with the `native-auth.flow-alias` attribute. The [demo realm](keycloak-native-auth/demo/realm-export/demo-realm.json) is a working example to import or copy from.

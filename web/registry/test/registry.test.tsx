@@ -272,3 +272,23 @@ describe('registry resend countdown', () => {
     expect((screen.getByRole('button', { name: 'Resend code' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('registry account widget headings', () => {
+  it('shows the default heading and none for title={null}', async () => {
+    const { kc } = replay(['AccountIT.adaReadsHerProfileAndSavesIt'], DEMO);
+    await signInAda(kc);
+    const { rerender } = render(
+      <KeycloakProvider kc={kc}>
+        <Profile />
+      </KeycloakProvider>
+    );
+    await screen.findByLabelText('Email');
+    expect(screen.getByText(defaultLoginStrings.profileTitle)).toBeTruthy();
+    rerender(
+      <KeycloakProvider kc={kc}>
+        <Profile title={null} />
+      </KeycloakProvider>
+    );
+    expect(screen.queryByText(defaultLoginStrings.profileTitle)).toBeNull();
+  });
+});

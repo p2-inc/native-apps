@@ -12,6 +12,8 @@ public struct NativeAuthError: Error, CustomStringConvertible {
     public static let invalidDPoPProof = "invalid_dpop_proof"
     public static let invalidClient = "invalid_client"
     public static let accessDenied = "access_denied"
+    /// The login ended below the level of an essential `acr` the request asked for.
+    public static let unmetAuthenticationRequirements = "unmet_authentication_requirements"
     public static let slowDown = "slow_down"
     public static let clientAttestationRequired = "client_attestation_required"
     public static let serverError = "server_error"

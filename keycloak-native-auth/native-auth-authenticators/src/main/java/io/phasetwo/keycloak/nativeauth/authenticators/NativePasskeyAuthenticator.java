@@ -262,8 +262,8 @@ public class NativePasskeyAuthenticator extends NativeAuthenticatorBase
       if (user != null && !user.getId().equals(userId)) {
         context.getEvent()
             .detail(WebAuthnConstants.FIRST_AUTHENTICATED_USER_ID, user.getId())
-            .detail(WebAuthnConstants.AUTHENTICATED_USER_ID, userId)
-            .error(Errors.DIFFERENT_USER_AUTHENTICATED);
+            .detail(WebAuthnConstants.AUTHENTICATED_USER_ID, userId);
+        // The endpoint records USER_CONFLICT as a DIFFERENT_USER_AUTHENTICATED event.
         context.failure(AuthenticationFlowError.USER_CONFLICT);
         return;
       }

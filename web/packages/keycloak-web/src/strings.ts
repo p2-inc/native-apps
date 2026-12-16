@@ -234,6 +234,7 @@ export const defaultLoginStrings: LoginStrings = {
     slow_down: 'Too many attempts. Wait a minute and try again.',
     web_fallback_failed: 'The sign-in window was blocked. Allow pop-ups for this site and try again.',
     access_denied: 'You are not allowed to do that.',
+    unmet_authentication_requirements: 'This sign-in needs a stronger method than you have set up.',
   },
   loading: 'Loading…',
   retry: 'Try again',

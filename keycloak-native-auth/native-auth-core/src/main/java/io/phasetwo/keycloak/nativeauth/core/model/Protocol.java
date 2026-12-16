@@ -22,6 +22,13 @@ public final class Protocol {
   public static final String CODE_CHALLENGE = "code_challenge";
   public static final String CODE_CHALLENGE_METHOD = "code_challenge_method";
   public static final String ACR_VALUES = "acr_values";
+  /**
+   * OIDC {@code claims} request parameter (JSON). The native endpoint reads the {@code id_token.acr}
+   * member: an essential {@code acr} forces the requested level (spec/03 §2.1, §3.5).
+   */
+  public static final String CLAIMS = "claims";
+  /** Longest accepted {@code claims} value. */
+  public static final int CLAIMS_MAX_LENGTH = 4096;
   public static final String MAX_AGE = "max_age";
   public static final String LOGIN_HINT = "login_hint";
   /** The organization to sign in to (keycloak-orgs, spec/03 §4.20), its id or (by configuration) its name. */
@@ -136,6 +143,11 @@ public final class Protocol {
   public static final String ERR_INVALID_DPOP_PROOF = "invalid_dpop_proof";
   public static final String ERR_INVALID_CLIENT = "invalid_client";
   public static final String ERR_ACCESS_DENIED = "access_denied";
+  /**
+   * The login finished below the level of an essential {@code acr} (OpenID Connect Core 1.0
+   * errata / RFC 9470 name; spec/03 §3.5).
+   */
+  public static final String ERR_UNMET_AUTHENTICATION_REQUIREMENTS = "unmet_authentication_requirements";
   public static final String ERR_SLOW_DOWN = "slow_down";
   public static final String ERR_CLIENT_ATTESTATION_REQUIRED = "client_attestation_required";
   public static final String ERR_SERVER_ERROR = "server_error";
