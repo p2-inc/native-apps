@@ -11,6 +11,12 @@
       "@p2-inc/keycloak-web-react": [
         "../packages/keycloak-web-react/src/index.ts"
       ],
+      "@p2-inc/keycloak-web-vue": [
+        "../packages/keycloak-web-vue/src/index.ts"
+      ],
+      "@p2-inc/keycloak-web-vue-components": [
+        "../packages/keycloak-web-vue-components/src/index.ts"
+      ],
       "@p2-inc/keycloak-elements": [
         "../packages/keycloak-elements/src/index.ts"
       ],

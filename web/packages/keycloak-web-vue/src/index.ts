@@ -10,7 +10,7 @@ import {
   type Plugin,
   type Ref,
 } from 'vue';
-import { idTokenClaims, type Credentials, type KeycloakWeb } from '@p2-inc/keycloak-web';
+import { defaultLoginStrings, idTokenClaims, type Credentials, type KeycloakWeb, type LoginStrings } from '@p2-inc/keycloak-web';
 
 export interface KeycloakVueOptions {
   /**
@@ -21,6 +21,11 @@ export interface KeycloakVueOptions {
   restore?: boolean;
   /** Called with the outcome of restoring the session (`undefined`: nobody signed in). */
   onRestored?: (credentials: Credentials | undefined) => void;
+  /**
+   * Replaces some or all default strings of the components that read them
+   * (`@p2-inc/keycloak-web-vue-components`), like `KeycloakProvider`'s `strings` in React.
+   */
+  strings?: Partial<LoginStrings>;
 }
 
 export interface KeycloakState {
@@ -33,12 +38,15 @@ export interface KeycloakState {
   /** Unverified ID token claims of the signed-in user, for display. */
   user: Readonly<Ref<Record<string, unknown> | undefined>>;
   signOut: () => Promise<void>;
+  /** The default strings with the plugin's (or `provideKeycloak`'s) `strings` option applied. */
+  strings: LoginStrings;
 }
 
 interface Provided {
   kc: KeycloakWeb;
   credentials: Ref<Credentials | undefined>;
   restoring: Ref<boolean>;
+  strings: LoginStrings;
 }
 
 const KEYCLOAK: InjectionKey<Provided> = Symbol('@p2-inc/keycloak-web-vue');
@@ -62,7 +70,7 @@ function track(kc: KeycloakWeb, options: KeycloakVueOptions): { provided: Provid
     });
   }
   return {
-    provided: { kc, credentials, restoring },
+    provided: { kc, credentials, restoring, strings: { ...defaultLoginStrings, ...options.strings } },
     stop: () => {
       active = false;
       unsubscribe();
@@ -140,5 +148,6 @@ export function useKeycloak(): KeycloakState {
     restoring: computed(() => provided.restoring.value),
     user: computed(() => (credentials.value === undefined ? undefined : idTokenClaims(credentials.value))),
     signOut: () => kc.signOut(),
+    strings: provided.strings,
   };
 }

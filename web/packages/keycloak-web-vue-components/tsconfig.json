@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@p2-inc/keycloak-web": ["../keycloak-web/src/index.ts"],
+      "@p2-inc/keycloak-web-vue": ["../keycloak-web-vue/src/index.ts"],
+      "@p2-inc/keycloak-web-react": ["../keycloak-web-react/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

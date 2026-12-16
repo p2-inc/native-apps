@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keycloak Vue components demo</title>
+    <style>
+      /* The page's own styles only: the components take the web components' default theme (data-kc-theme). */
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      body {
+        margin: 0;
+        background: light-dark(#f6f7f9, #0e1014);
+        color: light-dark(#16181d, #e9ebef);
+      }
+      main {
+        max-width: 460px;
+        margin: 48px auto;
+        padding: 0 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 500;
+        opacity: 0.7;
+      }
+      .card {
+        padding: 24px;
+        border-radius: 12px;
+        background: light-dark(#ffffff, #16191e);
+        border: 1px solid light-dark(#d9dde3, #2c3038);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .muted {
+        opacity: 0.7;
+        font-size: 13px;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/vue.ts"></script>
+  </body>
+</html>

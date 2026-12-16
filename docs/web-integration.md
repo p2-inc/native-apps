@@ -2,7 +2,7 @@
 
 [Index](README.md) · [Protocol](protocol-and-flows.md) · [Vue, Angular, Svelte](web-frameworks.md) · [React Native integration](react-native-integration.md) · [Plan and decisions (spec/22)](../spec/22-web-sdk.md)
 
-`@p2-inc/keycloak-web` signs users in to Keycloak from a single-page app with the app's own screens: no redirect, no iframe. It speaks the same challenge protocol as the iOS, Android, React Native and Flutter SDKs, so the login flow you build in the admin console (passwords, passkeys, one-time codes, push approval, PINs, required actions, step-up) runs unchanged. `@p2-inc/keycloak-web-react` adds hooks and unstyled React components on top.
+`@p2-inc/keycloak-web` signs users in to Keycloak from a single-page app with the app's own screens: no redirect, no iframe. It speaks the same challenge protocol as the iOS, Android, React Native and Flutter SDKs, so the login flow you build in the admin console (passwords, passkeys, one-time codes, push approval, PINs, required actions, step-up) runs unchanged. `@p2-inc/keycloak-web-react` adds hooks and unstyled React components on top, and `@p2-inc/keycloak-web-vue-components` the same components for Vue.
 
 Use it for **first-party** apps only. Redirecting to Keycloak's login page remains the right choice for third-party apps, because only Keycloak's own page shows the user which site they are typing their password into (see [spec/22 D13](../spec/22-web-sdk.md#1-decisions)).
 
@@ -10,7 +10,7 @@ Use it for **first-party** apps only. Redirecting to Keycloak's login page remai
 
 - Keycloak 26.4 or later with the native-auth extensions of this release (the challenge endpoint answers CORS from this release on).
 - A browser with WebCrypto, IndexedDB and `fetch` (every current browser) on `https` or `localhost`.
-- React 18.2 or later for the React package.
+- React 18.2 or later for the React package; Vue 3.3 or later for the Vue packages.
 
 ## Configure the client
 
@@ -34,8 +34,8 @@ For passkeys, add your app's origin to **Authentication → Policies → Webauth
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-react
 # or, for web components with a styled default:
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-elements
-# Vue: reactive auth state, with the web components for the UI:
-npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-vue @p2-inc/keycloak-elements
+# Vue: reactive auth state and unstyled Vue components:
+npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-vue @p2-inc/keycloak-web-vue-components
 ```
 
 For shadcn/ui apps, see [With shadcn/ui](#with-shadcnui).
@@ -284,7 +284,29 @@ A login that Keycloak ends with an error (`access_denied` for a user outside the
 
 ### Vue
 
-`@p2-inc/keycloak-web-vue` gives Vue 3 apps the signed-in state that `useKeycloak()` gives React: `app.use(createKeycloak(kc))` restores the session once, and `useKeycloak()` in any component returns `kc`, `signOut()` and read-only refs `isAuthenticated`, `restoring`, `user` and `credentials`. It has no UI components: render the screens with the web components above (set Vue's `compilerOptions.isCustomElement = (tag) => tag.startsWith('kc-')`) or your own on `LoginController`. See its [README](../web/packages/keycloak-web-vue/README.md).
+`@p2-inc/keycloak-web-vue` gives Vue 3 apps the signed-in state that `useKeycloak()` gives React: `app.use(createKeycloak(kc))` restores the session once, and `useKeycloak()` in any component returns `kc`, `signOut()` and read-only refs `isAuthenticated`, `restoring`, `user` and `credentials`.
+
+`@p2-inc/keycloak-web-vue-components` renders the screens on top of it: `<SignIn>`, `<SignUp>`, `<ResetPassword>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, `<Profile>`, `<Credentials>`, `<Sessions>` and `<OrganizationSwitcher>`, with `useLogin()` and `useFlowsSupported()` for your own. They are the React components in Vue, with the same markup, so the web components' `theme.css` styles them inside a `data-kc-theme` wrapper:
+
+```vue
+<script setup lang="ts">
+import { useKeycloak } from '@p2-inc/keycloak-web-vue';
+import { Profile, SignIn, StepUpBoundary } from '@p2-inc/keycloak-web-vue-components';
+
+const { isAuthenticated, restoring } = useKeycloak();
+</script>
+
+<template>
+  <StepUpBoundary>
+    <div v-if="!restoring" data-kc-theme="auto">
+      <SignIn v-if="!isAuthenticated" title="Sign in to Acme" @result="(r) => console.log(r.kind)" />
+      <Profile v-else />
+    </div>
+  </StepUpBoundary>
+</template>
+```
+
+React's props map to Vue idioms: `onResult` is the `result` event, a challenge component is replaced through `components` or a `#challenge-<type>` slot, the default scoped slot replaces the layout (`render` in React), `#title` replaces the heading, and the account widgets emit `saved`, `changed` and `switched`. See the [README](../web/packages/keycloak-web-vue-components/README.md). The web components work in Vue too ([Vue, Angular, Svelte](web-frameworks.md#vue)); with them, `@p2-inc/keycloak-web-vue` alone gives the auth state.
 
 ## Try it
 
@@ -294,4 +316,4 @@ cd demo && docker compose up --wait
 cd ../../web && pnpm install && pnpm --filter keycloak-web-demo dev
 ```
 
-Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components) or `http://localhost:5173/shadcn.html` (the shadcn registry) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.
+Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components), `http://localhost:5173/shadcn.html` (the shadcn registry) or `http://localhost:5173/vue.html` (the Vue components) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.

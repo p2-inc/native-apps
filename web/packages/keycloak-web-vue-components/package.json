@@ -1,0 +1,51 @@
+{
+  "name": "@p2-inc/keycloak-web-vue-components",
+  "version": "0.6.0-dev",
+  "description": "Unstyled Vue 3 components and composables for signing users in to Keycloak without a redirect, on @p2-inc/keycloak-web and @p2-inc/keycloak-web-vue",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "src", "!**/*.test.ts", "!**/*.test.tsx"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@p2-inc/keycloak-web": "workspace:*",
+    "@p2-inc/keycloak-web-vue": "workspace:*",
+    "vue": ">=3.3.0"
+  },
+  "devDependencies": {
+    "@p2-inc/keycloak-web": "workspace:*",
+    "@p2-inc/keycloak-web-react": "workspace:*",
+    "@p2-inc/keycloak-web-vue": "workspace:*",
+    "@testing-library/dom": "^10.4.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^26.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "vue": "^3.5.0"
+  },
+  "keywords": ["keycloak", "vue", "authentication", "passkeys", "headless", "unstyled", "components"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/p2-inc/native-apps.git",
+    "directory": "web/packages/keycloak-web-vue-components"
+  },
+  "author": "Phase Two, Inc. <support@phasetwo.io> (https://phasetwo.io)",
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  }
+}

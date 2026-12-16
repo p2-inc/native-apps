@@ -371,7 +371,7 @@ jobs:
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    name: Web SDK (typecheck, transcript replay, React, web component and shadcn registry tests, builds)
+    name: Web SDK (typecheck, transcript replay, React, Vue, web component and shadcn registry tests, builds)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -391,7 +391,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Typecheck
         run: pnpm run typecheck
-      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React, Vue, web components and the shadcn registry in jsdom)
+      - name: Tests (core replays keycloak-native-auth/demo/transcripts; React, Vue (with markup parity against React), web components and the shadcn registry in jsdom)
         run: pnpm test
       - name: Build the packages, the shadcn registry and the demo app
         run: pnpm run build

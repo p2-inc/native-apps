@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
-import { LoginController, type KeycloakWeb } from '@p2-inc/keycloak-web';
+import { defaultLoginStrings, LoginController, type KeycloakWeb } from '@p2-inc/keycloak-web';
 import { createKeycloak, provideKeycloak, useKeycloak, type KeycloakState } from '../src';
 import { DEMO, IT_PARAMETERS, replay } from '../../keycloak-web/test/support';
 
@@ -126,5 +126,21 @@ describe('provideKeycloak', () => {
     expect(seen.state!.kc).toBe(kc);
     expect(wrapper.text()).toBe('signed out');
     wrapper.unmount();
+  });
+});
+
+describe('strings', () => {
+  it('gives the default strings with the plugin’s overrides', async () => {
+    const { kc } = replay([BOB], DEMO, { seqs: [] });
+    const { Probe, seen } = probe();
+    const wrapper = mount(Probe, { global: { plugins: [createKeycloak(kc, { strings: { signIn: 'Log in' } })] } });
+    await flushPromises();
+    expect(seen.state!.strings.signIn).toBe('Log in');
+    expect(seen.state!.strings.password).toBe(defaultLoginStrings.password);
+    wrapper.unmount();
+
+    const plain = probe();
+    mount(plain.Probe, { global: { plugins: [createKeycloak(kc, { restore: false })] } }).unmount();
+    expect(plain.seen.state!.strings).toEqual(defaultLoginStrings);
   });
 });
