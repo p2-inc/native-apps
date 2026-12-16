@@ -169,3 +169,54 @@ describe('<OrganizationSwitcher>', () => {
     expect(revoked).toHaveLength(1);
   });
 });
+
+describe('account widget headings', () => {
+  const heading = () => document.querySelector('[data-kc-part="title"]');
+
+  it('shows the default heading, a custom one, and none for title={null} (as the Vue components do)', async () => {
+    const { kc } = replay(['AccountIT.adaReadsHerProfileAndSavesIt'], DEMO);
+    await signIn(kc);
+    const { rerender } = render(
+      <KeycloakProvider kc={kc}>
+        <Profile />
+      </KeycloakProvider>
+    );
+    await screen.findByLabelText('Email');
+    expect(heading()?.textContent).toBe(defaultLoginStrings.profileTitle);
+    rerender(
+      <KeycloakProvider kc={kc}>
+        <Profile title="About you" />
+      </KeycloakProvider>
+    );
+    expect(heading()?.textContent).toBe('About you');
+    rerender(
+      <KeycloakProvider kc={kc}>
+        <Profile title={null} />
+      </KeycloakProvider>
+    );
+    expect(heading()).toBeNull();
+  });
+
+  it('hides the Credentials and Sessions headings for title={null}', async () => {
+    const credentials = replay(['AccountIT.adaRenamesAndRemovesHerAuthenticatorApp'], DEMO);
+    await signIn(credentials.kc);
+    render(
+      <KeycloakProvider kc={credentials.kc}>
+        <Credentials title={null} maxAuthAge={Number.POSITIVE_INFINITY} />
+      </KeycloakProvider>
+    );
+    await waitFor(() => expect(document.querySelector('[data-kc-credential-type="otp"]')).not.toBeNull());
+    expect(heading()).toBeNull();
+    cleanup();
+
+    const sessions = replay(['AccountIT.adaSeesHerDevicesAndSignsOutTheOtherSession'], DEMO, { range: [11, 20] });
+    await signIn(sessions.kc);
+    render(
+      <KeycloakProvider kc={sessions.kc}>
+        <Sessions title={null} />
+      </KeycloakProvider>
+    );
+    await waitFor(() => expect(document.querySelector('[data-kc-widget="sessions"] li')).not.toBeNull());
+    expect(heading()).toBeNull();
+  });
+});

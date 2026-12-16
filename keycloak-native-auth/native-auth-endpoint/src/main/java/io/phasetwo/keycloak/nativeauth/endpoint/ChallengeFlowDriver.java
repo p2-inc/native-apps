@@ -18,6 +18,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.regex.Pattern;
 import org.jboss.logging.Logger;
 import org.keycloak.OAuth2Constants;
@@ -52,6 +53,7 @@ import org.keycloak.services.Urls;
 import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.services.managers.AuthenticationSessionManager;
 import org.keycloak.services.managers.ClientSessionCode;
+import org.keycloak.services.messages.Messages;
 import org.keycloak.services.resources.LoginActionsService;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
@@ -146,6 +148,12 @@ final class ChallengeFlowDriver {
           Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "response_type must be 'code'");
     }
     checkPkce(client, form.getFirst(Protocol.CODE_CHALLENGE), form.getFirst(Protocol.CODE_CHALLENGE_METHOD));
+    String claims = form.getFirst(Protocol.CLAIMS);
+    if (claims != null && claims.length() > Protocol.CLAIMS_MAX_LENGTH) {
+      throw new NativeAuthException(
+          Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "claims is longer than " + Protocol.CLAIMS_MAX_LENGTH + " characters");
+    }
+    essentialLevelOfAuthentication(client, claims);
   }
 
   /** Root authentication session + tab with the §2.1 parameters as client notes (no cookies). */
@@ -175,6 +183,8 @@ final class ChallengeFlowDriver {
     copyNote(form, Protocol.MAX_AGE, authSession, OIDCLoginProtocol.MAX_AGE_PARAM);
     copyNote(form, Protocol.UI_LOCALES, authSession, LocaleSelectorProvider.CLIENT_REQUEST_LOCALE);
     copyNote(form, Protocol.ACR_VALUES, authSession, OIDCLoginProtocol.ACR_PARAM);
+    // As the authorization endpoint does: the claims parameter is a client note (claims-parameter mappers).
+    copyNote(form, Protocol.CLAIMS, authSession, OIDCLoginProtocol.CLAIMS_PARAM);
     // spec/21: Keycloak's own kc_action handling (nextRequiredAction, requireReauthentication, AcrStore)
     // reads these client notes. Split like AuthorizationEndpoint.performActionOnParameters:
     // `alias:parameter` (e.g. delete_credential:<id>, idp_link:<alias>, webauthn-register:skip_if_exists).
@@ -186,7 +196,7 @@ final class ChallengeFlowDriver {
         authSession.setClientNote(Constants.KC_ACTION_PARAMETER, kcAction.substring(colon + 1));
       }
     }
-    requestedLevelOfAuthentication(authSession, client, form.getFirst(Protocol.ACR_VALUES));
+    requestedLevelOfAuthentication(authSession, client, form.getFirst(Protocol.ACR_VALUES), form.getFirst(Protocol.CLAIMS));
     if (codeChallenge != null) {
       authSession.setClientNote(OIDCLoginProtocol.CODE_CHALLENGE_PARAM, codeChallenge);
       authSession.setClientNote(
@@ -213,13 +223,21 @@ final class ChallengeFlowDriver {
   }
 
   /**
-   * {@code acr_values} → {@code REQUESTED_LEVEL_OF_AUTHENTICATION}, as the authorization endpoint does
-   * for a browser request: the client/realm ACR-to-LoA map, else the numeric value, else the minimum
-   * (an unknown non-numeric value is not an error for a non-essential request). The LoA conditions in
-   * the flow read the note (spec/03 §5).
+   * {@code acr_values} / {@code claims} → {@code REQUESTED_LEVEL_OF_AUTHENTICATION}, as the
+   * authorization endpoint does for a browser request. An essential {@code acr} in {@code claims} wins
+   * and also sets {@code FORCE_LEVEL_OF_AUTHENTICATION}, so Keycloak fails a login that finishes below
+   * it (answered as {@code unmet_authentication_requirements}, spec/03 §3.5). Otherwise: the
+   * client/realm ACR-to-LoA map, else the numeric value, else the minimum (an unknown non-numeric value
+   * is not an error for a non-essential request). The LoA conditions in the flow read the note (spec/03 §5).
    */
-  private void requestedLevelOfAuthentication(AuthenticationSessionModel authSession, ClientModel client, String acrValues) {
-    List<String> values = AcrUtils.getAcrValues(null, acrValues, client);
+  private void requestedLevelOfAuthentication(AuthenticationSessionModel authSession, ClientModel client, String acrValues, String claims) {
+    OptionalInt essential = essentialLevelOfAuthentication(client, claims);
+    if (essential.isPresent()) {
+      authSession.setClientNote(Constants.FORCE_LEVEL_OF_AUTHENTICATION, "true");
+      authSession.setClientNote(Constants.REQUESTED_LEVEL_OF_AUTHENTICATION, String.valueOf(essential.getAsInt()));
+      return;
+    }
+    List<String> values = AcrUtils.getAcrValues(claims, acrValues, client);
     if (values.isEmpty()) {
       return;
     }
@@ -238,6 +256,36 @@ final class ChallengeFlowDriver {
             })
         .min()
         .ifPresent(loa -> authSession.setClientNote(Constants.REQUESTED_LEVEL_OF_AUTHENTICATION, String.valueOf(loa)));
+  }
+
+  /**
+   * The level of the essential {@code acr} values in {@code claims} (the lowest one), as the
+   * authorization endpoint computes it; empty when there is none. A value below the client's minimum
+   * ACR or one that is neither mapped nor numeric is {@code invalid_request}, as in the browser.
+   */
+  private static OptionalInt essentialLevelOfAuthentication(ClientModel client, String claims) {
+    if (claims == null || claims.isBlank()) return OptionalInt.empty();
+    List<String> essential = AcrUtils.getRequiredAcrValues(claims);
+    if (essential.isEmpty()) return OptionalInt.empty();
+    if (!AcrUtils.enforceMinimumAcr(essential, client).equals(essential)) {
+      throw new NativeAuthException(
+          Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "an essential acr value is below the client's minimum");
+    }
+    Map<String, Integer> acrLoaMap = AcrUtils.getAcrLoaMap(client);
+    int lowest = Integer.MAX_VALUE;
+    for (String acr : essential) {
+      Integer loa = acrLoaMap.get(acr);
+      if (loa == null) {
+        try {
+          loa = Integer.parseInt(acr);
+        } catch (NumberFormatException e) {
+          throw new NativeAuthException(
+              Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "essential acr value '" + acr + "' is neither numeric nor mapped to a level");
+        }
+      }
+      lowest = Math.min(lowest, loa);
+    }
+    return OptionalInt.of(lowest);
   }
 
   /** Runs the native flow from its start for a fresh login or a step-up. */
@@ -429,6 +477,10 @@ final class ChallengeFlowDriver {
     }
     String nativeFlow = authSession.getClientNote(CLIENT_NOTE_NATIVE_FLOW);
     AuthenticationFlowModel flowModel = requireFlow(client, nativeFlow == null ? Protocol.NATIVE_FLOW_LOGIN : nativeFlow);
+    if (!belongsToFlow(execution, flowModel.getId())) {
+      log.warnf("challenge_id %s is pending but not part of flow %s; refusing it", challengeId, flowModel.getAlias());
+      throw invalidRequest("challenge_id is unknown", authSession);
+    }
     AuthenticationProcessor processor = processor(authSession, flowModel, event);
     try {
       processor.validateUser(authSession.getAuthenticatedUser());
@@ -619,6 +671,15 @@ final class ChallengeFlowDriver {
     log.debugf(failure, "Native flow failed with %s", error);
     sessions.removeAuthenticationSession(realm, authSession, false);
 
+    if (failure instanceof AuthenticationFlowException afe && acrNotFulfilled(afe)) {
+      // An essential acr the flow did not reach (spec/03 §3.5), as the authorization endpoint answers it.
+      event.detail(Details.AUTHENTICATION_ERROR_DETAIL, afe.getEventDetails()).error(Errors.GENERIC_AUTHENTICATION_ERROR);
+      return Responses.error(
+          Response.Status.FORBIDDEN,
+          Protocol.ERR_UNMET_AUTHENTICATION_REQUIREMENTS,
+          "The authentication did not reach the requested level");
+    }
+
     if (error == null) {
       event.error(Errors.INVALID_USER_CREDENTIALS);
       return Responses.error(
@@ -666,6 +727,11 @@ final class ChallengeFlowDriver {
             Protocol.ERR_ACCESS_DENIED,
             description instanceof String d ? d : "Access denied");
       }
+      case USER_CONFLICT -> {
+        // An answer named a different user than the one already identified (spec/03 §3.5).
+        event.error(Errors.DIFFERENT_USER_AUTHENTICATED);
+        yield Responses.error(Response.Status.FORBIDDEN, Protocol.ERR_ACCESS_DENIED, "Authentication failed");
+      }
       case INTERNAL_ERROR -> {
         event.error(Errors.INVALID_REQUEST);
         yield Responses.error(
@@ -677,6 +743,34 @@ final class ChallengeFlowDriver {
             Response.Status.FORBIDDEN, Protocol.ERR_ACCESS_DENIED, "Authentication failed");
       }
     };
+  }
+
+  /**
+   * Keycloak's "forced level of authentication not reached" failure: {@code AcrNotFulfilledException}
+   * from 26.8.3, a plain {@code AuthenticationFlowException} with the {@code acrNotFulfilled} message
+   * before (both carry that message). Alternatives may wrap it in the exception list.
+   */
+  private static boolean acrNotFulfilled(AuthenticationFlowException afe) {
+    if (Messages.ACR_NOT_FULFILLED.equals(afe.getUserErrorMessage())) return true;
+    List<AuthenticationFlowException> list = afe.getAfeList();
+    return list != null && list.stream().anyMatch(e -> e != null && Messages.ACR_NOT_FULFILLED.equals(e.getUserErrorMessage()));
+  }
+
+  /**
+   * Whether {@code execution} sits in the flow being run (directly or in one of its sub-flows).
+   * Defense in depth next to the pending-challenge check: Keycloak's own {@code
+   * AuthenticatorUtil.checkExecutionBelongsToFlow} exists only from 26.8.2.
+   */
+  private boolean belongsToFlow(AuthenticationExecutionModel execution, String flowId) {
+    String parentFlowId = execution.getParentFlow();
+    for (int depth = 0; parentFlowId != null && depth < 32; depth++) {
+      if (parentFlowId.equals(flowId)) return true;
+      AuthenticationFlowModel parent = realm.getAuthenticationFlowById(parentFlowId);
+      if (parent == null || parent.isTopLevel()) return false;
+      AuthenticationExecutionModel holder = realm.getAuthenticationExecutionByFlowId(parentFlowId);
+      parentFlowId = holder == null ? null : holder.getParentFlow();
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------------------------

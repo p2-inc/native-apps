@@ -1,0 +1,394 @@
+{
+  "test": "KcActionIT.anActionTheUserMustAlsoDoCannotBeSkippedAndClearsTheRequirement",
+  "recorded_at": "2026-12-16T19:02:11.781715Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.3",
+  "base_url": "http://localhost:50272",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "YjPvkO9Q-Q4Kb5KT-qICqC4jHbeogfXnmJaugCqMhBk",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..ysuR-PenVUb-fOVy.tE1No3mhqt28VUZraVo9a55Njo4cU-qsYTQv3uvqX1ytpZ21Iagq0dgXD3W6fOvGsDQ7EZrTwH3bGtrXNypym5ahyBuW3HyFM5Q4oGfilAsiqEh1Ofpx9NV_wAkIpJ1uwJG8gzoLjyfGg4zayguy9CRMRf0kwp5Un-fQUQMe8QwDYgcYNEnIUPB7t5Ec92fc-o4gmg.yT8Cj69IVeQbnz__S9V5wQ",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "2f143c1a-cb00-4ba2-aca6-c8002ede9aaa",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..ysuR-PenVUb-fOVy.tE1No3mhqt28VUZraVo9a55Njo4cU-qsYTQv3uvqX1ytpZ21Iagq0dgXD3W6fOvGsDQ7EZrTwH3bGtrXNypym5ahyBuW3HyFM5Q4oGfilAsiqEh1Ofpx9NV_wAkIpJ1uwJG8gzoLjyfGg4zayguy9CRMRf0kwp5Un-fQUQMe8QwDYgcYNEnIUPB7t5Ec92fc-o4gmg.yT8Cj69IVeQbnz__S9V5wQ",
+          "challenge_type": "username",
+          "challenge_id": "2f143c1a-cb00-4ba2-aca6-c8002ede9aaa",
+          "username": "alice"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..kHtyM0DaqlA3Y9yj.6HlOzZT8KSD2rEBPCHqgpDEyQmw6pfxVf1-1zZV-gguGtnUQiyeEQz0OWKQSjSiI2vMSjfAU_EjYXnj9az2crhupOFvbG5Z2B0er_nal2g--ncva1WPdf2MRCNFmZw4aWxAPOu29RLXJ9twS3dGUl1_cKmH5ZidXZ5h6__JJpd8_iaDCmmuUvHtspFK8EONECBJYCA.gtNKB3PBtRW0h5RmovK72g",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "80b79a52-57d3-4c00-94d5-0b5e0c3aba16",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "alice",
+            "display_name": "Alice Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..kHtyM0DaqlA3Y9yj.6HlOzZT8KSD2rEBPCHqgpDEyQmw6pfxVf1-1zZV-gguGtnUQiyeEQz0OWKQSjSiI2vMSjfAU_EjYXnj9az2crhupOFvbG5Z2B0er_nal2g--ncva1WPdf2MRCNFmZw4aWxAPOu29RLXJ9twS3dGUl1_cKmH5ZidXZ5h6__JJpd8_iaDCmmuUvHtspFK8EONECBJYCA.gtNKB3PBtRW0h5RmovK72g",
+          "challenge_type": "password",
+          "challenge_id": "80b79a52-57d3-4c00-94d5-0b5e0c3aba16",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..JMFfLdZrzyFJ1f4x.PcOd1xQhh4RJ-wjwxuYW2s3q_Zs6SQUe18o9o3XsVC8-FRf0fqCKHy1K8AtY_mtFy-GeEI338S7vOmYB_AP5Jc0S4eRQqfA6X8g5VWpnX3DhsSiW1ESMYTDo0pa3qj0Rm9JKPtva3_XTe3tUjg1gQ6C4udH4O66jzjHt2T2SYmH5y2353MBz6xyQYJJnMwyC7S_IOg.eygigzXkGgKyr9NIjzdA7g",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "totp",
+              "id": "a23e551e-cc00-4738-a025-bdb002f96411",
+              "label": "Authenticator app code",
+              "required": true,
+              "params": {
+                "digits": 6,
+                "period": 30,
+                "algorithm": "HmacSHA1",
+                "credential_labels": [
+                  "Phone"
+                ],
+                "credentials": [
+                  {
+                    "id": "4c4650bb-8a89-4875-9b73-2836ab581586",
+                    "label": "Phone"
+                  }
+                ]
+              }
+            }
+          ],
+          "context": {
+            "username": "alice",
+            "display_name": "Alice Example",
+            "client_name": "Demo iOS App"
+          }
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..JMFfLdZrzyFJ1f4x.PcOd1xQhh4RJ-wjwxuYW2s3q_Zs6SQUe18o9o3XsVC8-FRf0fqCKHy1K8AtY_mtFy-GeEI338S7vOmYB_AP5Jc0S4eRQqfA6X8g5VWpnX3DhsSiW1ESMYTDo0pa3qj0Rm9JKPtva3_XTe3tUjg1gQ6C4udH4O66jzjHt2T2SYmH5y2353MBz6xyQYJJnMwyC7S_IOg.eygigzXkGgKyr9NIjzdA7g",
+          "challenge_type": "totp",
+          "challenge_id": "a23e551e-cc00-4738-a025-bdb002f96411",
+          "totp": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "8c027b56-7979-a9e2-eb59-7b6b4c8d2abe.52ARNLy7AhstzP9Sy1El3VJS.fd580eec-c01c-41fd-b7d8-4e9da6e8cbca",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..F_KPDfZ9U_CseDBA.KTwY_0rEoFXMmKob0fWrtF8W5Vo9xzjyNS9JMpnLHHrOeEhyqSezUuaMi0aMzEmOd4qREfbh_aSYp4R7jXKeLJ0rwGTjho-3Zz8tFWv_eL5rrSu7z6UXKF9FgN1VNCqgfvUARXuYsR-riIt1d72ojXO-TYLu2eoIEgdmwUBigecE4G_q-l8JGXRj0dXSRA.LIKcgCOVbZk-Sqdf7acYug"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1",
+          "Accept": "*/*"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-native",
+          "code": "8c027b56-7979-a9e2-eb59-7b6b4c8d2abe.52ARNLy7AhstzP9Sy1El3VJS.fd580eec-c01c-41fd-b7d8-4e9da6e8cbca",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIwNERuQ2pycXM4Sm52QTN5bmZLMTJNSzM1STVUS0JnSzJsSTM1OHVEOTRBIn0.eyJleHAiOjE3OTc0NDgwMzEsImlhdCI6MTc5NzQ0NzczMSwiYXV0aF90aW1lIjoxNzk3NDQ3NzMxLCJqdGkiOiJvbnJ0YWM6MjNlOWNjMTQtOGU0Zi0xNDFhLTg3NmMtYTBmMzllMGI4NTc4IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1MDI3Mi9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJkZW1vLW5hdGl2ZSIsInNpZCI6IjUyQVJOTHk3QWhzdHpQOVN5MUVsM1ZKUyIsImFjciI6IjEiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsib2ZmbGluZV9hY2Nlc3MiLCJ1bWFfYXV0aG9yaXphdGlvbiIsImRlZmF1bHQtcm9sZXMtZGVtbyJdfSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IkFsaWNlIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJhbGljZSIsImdpdmVuX25hbWUiOiJBbGljZSIsImZhbWlseV9uYW1lIjoiRXhhbXBsZSIsImVtYWlsIjoiYWxpY2VAZXhhbXBsZS5jb20ifQ.aS42wA9X4Xcsh7Nss5AKdURsEGkmCsr7MllAr5eVfvHNe6wqM_-08wVV8uWisuhhKOugUTHbrzfXVEhl35IRaYwQ5H39SiF8S73pfxonETqY-RuNIognuLsbbZWEeeb44wIbyKcu4rYDGqT9Pr1-KLsSnLJ69dwVUvvVoC2YYa_X3YYacPDSBGaCUnfku6o8tRF2o3CYhx5VkBfl5BLHlErlyu5omcucxkpPvtSKkKy8R-uYIz0xc0YW5uy9dXw9Ru70xn2yZw4qQmmPHzUCEcdwhBHbiVE6F3HQZpSgFVqTVWo4201tx6ZXA-kVsPCfQzKqiDt7vXKg53YEF1DR7g",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI3MjIwYWFlMS02MmRjLTQyZmItODYwYy1kZGNkZTIzOWFiM2UifQ.eyJleHAiOjE3OTc0NDk1MzEsImlhdCI6MTc5NzQ0NzczMSwianRpIjoiZDgzYTE1MDItNDQ2ZC04YjRhLWJkNDItMTliY2JmYzFlNDAwIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1MDI3Mi9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTAyNzIvcmVhbG1zL2RlbW8iLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby1uYXRpdmUiLCJzaWQiOiI1MkFSTkx5N0Foc3R6UDlTeTFFbDNWSlMiLCJzY29wZSI6Im9wZW5pZCB3ZWItb3JpZ2lucyBwcm9maWxlIGFjciBlbWFpbCByb2xlcyBiYXNpYyIsImF1ZF94IjoiYWNjb3VudCIsInByb3YiOiJkZWZhdWx0In0.1lAEr39CvUqKZdIyEE_PTfBN9kWdnmHXnpenxQFKgh3svif8G9xZnc8aIRUdHMWnMeW_IQrmeScVzoilJ9OgAw",
+          "token_type": "Bearer",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIwNERuQ2pycXM4Sm52QTN5bmZLMTJNSzM1STVUS0JnSzJsSTM1OHVEOTRBIn0.eyJleHAiOjE3OTc0NDgwMzEsImlhdCI6MTc5NzQ0NzczMSwiYXV0aF90aW1lIjoxNzk3NDQ3NzMxLCJqdGkiOiJlODIyNjc4ZS0zNTEzLWQ4ODMtZmFhYy1lZjYwN2NlMmE3ZDYiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjUwMjcyL3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby1uYXRpdmUiLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJJRCIsImF6cCI6ImRlbW8tbmF0aXZlIiwic2lkIjoiNTJBUk5MeTdBaHN0elA5U3kxRWwzVkpTIiwiYXRfaGFzaCI6Im8wZm1PRUhBckpNelNtSjlVak9oQlEiLCJhY3IiOiIxIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJBbGljZSBFeGFtcGxlIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiYWxpY2UiLCJnaXZlbl9uYW1lIjoiQWxpY2UiLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6ImFsaWNlQGV4YW1wbGUuY29tIn0.mwxqUSCkcGkWB6chxcVjdKHX71rGKscYflBYAJ-vm5EKey__LJN0HYXJrzsl1Zzb0hC9lLVoNz_08ZPsYSdl4fMGiDH5gAdLeE5m9LI9BrsuFVHTQtA1TJzdrphH_uixF8RqiF1CVkXi3x8zW-NwTkHr8T0EJK425nS5XzvqrlP2ZpEHAM8XUIJUcwTWOLP8e9U2_XGMmSyfCzP336-PZfks6qIEVw8PlIRAdkG-V8wvX_Uiuw0D_3dyopu2P-ARWeoUlfRgwANpUzvXPFHtTum75-dQmCoThj-_KV7NPKX5kIiDGYded_NFaG8HIBhbIVz05cgdU0zZEDPtDC1NEQ",
+          "not-before-policy": 0,
+          "session_state": "52ARNLy7AhstzP9Sy1El3VJS",
+          "scope": "openid profile email"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "dFf6BU9p13MLTvNI4yxoml8leLCTvifjnpRumAAlCvw",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..F_KPDfZ9U_CseDBA.KTwY_0rEoFXMmKob0fWrtF8W5Vo9xzjyNS9JMpnLHHrOeEhyqSezUuaMi0aMzEmOd4qREfbh_aSYp4R7jXKeLJ0rwGTjho-3Zz8tFWv_eL5rrSu7z6UXKF9FgN1VNCqgfvUARXuYsR-riIt1d72ojXO-TYLu2eoIEgdmwUBigecE4G_q-l8JGXRj0dXSRA.LIKcgCOVbZk-Sqdf7acYug",
+          "kc_action": "UPDATE_PASSWORD"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..Z04cJK5Q10cwn_qA.L2dzf6o2l6SkMJwp2QFLlqFZc0EXNclUCTg7uz1sej4n00lc7yqbMXFSsjdelnYuUxXHt0h1peuns5BnuM4q5jBq1zpTbZIfDTWrNDP9UotXWAQ7axf7ZBGxevZUnIafcdHwGKB71hl7qcLki9q5bWz-lpVcKIMBKtoyyKYcExvSec9fk0CY7ab1xZPQ5b6upf3tKQ.mP-X7bf1pI3TZddgeJZ7zw",
+          "protocol_version": "1",
+          "expires_in": 300,
+          "challenges": [
+            {
+              "type": "update_password",
+              "id": "native-update-password",
+              "label": "Choose a new password",
+              "required": true,
+              "params": {
+                "username": "alice",
+                "policy": { },
+                "logout_other_sessions": true
+              }
+            }
+          ],
+          "context": {
+            "username": "alice",
+            "display_name": "Alice Example",
+            "client_name": "Demo iOS App",
+            "step_up": true
+          }
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..Z04cJK5Q10cwn_qA.L2dzf6o2l6SkMJwp2QFLlqFZc0EXNclUCTg7uz1sej4n00lc7yqbMXFSsjdelnYuUxXHt0h1peuns5BnuM4q5jBq1zpTbZIfDTWrNDP9UotXWAQ7axf7ZBGxevZUnIafcdHwGKB71hl7qcLki9q5bWz-lpVcKIMBKtoyyKYcExvSec9fk0CY7ab1xZPQ5b6upf3tKQ.mP-X7bf1pI3TZddgeJZ7zw",
+          "challenge_type": "update_password",
+          "challenge_id": "native-update-password",
+          "action": "skip"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_request",
+          "error_description": "action=skip is only valid on a descriptor with skippable: true",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..3tiCBE5wmlGMvzqE.jOr7jj_DLcJ_sUcbjer-4-G0U2CQnwoJNb00TzLdrIPl6udiUTm_QeaMDg-tNB3Wiibrr2Jc1xCF_UH9PI_IvuCfBRImm-MF4ggYvdErgr5a1KxPhV0_d4vtmQi_LtNcx2quq9NPJmKz--rlhDpSBOGvplRkQQ5K2RyddNS3kEhQmWdQz-8Blq_IWUWZjvXTI3U8RA.6SolFy8MaA5Xdb25qgAdVw",
+          "protocol_version": "1"
+        }
+      }
+    },
+    {
+      "seq": 8,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..Z04cJK5Q10cwn_qA.L2dzf6o2l6SkMJwp2QFLlqFZc0EXNclUCTg7uz1sej4n00lc7yqbMXFSsjdelnYuUxXHt0h1peuns5BnuM4q5jBq1zpTbZIfDTWrNDP9UotXWAQ7axf7ZBGxevZUnIafcdHwGKB71hl7qcLki9q5bWz-lpVcKIMBKtoyyKYcExvSec9fk0CY7ab1xZPQ5b6upf3tKQ.mP-X7bf1pI3TZddgeJZ7zw",
+          "challenge_type": "update_password",
+          "challenge_id": "native-update-password",
+          "password": "***",
+          "password_confirm": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "authorization_code": "d49c7f91-9019-27d3-906d-b2c41390aab4.52ARNLy7AhstzP9Sy1El3VJS.fd580eec-c01c-41fd-b7d8-4e9da6e8cbca",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..s2vn1pJrsXa0l2c3.54Mm__UlAZ66LYNZLC_L6lM9_JGers7Ekx5MnHwjMKR-tnQS8I3vu0lq0_-FO2ZhwIkKOJGhxX3rQsaZUsozAG0ejiGxbXCEw93XzoFJZO6PqQ7qqud00vQkjRAY3u3RSKX4fS_losh_PCP8kBUAS6VsRXxk1r1uwuHomUqEbc3p4IutxWBpXFjvjyjzNA.4aWtwit-jWuroiNFKx_6fA",
+          "kc_action_status": "success"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/protocol/openid-connect/token",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1",
+          "Accept": "*/*"
+        },
+        "form": {
+          "grant_type": "authorization_code",
+          "client_id": "demo-native",
+          "code": "d49c7f91-9019-27d3-906d-b2c41390aab4.52ARNLy7AhstzP9Sy1El3VJS.fd580eec-c01c-41fd-b7d8-4e9da6e8cbca",
+          "code_verifier": "***"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Pragma": "no-cache",
+          "Content-Type": "application/json"
+        },
+        "json": {
+          "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIwNERuQ2pycXM4Sm52QTN5bmZLMTJNSzM1STVUS0JnSzJsSTM1OHVEOTRBIn0.eyJleHAiOjE3OTc0NDgwMzEsImlhdCI6MTc5NzQ0NzczMSwiYXV0aF90aW1lIjoxNzk3NDQ3NzMxLCJqdGkiOiJvbnJ0YWM6YTg1YWNhYTMtZWQ5My04ODFlLWNjODQtZjkwMDI5Y2U4NTE2IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1MDI3Mi9yZWFsbXMvZGVtbyIsImF1ZCI6ImFjY291bnQiLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJkZW1vLW5hdGl2ZSIsInNpZCI6IjUyQVJOTHk3QWhzdHpQOVN5MUVsM1ZKUyIsImFjciI6IjAiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsib2ZmbGluZV9hY2Nlc3MiLCJ1bWFfYXV0aG9yaXphdGlvbiIsImRlZmF1bHQtcm9sZXMtZGVtbyJdfSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IkFsaWNlIEV4YW1wbGUiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJhbGljZSIsImdpdmVuX25hbWUiOiJBbGljZSIsImZhbWlseV9uYW1lIjoiRXhhbXBsZSIsImVtYWlsIjoiYWxpY2VAZXhhbXBsZS5jb20ifQ.D3cCbWhA9WVurOAIhXocoMwOD82XCCq7HHnreqA7oSV01xZwR215wGEAqJ025pejdjYoW9rtqHJKE6snhraYASCCS2ni15LqzezcJOAslpk7-xR2Lxnq4OhPDlJ8-D61h0dbRfx75AM1tznBMW3X74CCpkctvePwPMWBRhicHe9JJVQCEvVUHODEihMFC6c76gxFHKWoiuHguBo7zLk5X5BJYq5iyr9lDYvKU_3KN0SJQ1rcqdDQRLkZWu0pl_HHkHop4rc4vx8NFZWHgcZmSDrpm2LBFzLcD3cdG5eRsR8D5ybvMDQwjJdyQGGcwkGiXn36GXUNxdg4jXIQ-QqhgQ",
+          "expires_in": 300,
+          "refresh_expires_in": 1800,
+          "refresh_token": "eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI3MjIwYWFlMS02MmRjLTQyZmItODYwYy1kZGNkZTIzOWFiM2UifQ.eyJleHAiOjE3OTc0NDk1MzEsImlhdCI6MTc5NzQ0NzczMSwianRpIjoiZTNjNWI4OTEtNTNhNi1hYWJiLTg1NzUtMzZkNzM1M2IwMTc1IiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo1MDI3Mi9yZWFsbXMvZGVtbyIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTAyNzIvcmVhbG1zL2RlbW8iLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoiZGVtby1uYXRpdmUiLCJzaWQiOiI1MkFSTkx5N0Foc3R6UDlTeTFFbDNWSlMiLCJzY29wZSI6Im9wZW5pZCB3ZWItb3JpZ2lucyBwcm9maWxlIGFjciBlbWFpbCByb2xlcyBiYXNpYyIsImF1ZF94IjoiYWNjb3VudCIsInByb3YiOiJkZWZhdWx0In0.TlJfSaUtbehlwuMhwftzOtsNz9CXJfzPcttr-IGPNt5QlPyU4LWf11lVNj87wDWQEGiXWgbmewTlRDCSWtIwOg",
+          "token_type": "Bearer",
+          "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIwNERuQ2pycXM4Sm52QTN5bmZLMTJNSzM1STVUS0JnSzJsSTM1OHVEOTRBIn0.eyJleHAiOjE3OTc0NDgwMzEsImlhdCI6MTc5NzQ0NzczMSwiYXV0aF90aW1lIjoxNzk3NDQ3NzMxLCJqdGkiOiI3NjU0ZDg5Zi05YzYxLTJjNDAtMDVlMi0wYWFiN2FlZDVjNzciLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjUwMjcyL3JlYWxtcy9kZW1vIiwiYXVkIjoiZGVtby1uYXRpdmUiLCJzdWIiOiIyZmZjODM0Yi00ZDBiLTRmM2EtYjZlYy0xMDcxYzFhY2U3MzUiLCJ0eXAiOiJJRCIsImF6cCI6ImRlbW8tbmF0aXZlIiwic2lkIjoiNTJBUk5MeTdBaHN0elA5U3kxRWwzVkpTIiwiYXRfaGFzaCI6Im91UDNKNzc2Y3lvbUZ6LThEY1lFNFEiLCJhY3IiOiIwIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJBbGljZSBFeGFtcGxlIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiYWxpY2UiLCJnaXZlbl9uYW1lIjoiQWxpY2UiLCJmYW1pbHlfbmFtZSI6IkV4YW1wbGUiLCJlbWFpbCI6ImFsaWNlQGV4YW1wbGUuY29tIn0.fJNBpF1M-ag9y_XiiOO_Wsv31zsTHNw36mKUtl8NxMoxoZI_3SCsPY3vD5oD-juhupH4KPFb0OG4YaxNR1vG4eQTvh5JWE2Bb76o_7WvqujHaiO_kQlGI-wAcDGX5DEu1dK5340WCRd5lwBv2TB0KoT5Es7abkmumwZ1ttoC7Kg6rFSfOx2hrJkUiaSa3yoGQ3PM4mWemQZ_D0K0X-iX40pi8saUW1s9Q_RfrUeMaL1Vw7HsK-YQAh9ONibYA6oZG1HdX9wnKqG3Tta0x1MU6Y6dbA5Nehr9sPfapYr9RoyUBK0Sa-2Nkge6ENprm-h2QdlcotB8z6gFTknua_6Afg",
+          "not-before-policy": 0,
+          "session_state": "52ARNLy7AhstzP9Sy1El3VJS",
+          "scope": "openid profile email"
+        }
+      }
+    }
+  ]
+}

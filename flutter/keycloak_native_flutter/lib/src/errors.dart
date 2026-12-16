@@ -70,6 +70,9 @@ abstract final class NativeAuthErrorCode {
   static const invalidDPoPProof = 'invalid_dpop_proof';
   static const invalidClient = 'invalid_client';
   static const accessDenied = 'access_denied';
+
+  /// The login ended below the level of an essential `acr` the request asked for.
+  static const unmetAuthenticationRequirements = 'unmet_authentication_requirements';
   static const slowDown = 'slow_down';
   static const serverError = 'server_error';
   static const redirectToWeb = 'redirect_to_web';

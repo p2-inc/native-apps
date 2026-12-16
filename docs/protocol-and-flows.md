@@ -35,6 +35,7 @@ An initial form requires `client_id` and `response_type=code`. The client must e
 | `scope` | Optional space-separated string; SDK defaults to `openid` |
 | `login_hint`, `ui_locales` | Optional strings for username hint and request locale |
 | `acr_values` | Optional space-separated ACR values, mapped through Keycloak's client/realm ACR-to-LoA configuration or numeric values |
+| `claims` | Optional OIDC `claims` JSON. An essential `id_token.acr` (`{"id_token":{"acr":{"essential":true,"values":["2"]}}}`) forces that level: a login that cannot reach it ends with `403 unmet_authentication_requirements` instead of a lower `acr`. |
 | `max_age`, `prompt` | Optional seconds/string; used to force reauthentication when stepping up; they do not provide a browser cookie session on a fresh native login |
 | `nonce` | Optional string copied to OIDC client notes; SDK does not generate or verify one automatically |
 | `device_name`, `device_id` | Optional application-supplied label/stable UUID; informational client notes, not device attestation |
@@ -93,7 +94,8 @@ The returned post-login `auth_session` points to the user session, not the old a
 | 400 `invalid_session` | Invalid JWE, missing server session, expiry, cancellation, client/key mismatch or ended post-login session. Start a new login. An omitted session routes to a new initial request and may instead fail its required-field checks. |
 | 400 `invalid_dpop_proof` | Supplied proof rejected before flow processing; correct proof/URL/clock/key. |
 | 401 `invalid_client` | Correct client configuration. |
-| 403 `access_denied` | Terminal flow failure, disabled/locked account, missing required credential, declined action or impossible fallback. |
+| 403 `access_denied` | Terminal flow failure, disabled/locked account, missing required credential, declined action, an answer naming a different user than the one identified, or impossible fallback. |
+| 403 `unmet_authentication_requirements` | The request forced a level with an essential `acr` (`claims`) and the flow finished below it, e.g. the user has no credential for the higher level. |
 | 500 `server_error` | Invalid flow or unexpected server error; SDK treats it as terminal. |
 | 403 `redirect_to_web` | Separate terminal native outcome described below. |
 

@@ -1,0 +1,53 @@
+{
+  "test": "StepUpIT.anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest",
+  "recorded_at": "2026-12-16T19:00:56.751738Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.3",
+  "base_url": "http://localhost:50272",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-stepup",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "Lowszf1clTkXDqs__OQO_ClK2zFebhifXeUpE_Je1WI",
+          "code_challenge_method": "S256",
+          "claims": "{\"id_token\":{\"acr\":{\"essential\":true,\"values\":[\"gold\"]}}}"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "invalid_request",
+          "error_description": "essential acr value 'gold' is neither numeric nor mapped to a level",
+          "protocol_version": "1"
+        }
+      }
+    }
+  ]
+}

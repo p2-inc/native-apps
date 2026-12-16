@@ -1,0 +1,148 @@
+{
+  "test": "StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements",
+  "recorded_at": "2026-12-16T19:00:58.541479Z",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8.3",
+  "base_url": "http://localhost:50272",
+  "masked_form_fields": [
+    "client_secret",
+    "code_verifier",
+    "otp",
+    "password",
+    "password_confirm",
+    "pin",
+    "pin_confirm",
+    "recovery_code",
+    "refresh_token",
+    "token",
+    "totp"
+  ],
+  "exchanges": [
+    {
+      "seq": 1,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "client_id": "demo-native-stepup",
+          "response_type": "code",
+          "scope": "openid profile",
+          "code_challenge": "XJcuuUNcTWpcPOoDY2CY7u7uKqRS1xOkM2zAUVIS9Lw",
+          "code_challenge_method": "S256",
+          "device_name": "NativeAuthIT",
+          "claims": "{\"id_token\":{\"acr\":{\"essential\":true,\"values\":[\"2\"]}}}"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..DX_ECPlLwODGHa2m.OpUxCQI9CWS-L6Pf5sqZZVQAgbgtwfwn0MGOT-pu-TBkNjBz4epyGIwJn528Zrk9r-BrG4WyiDBGt4xXuAuzt-6oQ9XxDL1cQ6hRc9MaBKRV00Hk8QQhEpNqbNwcKsAx9toGDlS0MZ8qzxa-j5kxHqWl4OAhN9GOX1VTmVPKEe964-JoPgqDQbft8HS0-z6_h2ZwqLy-yuvN79U.epJkEmjKT58KcD_YeR93tQ",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "username",
+              "id": "f141fad3-fd7a-420f-bcf2-67f02306b2fd",
+              "label": "Username",
+              "required": true,
+              "params": {
+                "allow_email": true
+              }
+            }
+          ],
+          "context": {
+            "client_name": "Demo iOS App (step-up flow)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..DX_ECPlLwODGHa2m.OpUxCQI9CWS-L6Pf5sqZZVQAgbgtwfwn0MGOT-pu-TBkNjBz4epyGIwJn528Zrk9r-BrG4WyiDBGt4xXuAuzt-6oQ9XxDL1cQ6hRc9MaBKRV00Hk8QQhEpNqbNwcKsAx9toGDlS0MZ8qzxa-j5kxHqWl4OAhN9GOX1VTmVPKEe964-JoPgqDQbft8HS0-z6_h2ZwqLy-yuvN79U.epJkEmjKT58KcD_YeR93tQ",
+          "challenge_type": "username",
+          "challenge_id": "f141fad3-fd7a-420f-bcf2-67f02306b2fd",
+          "username": "bob"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "insufficient_authorization",
+          "error_description": "Authentication required",
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..ScBhgJ_yfnbBU09o.mEJ6AupvlZ_7kEbLW5lVK6km2nxZowdHYfIioF1--PYhSd5HaKZR3h_KVsLuAGzJmAfRQbkQ2_2A2NqO2t8YCXQ3-SBS-U95sW1NRX6wsd3YsYs5XmmDUIjW5phzjQZjFfTT3cwgyffZFHm9wYH3SbM_Bu_hFba1890e-yp6ncjkbpg9q3M5KGA4Z_kaFE_8eCWz6Zt1m9jcvBA.1pY-sDQAKcwJHEWc_OA0pA",
+          "protocol_version": "1",
+          "expires_in": 1800,
+          "challenges": [
+            {
+              "type": "password",
+              "id": "62fae5b6-a34b-40fa-9334-0c027e2a8c0a",
+              "label": "Password",
+              "required": true,
+              "params": {
+                "username_known": true
+              }
+            }
+          ],
+          "context": {
+            "username": "bob",
+            "display_name": "Bob Passwordonly",
+            "client_name": "Demo iOS App (step-up flow)"
+          }
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "request": {
+        "method": "POST",
+        "path": "/realms/demo/native-auth/challenge",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json"
+        },
+        "form": {
+          "auth_session": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiNDg0ZDgzYTQtODJmYy00YWIxLTlkNmEtZDQzNWVmNjhkYTEzIn0..ScBhgJ_yfnbBU09o.mEJ6AupvlZ_7kEbLW5lVK6km2nxZowdHYfIioF1--PYhSd5HaKZR3h_KVsLuAGzJmAfRQbkQ2_2A2NqO2t8YCXQ3-SBS-U95sW1NRX6wsd3YsYs5XmmDUIjW5phzjQZjFfTT3cwgyffZFHm9wYH3SbM_Bu_hFba1890e-yp6ncjkbpg9q3M5KGA4Z_kaFE_8eCWz6Zt1m9jcvBA.1pY-sDQAKcwJHEWc_OA0pA",
+          "challenge_type": "password",
+          "challenge_id": "62fae5b6-a34b-40fa-9334-0c027e2a8c0a",
+          "password": "***"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "Pragma": "no-cache"
+        },
+        "json": {
+          "error": "unmet_authentication_requirements",
+          "error_description": "The authentication did not reach the requested level",
+          "protocol_version": "1"
+        }
+      }
+    }
+  ]
+}

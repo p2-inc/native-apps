@@ -79,6 +79,11 @@ function useAccountResource<T>(load: () => Promise<T>): {
   return { data: state.data, error: state.error, loading: state.loading, reload };
 }
 
+/** The widget heading: the default when `title` is not given, none when it is `null`. */
+function titleOr(title: ReactNode | undefined, fallback: ReactNode): ReactNode {
+  return title === undefined ? fallback : title;
+}
+
 function WidgetFrame(props: {
   widget: string;
   title: ReactNode;
@@ -163,7 +168,7 @@ export function Profile(props: ProfileProps) {
   const formError = message(errors['']);
 
   return (
-    <WidgetFrame widget="profile" title={props.title ?? strings.profileTitle} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetFrame widget="profile" title={titleOr(props.title, strings.profileTitle)} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {profile !== undefined && (
         <form data-kc-part="form" onSubmit={(e) => void save(e)} noValidate>
           {profile.metadata.map((m) => (
@@ -393,7 +398,7 @@ export function Credentials(props: CredentialsProps) {
   }
 
   return (
-    <WidgetFrame widget="credentials" title={props.title ?? strings.credentialsTitle} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetFrame widget="credentials" title={titleOr(props.title, strings.credentialsTitle)} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {taskError !== undefined && (
         <p data-kc-part="error" role="alert">
           {describeError(strings, taskError)}
@@ -556,7 +561,7 @@ export function Sessions(props: SessionsProps) {
   const others = sessions.some((s) => !s.session.current);
 
   return (
-    <WidgetFrame widget="sessions" title={props.title ?? strings.sessionsTitle} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetFrame widget="sessions" title={titleOr(props.title, strings.sessionsTitle)} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {taskError !== undefined && (
         <p data-kc-part="error" role="alert">
           {describeError(strings, taskError)}

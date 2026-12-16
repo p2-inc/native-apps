@@ -79,6 +79,20 @@ public class NativeUsernameAuthenticator extends NativeAuthenticatorBase {
       return;
     }
 
+    // A user is already identified (an earlier step, a step-up, or a replayed username answer): the
+    // login cannot switch to someone else. Keycloak refuses the swap too (USER_CONFLICT, and from
+    // 26.8.3 an IllegalStateException); failing here keeps the answer and the event explicit.
+    UserModel identified = context.getUser();
+    if (identified != null) {
+      if (user == null || !identified.getId().equals(user.getId())) {
+        context.getEvent().detail(Details.EXISTING_USER, identified.getUsername());
+        context.failure(AuthenticationFlowError.USER_CONFLICT);
+        return;
+      }
+      context.success();
+      return;
+    }
+
     if (user == null) {
       // Same cost as a real password check so timing does not leak existence (as UsernameForm does).
       AuthenticatorUtils.dummyHash(context);

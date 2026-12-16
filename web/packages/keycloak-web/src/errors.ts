@@ -9,6 +9,8 @@ export const NativeAuthErrorCode = {
   invalidDPoPProof: 'invalid_dpop_proof',
   invalidClient: 'invalid_client',
   accessDenied: 'access_denied',
+  /** The login ended below the level of an essential `acr` the request asked for. */
+  unmetAuthenticationRequirements: 'unmet_authentication_requirements',
   slowDown: 'slow_down',
   clientAttestationRequired: 'client_attestation_required',
   serverError: 'server_error',

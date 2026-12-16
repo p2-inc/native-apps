@@ -248,4 +248,30 @@ class KcActionIT {
     assertTrue(m.find(), "no form in page:\n" + html);
     return m.group(1).replace("&amp;", "&");
   }
+
+  @Test
+  void anActionTheUserMustAlsoDoCannotBeSkippedAndClearsTheRequirement() {
+    String postLogin = signIn().postLogin();
+    // An administrator asks alice to change her password after she signed in; the app then asks for it too.
+    Admin.updateUser("alice", "{\"requiredActions\":[\"UPDATE_PASSWORD\"]}");
+    try {
+      Pkce pkce = Pkce.s256();
+      Response r = stepUp(CLIENT, pkce, postLogin, "kc_action", "UPDATE_PASSWORD");
+      assertChallenge(r, "update_password");
+      assertNull(descriptor(r, "update_password").get("skippable"), "the user must do it anyway, so no skip: " + r.asString());
+
+      Response skipped = answer(r, "update_password", "action", "skip");
+      assertEquals(400, skipped.statusCode(), skipped.asString());
+      assertEquals("invalid_request", skipped.jsonPath().getString("error"));
+
+      r = answer(r, "update_password", "password", NEW_PASSWORD, "password_confirm", NEW_PASSWORD);
+      assertEquals(200, r.statusCode(), r.asString());
+      assertEquals("success", r.jsonPath().getString("kc_action_status"));
+      assertEquals(200, exchange(CLIENT, r.jsonPath().getString("authorization_code"), pkce, null).statusCode());
+      assertEquals(List.of(), Admin.user("alice").getList("requiredActions"), "doing it once clears the stored requirement");
+    } finally {
+      Admin.updateUser("alice", "{\"requiredActions\":[]}");
+      Admin.resetPassword("alice", "alice-password");
+    }
+  }
 }

@@ -635,4 +635,35 @@ class NativeAuthIT {
     assertChallenge(r, "password");
     assertEquals(true, r.jsonPath().getBoolean("challenges[0].required"));
   }
+
+  @Test
+  void aDifferentUsernameAfterIdentificationIsRefusedAndTheLoginStaysWithTheFirstUser() {
+    Pkce pkce = Pkce.s256();
+    Response first = start(CLIENT, pkce);
+    assertChallenge(first, "username");
+    String usernameChallenge = challengeId(first, "username");
+    Response r = answer(first, "username", "username", "alice");
+    assertOffers(r, "password");
+
+    // Replaying the username step with someone else: that challenge is no longer pending.
+    Response swap =
+        challenge(
+            params(
+                "auth_session", r.jsonPath().getString("auth_session"),
+                "challenge_type", "username",
+                "challenge_id", usernameChallenge,
+                "username", "bob"));
+    assertEquals(400, swap.statusCode(), swap.asString());
+    assertEquals("invalid_request", swap.jsonPath().getString("error"), swap.asString());
+
+    // The login carries on as alice.
+    r = answer(r, "password", "password", "alice-password");
+    assertChallenge(r, "totp");
+    assertEquals("alice", r.jsonPath().getString("context.username"));
+    r = answer(r, "totp", "totp", totp(ALICE_TOTP_SECRET));
+    assertEquals(200, r.statusCode(), r.asString());
+    Response tokens = exchange(CLIENT, r.jsonPath().getString("authorization_code"), pkce, null);
+    assertEquals(200, tokens.statusCode(), tokens.asString());
+    assertEquals("alice", claims(tokens.jsonPath().getString("access_token")).getString("preferred_username"));
+  }
 }

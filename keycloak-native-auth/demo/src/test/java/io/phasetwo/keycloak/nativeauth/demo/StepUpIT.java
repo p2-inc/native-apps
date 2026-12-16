@@ -221,4 +221,71 @@ class StepUpIT {
     assertEquals("invalid_session", ended.jsonPath().getString("error"));
     assertNull(ended.jsonPath().getString("auth_session"));
   }
+
+  /** OIDC {@code claims} with an essential {@code acr} (spec/03 §2.1). */
+  static String essentialAcr(String... values) {
+    return "{\"id_token\":{\"acr\":{\"essential\":true,\"values\":[\"" + String.join("\",\"", values) + "\"]}}}";
+  }
+
+  @Test
+  void anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements() {
+    // bob has no authenticator app, so the level-2 sub-flow is skipped and the login finishes at level 1.
+    Pkce pkce = Pkce.s256();
+    Response r =
+        challenge(
+            params(
+                "client_id", CLIENT_STEP_UP,
+                "response_type", "code",
+                "scope", "openid profile",
+                "code_challenge", pkce.challenge(),
+                "code_challenge_method", "S256",
+                "device_name", "NativeAuthIT",
+                "claims", essentialAcr("2")));
+    assertChallenge(r, "username");
+    r = answer(r, "username", "username", "bob");
+    assertOffers(r, "password");
+    r = answer(r, "password", "password", "bob-password");
+    assertEquals(403, r.statusCode(), r.asString());
+    assertEquals("unmet_authentication_requirements", r.jsonPath().getString("error"), r.asString());
+    assertNull(r.jsonPath().getString("auth_session"), "the login is over");
+  }
+
+  @Test
+  void aNonEssentialAcrTheFlowCannotReachStillSignsIn() {
+    // The same request with acr_values: a voluntary claim, so Keycloak issues the level reached.
+    Pkce pkce = Pkce.s256();
+    Response r =
+        challenge(
+            params(
+                "client_id", CLIENT_STEP_UP,
+                "response_type", "code",
+                "scope", "openid profile",
+                "code_challenge", pkce.challenge(),
+                "code_challenge_method", "S256",
+                "device_name", "NativeAuthIT",
+                "acr_values", "2"));
+    assertChallenge(r, "username");
+    r = answer(r, "username", "username", "bob");
+    r = answer(r, "password", "password", "bob-password");
+    assertEquals(200, r.statusCode(), r.asString());
+    Response tokens = exchange(CLIENT_STEP_UP, r.jsonPath().getString("authorization_code"), pkce, null);
+    assertEquals(200, tokens.statusCode(), tokens.asString());
+    assertEquals("1", claims(tokens.jsonPath().getString("access_token")).getString("acr"));
+  }
+
+  @Test
+  void anEssentialAcrThatMapsToNoLevelIsAnInvalidRequest() {
+    Pkce pkce = Pkce.s256();
+    Response r =
+        challenge(
+            params(
+                "client_id", CLIENT_STEP_UP,
+                "response_type", "code",
+                "scope", "openid profile",
+                "code_challenge", pkce.challenge(),
+                "code_challenge_method", "S256",
+                "claims", essentialAcr("gold")));
+    assertEquals(400, r.statusCode(), r.asString());
+    assertEquals("invalid_request", r.jsonPath().getString("error"));
+  }
 }

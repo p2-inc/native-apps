@@ -41,11 +41,11 @@ Builds against **Keycloak 26.8.3** (`keycloak.version` in `pom.xml`) with Java 2
 
 | Keycloak | Status | How it is verified |
 |---|---|---|
-| 26.8.x | supported, build target; 26.8.3 or later recommended for production | `mvn verify` (default image `26.8.3`), CI |
+| 26.8.x | supported, build target; 26.8.3 or later recommended for production | `mvn verify` (default image `26.8.3`), CI (`26.8.3` and `26.8.1`) |
 | 26.6.x | supported | CI runs the full IT suite against a stock `26.6.4` container |
 | 26.4.x | supported | CI runs the full IT suite against a stock `26.4.5` container |
 
-Keycloak 26.8.3 carries security fixes (among them CVE-2026-127227 and CVE-2026-114461) that 26.4.x, 26.6.x and 26.8.0–26.8.2 do not have; the extensions run on those versions, but the Keycloak server itself stays exposed. native-auth 0.6.0 and earlier do not work on Keycloak 26.8.2 or later: every login fails with HTTP 500 when the authorization code is issued, and a step-up that asks for nothing new fails with `access_denied`. The next release fixes this.
+Keycloak 26.8.3 carries security fixes (among them CVE-2026-127227 and CVE-2026-114461) that 26.4.x, 26.6.x and 26.8.0–26.8.2 do not have; the extensions run on those versions, but the Keycloak server itself stays exposed. native-auth 0.7.0 and earlier do not work on Keycloak 26.8.2 or later: every login fails with HTTP 500 when the authorization code is issued, and a step-up that asks for nothing new fails with `access_denied`. 0.7.1 fixes this.
 
 The extensions compile against the newest version only. The Keycloak APIs that differ between these versions (`OAuth2Code`'s constructor, the PAR single-use key and `PAR_CLIENT_ID`, `WebAuthnPolicy.getResidentKey`, `KeycloakTrustAnchorRepository`, `AuthenticatorUtils.isUsernameTooLong`, `AcrStore.setAuthFlowLevelAuthenticatedToCurrentRequest`, the `kid` overload of `TokenUtil.jweDirectEncode`) are resolved once at runtime in `KeycloakCompat` (core), `ServicesCompat` (endpoint) and `WebAuthnCompat` (required actions); no other class may call them directly (spec/16). Run the ITs against another version with `mvn verify -Dkeycloak.image=quay.io/keycloak/keycloak:<version>`.
 

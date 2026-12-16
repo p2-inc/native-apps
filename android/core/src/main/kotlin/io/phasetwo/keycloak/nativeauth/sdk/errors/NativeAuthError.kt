@@ -36,6 +36,9 @@ public class NativeAuthError(
     public const val INVALID_DPOP_PROOF: String = "invalid_dpop_proof"
     public const val INVALID_CLIENT: String = "invalid_client"
     public const val ACCESS_DENIED: String = "access_denied"
+
+    /** The login ended below the level of an essential `acr` the request asked for. */
+    public const val UNMET_AUTHENTICATION_REQUIREMENTS: String = "unmet_authentication_requirements"
     public const val SLOW_DOWN: String = "slow_down"
     public const val CLIENT_ATTESTATION_REQUIRED: String = "client_attestation_required"
     public const val SERVER_ERROR: String = "server_error"

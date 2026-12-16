@@ -95,6 +95,11 @@ function ErrorAlert({ children, action }: { children: ReactNode; action?: ReactN
   );
 }
 
+/** The widget heading: the default when `title` is not given, none when it is `null`. */
+function titleOr(title: ReactNode | undefined, fallback: ReactNode): ReactNode {
+  return title === undefined ? fallback : title;
+}
+
 function WidgetCard(props: {
   widget: string;
   title: ReactNode;
@@ -183,7 +188,7 @@ export function Profile(props: ProfileProps) {
   const formError = message(errors['']);
 
   return (
-    <WidgetCard widget="profile" title={props.title ?? strings.profileTitle} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetCard widget="profile" title={titleOr(props.title, strings.profileTitle)} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {profile !== undefined && (
         <form className="grid gap-4" onSubmit={(e) => void save(e)} noValidate>
           {profile.metadata.map((m) => (
@@ -397,7 +402,7 @@ export function Credentials(props: CredentialsProps) {
 
   const types = visibleCredentialTypes(resource.data ?? [], props.hiddenTypes);
   return (
-    <WidgetCard widget="credentials" title={props.title ?? strings.credentialsTitle} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetCard widget="credentials" title={titleOr(props.title, strings.credentialsTitle)} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {taskError !== undefined && <ErrorAlert>{describeError(strings, taskError)}</ErrorAlert>}
       {types.map((type, index) => (
         <div key={type.type} className="grid gap-4">
@@ -569,7 +574,7 @@ export function Sessions(props: SessionsProps) {
   const others = sessions.some((s) => !s.session.current);
 
   return (
-    <WidgetCard widget="sessions" title={props.title ?? strings.sessionsTitle} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
+    <WidgetCard widget="sessions" title={titleOr(props.title, strings.sessionsTitle)} description={props.description} className={props.className} strings={strings} loading={resource.loading} error={resource.error} reload={resource.reload}>
       {taskError !== undefined && <ErrorAlert>{describeError(strings, taskError)}</ErrorAlert>}
       {sessions.length > 0 && (
         <ul className="divide-y rounded-md border">
