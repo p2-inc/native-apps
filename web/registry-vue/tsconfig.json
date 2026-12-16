@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "vue",
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@p2-inc/keycloak-web": ["../packages/keycloak-web/src/index.ts"],
+      "@p2-inc/keycloak-web-vue": ["../packages/keycloak-web-vue/src/index.ts"],
+      "@p2-inc/keycloak-web-vue-components": ["../packages/keycloak-web-vue-components/src/index.ts"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts", "../packages/keycloak-web-vue-components/src/jsx.d.ts"]
+}

@@ -10,12 +10,13 @@ Sign users in to Keycloak from a single-page app with the app's own screens, ove
 | [`packages/keycloak-web-vue`](packages/keycloak-web-vue) | `@p2-inc/keycloak-web-vue` | Reactive auth state for Vue 3 (`createKeycloak` plugin, `useKeycloak()` composable); no UI |
 | [`packages/keycloak-web-vue-components`](packages/keycloak-web-vue-components) | `@p2-inc/keycloak-web-vue-components` | Unstyled Vue 3 components on `@p2-inc/keycloak-web-vue` (`<SignIn>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, the account widgets), with the React components' markup |
 | [`registry`](registry) | (shadcn registry) | Styled copies of the React components for shadcn/ui apps, installed with `npx shadcn add` |
-| [`demo`](demo) | (private) | Vite app against the compose demo realm (`/` React, `/elements.html` web components, `/shadcn.html` the shadcn registry, `/vue.html` the Vue components) |
+| [`registry-vue`](registry-vue) | (shadcn-vue registry) | The same styled components as Vue single-file components for shadcn-vue apps, installed with `npx shadcn-vue add` |
+| [`demo`](demo) | (private) | Vite app against the compose demo realm (`/` React, `/elements.html` web components, `/shadcn.html` the shadcn registry, `/shadcn-vue.html` the shadcn-vue registry, `/vue.html` the Vue components) |
 
 ```bash
 pnpm install
-pnpm typecheck
-pnpm test         # the core replays ../keycloak-native-auth/demo/transcripts; the Vue components also check their markup against React's
+pnpm typecheck    # tsc, and vue-tsc for the single-file components
+pnpm test         # the core replays ../keycloak-native-auth/demo/transcripts; the Vue components and the shadcn-vue registry also check their markup against React's
 pnpm build
 pnpm --filter keycloak-web-demo dev   # http://localhost:5173, needs `docker compose up` in keycloak-native-auth/demo
 ```

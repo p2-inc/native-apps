@@ -27,6 +27,11 @@
   },
   "include": [
     "src",
-    "vite.config.ts"
+    "vite.config.ts",
+    "../packages/keycloak-web-vue-components/src/jsx.d.ts"
+  ],
+  "exclude": [
+    "src/shadcn-vue.ts",
+    "src/ShadcnVueApp.vue"
   ]
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { KeycloakWeb, LoginResult } from '@p2-inc/keycloak-web';
-import { useKeycloak } from '@p2-inc/keycloak-web-vue';
 import {
   Credentials,
   OrganizationSwitcher,
@@ -10,6 +9,7 @@ import {
   Sessions,
   SignIn,
   StepUpBoundary,
+  useKeycloak,
 } from '@p2-inc/keycloak-web-vue-components';
 import { urlLoginParameters } from './parameters';
 

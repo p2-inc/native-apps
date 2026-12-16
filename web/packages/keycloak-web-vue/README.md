@@ -1,6 +1,6 @@
 # @p2-inc/keycloak-web-vue
 
-Reactive Keycloak auth state for Vue 3 apps, on [`@p2-inc/keycloak-web`](https://www.npmjs.com/package/@p2-inc/keycloak-web): a plugin that restores the session and a `useKeycloak()` composable that follows sign-in, refresh and sign-out in every tab. No UI components: render the screens with [`@p2-inc/keycloak-web-vue-components`](https://www.npmjs.com/package/@p2-inc/keycloak-web-vue-components) (Vue components on this plugin), [`@p2-inc/keycloak-elements`](https://www.npmjs.com/package/@p2-inc/keycloak-elements) (web components) or your own components on `LoginController`.
+Reactive Keycloak auth state for Vue 3 apps, on [`@p2-inc/keycloak-web`](https://www.npmjs.com/package/@p2-inc/keycloak-web): a plugin that restores the session and a `useKeycloak()` composable that follows sign-in, refresh and sign-out in every tab. No UI components: render the screens with [`@p2-inc/keycloak-web-vue-components`](https://www.npmjs.com/package/@p2-inc/keycloak-web-vue-components) (Vue components on this plugin, which also re-exports `createKeycloak`, `provideKeycloak` and `useKeycloak`, so an app using it imports from there alone), [`@p2-inc/keycloak-elements`](https://www.npmjs.com/package/@p2-inc/keycloak-elements) (web components) or your own components on `LoginController`.
 
 ## Install
 

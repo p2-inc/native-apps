@@ -1,3 +1,11 @@
+// The state API of @p2-inc/keycloak-web-vue, so a Vue app needs one import (like @p2-inc/keycloak-web-react).
+export {
+  createKeycloak,
+  provideKeycloak,
+  useKeycloak,
+  type KeycloakState,
+  type KeycloakVueOptions,
+} from '@p2-inc/keycloak-web-vue';
 export { useLogin, useFlowsSupported, type UseLoginResult } from './useLogin';
 export {
   SignIn,

@@ -1,7 +1,7 @@
 {
   "name": "keycloak-web-workspace",
   "private": true,
-  "description": "The web SDK (spec/22): @p2-inc/keycloak-web, @p2-inc/keycloak-web-react, @p2-inc/keycloak-elements, @p2-inc/keycloak-web-vue, @p2-inc/keycloak-web-vue-components, the shadcn registry and the demo app",
+  "description": "The web SDK (spec/22): @p2-inc/keycloak-web, @p2-inc/keycloak-web-react, @p2-inc/keycloak-elements, @p2-inc/keycloak-web-vue, @p2-inc/keycloak-web-vue-components, the shadcn and shadcn-vue registries and the demo app",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "build": "pnpm -r run build",

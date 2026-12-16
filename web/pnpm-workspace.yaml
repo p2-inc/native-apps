@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - registry
+  - registry-vue
   - demo
 
 # Versions published less than a day ago are not installed, as Yarn's default npmMinimalAgeGate did for the

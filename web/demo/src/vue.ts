@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { KeycloakWeb } from '@p2-inc/keycloak-web';
 import { injectTheme } from '@p2-inc/keycloak-elements';
-import { createKeycloak } from '@p2-inc/keycloak-web-vue';
+import { createKeycloak } from '@p2-inc/keycloak-web-vue-components';
 import App from './VueApp.vue';
 
 // The same realm and client as the React demo (index.html). An app would link
