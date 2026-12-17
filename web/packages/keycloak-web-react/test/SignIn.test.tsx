@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultLoginStrings, parseChallenge, type ChallengeAnswer, type ChallengeOf, type JsonValue, type LoginResult } from '@p2-inc/keycloak-web';
+import { defaultLoginStrings, essentialAcrClaims, parseChallenge, type ChallengeAnswer, type ChallengeOf, type JsonValue, type LoginResult } from '@p2-inc/keycloak-web';
 import { CaptchaChallenge, KeycloakProvider, OrganizationSelectChallenge, OtpChallenge, SignIn, useKeycloak, type ChallengeProps } from '../src';
 import { DEMO, DEMO_ALT, IT_PARAMETERS, exchange, loadTranscript, replay } from '../../keycloak-web/test/support';
 
@@ -198,6 +198,31 @@ describe('organization_select', () => {
     fireEvent.click(screen.getByLabelText('Globex Corporation'));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(answers).toEqual([{ kind: 'organizationSelect', organizationId: globex.id }]);
+  });
+});
+
+describe('claims', () => {
+  it('passes an essential acr through parameters and fails with unmet_authentication_requirements', async () => {
+    const { kc, transport } = replay(
+      ['StepUpIT.anEssentialAcrTheFlowCannotReachEndsWithUnmetAuthenticationRequirements'],
+      'demo-native-stepup'
+    );
+    const results: LoginResult[] = [];
+    render(
+      <KeycloakProvider kc={kc}>
+        <SignIn parameters={{ ...IT_PARAMETERS, claims: essentialAcrClaims(['2']) }} onResult={(r) => results.push(r)} />
+      </KeycloakProvider>
+    );
+    type(await screen.findByLabelText(/username/i).then(() => /username/i), 'bob');
+    await act(async () => submitForm());
+    await screen.findByLabelText(/^password$/i);
+    type(/^password$/i, 'bob-password');
+    await act(async () => submitForm());
+    await waitFor(() => expect(results.length).toBe(1));
+    const result = results[0]!;
+    if (result.kind !== 'failed') throw new Error(`expected failed, got ${result.kind}`);
+    expect(result.error.code).toBe('unmet_authentication_requirements');
+    expect(transport.remaining).toBe(0);
   });
 });
 

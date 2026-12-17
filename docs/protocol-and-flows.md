@@ -35,7 +35,7 @@ An initial form requires `client_id` and `response_type=code`. The client must e
 | `scope` | Optional space-separated string; SDK defaults to `openid` |
 | `login_hint`, `ui_locales` | Optional strings for username hint and request locale |
 | `acr_values` | Optional space-separated ACR values, mapped through Keycloak's client/realm ACR-to-LoA configuration or numeric values |
-| `claims` | Optional OIDC `claims` JSON. An essential `id_token.acr` (`{"id_token":{"acr":{"essential":true,"values":["2"]}}}`) forces that level: a login that cannot reach it ends with `403 unmet_authentication_requirements` instead of a lower `acr`. |
+| `claims` | Optional OIDC `claims` JSON. An essential `id_token.acr` (`{"id_token":{"acr":{"essential":true,"values":["2"]}}}`) forces that level: a login that cannot reach it ends with `403 unmet_authentication_requirements` instead of a lower `acr`. The SDKs take it as `LoginParameters.claims` (a JSON object they serialize; `essentialAcrClaims(["2"])` builds the essential `acr` case) and refuse with `invalid_parameter` a value longer than 4096 characters or one also set in `additionalParameters` (spec/03 §2.1). |
 | `max_age`, `prompt` | Optional seconds/string; used to force reauthentication when stepping up; they do not provide a browser cookie session on a fresh native login |
 | `nonce` | Optional string copied to OIDC client notes; SDK does not generate or verify one automatically |
 | `device_name`, `device_id` | Optional application-supplied label/stable UUID; informational client notes, not device attestation |

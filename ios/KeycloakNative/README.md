@@ -59,6 +59,8 @@ let passkey = try await kc.passkeys().registerNewPasskey(label: "iPhone", creden
 
 // Step-up (spec/03 §5): after a resource server answered 401 insufficient_user_authentication acr_values=2
 let stepUp = try await kc.authentication().stepUp(acrValues: "2")   // uses the stored post-login auth_session
+// To require the level instead (a login that cannot reach it fails with unmet_authentication_requirements):
+// LoginParameters(claims: try LoginParameters.essentialAcrClaims(["2"]))
 // drive `stepUp` like a login: the username step is skipped, only the missing level is asked,
 // .authorized carries tokens for the same session with acr=2
 let headers = try await kc.resourceRequestHeaders(for: fresh, method: "GET", url: api)  // Bearer, or DPoP + proof

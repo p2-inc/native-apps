@@ -1,6 +1,7 @@
 ## 0.6.0-dev
 
 - Captcha (spec/03 §4.22): `captcha` is supported. `NativeLoginFlow.solveCaptcha(challenge)` solves the ALTCHA puzzle in the native SDKs (`LoginFlow.solveCaptcha`, off the main thread) and answers it in one call, through the new Pigeon host methods `respondWithCaptcha` and `cancelCaptcha`; `NativeLoginFlow.cancelCaptcha()`, `cancel()` and `dispose()` stop the search, and the call then fails with `flow_state` without sending anything. `CaptchaChallenge.isSolvable`, the error code `captcha_failed`, `NativeLoginController.solveCaptcha` / `cancelCaptcha` / `isVerifying` and `ChallengePresentation.solveCaptcha` / `cancelCaptcha` / `isVerifying`. The default `CaptchaScreen` solves when it appears and again for the fresh puzzle after `invalid_captcha`, `expired` or `missing_credential`, shows "Verifying you're not a bot…" meanwhile and "Try again" after `captcha_failed`; `slow_down`, `access_denied` and `server_error` end the login; a vendor this version cannot solve shows "Update required". English and German strings. The example app lists `demo-native-captcha`.
+- `LoginParameters.claims` (the OIDC `claims` request parameter, spec/03 §2.1) and `LoginParameters.essentialAcrClaims(values)`: an essential `acr` makes a login that cannot reach the level fail with `unmet_authentication_requirements`. The value is JSON-encoded and passed to the native SDKs as an additional parameter; one longer than 4096 characters, or next to a `claims` entry in `additionalParameters`, is `invalid_parameter`.
 
 ## 0.5.0
 

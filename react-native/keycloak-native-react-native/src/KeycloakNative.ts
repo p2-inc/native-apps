@@ -29,6 +29,14 @@ import {
 export interface LoginParameters {
   scope?: string;
   acrValues?: string;
+  /**
+   * The OIDC `claims` request parameter (spec/03 §2.1) as a JSON object; the module serializes it. An
+   * essential `id_token.acr` forces that level, and a login that cannot reach it fails with
+   * `unmet_authentication_requirements` (§3.5). `essentialAcrClaims(['2'])` builds that case. At most
+   * 4096 characters once serialized, and `claims` in `additionalParameters` as well is
+   * `invalid_parameter`; both are refused when the flow is created.
+   */
+  claims?: JsonObject;
   loginHint?: string;
   /**
    * The organization to sign in to, with the organizations extension (spec/03 §2.1, §4.20,
@@ -105,6 +113,65 @@ async function call<T>(work: () => Promise<T>): Promise<T> {
   } catch (e) {
     throw NativeAuthError.from(e);
   }
+}
+
+/** The longest `claims` value the server accepts (spec/03 §2.1), in UTF-16 code units. */
+export const CLAIMS_MAX_LENGTH = 4096;
+
+/**
+ * `{"id_token":{"acr":{"essential":true,"values":[...]}}}` for `LoginParameters.claims`: the login must
+ * reach one of `values` or fail with `unmet_authentication_requirements` (spec/03 §2.1, §3.5).
+ */
+export function essentialAcrClaims(values: readonly string[]): JsonObject {
+  if (values.length === 0) {
+    throw new NativeAuthError(
+      NativeAuthErrorCode.invalidParameter,
+      'An essential acr needs at least one value'
+    );
+  }
+  return { id_token: { acr: { essential: true, values: [...values] } } };
+}
+
+/** `claims` as the form value: a JSON object of at most `CLAIMS_MAX_LENGTH` characters. */
+export function serializeClaims(claims: JsonObject): string {
+  if (claims === null || typeof claims !== 'object' || Array.isArray(claims)) {
+    throw new NativeAuthError(
+      NativeAuthErrorCode.invalidParameter,
+      'claims must be a JSON object'
+    );
+  }
+  const value = JSON.stringify(claims);
+  if (value.length > CLAIMS_MAX_LENGTH) {
+    throw new NativeAuthError(
+      NativeAuthErrorCode.invalidParameter,
+      `claims is ${value.length} characters, longer than ${CLAIMS_MAX_LENGTH}`
+    );
+  }
+  return value;
+}
+
+/**
+ * What the native side receives: `claims` serialized into `additionalParameters` (the native SDKs send
+ * those as form fields), refused when `additionalParameters` already has one.
+ */
+function bridgeParameters(
+  parameters: LoginParameters
+): Omit<LoginParameters, 'claims'> {
+  const { claims, ...rest } = parameters;
+  if (claims === undefined) return rest;
+  if (rest.additionalParameters?.claims !== undefined) {
+    throw new NativeAuthError(
+      NativeAuthErrorCode.invalidParameter,
+      "Extra field 'claims' is empty, reserved or already set by the request"
+    );
+  }
+  return {
+    ...rest,
+    additionalParameters: {
+      ...rest.additionalParameters,
+      claims: serializeClaims(claims),
+    },
+  };
 }
 
 let nextInstance = 0;
@@ -448,11 +515,12 @@ export class KeycloakNative {
     parameters: LoginParameters,
     stepUp: boolean
   ): Promise<NativeLoginFlow> {
+    const bridged = bridgeParameters(parameters);
     await this.ready;
     const id = await call(() =>
       nativeModule().createFlow(
         this.instanceId,
-        JSON.stringify(parameters),
+        JSON.stringify(bridged),
         stepUp
       )
     );
@@ -770,6 +838,7 @@ export class NativeLoginFlow {
       if (
         error.code === NativeAuthErrorCode.invalidSession ||
         error.code === NativeAuthErrorCode.accessDenied ||
+        error.code === NativeAuthErrorCode.unmetAuthenticationRequirements ||
         error.code === NativeAuthErrorCode.invalidClient ||
         error.code === NativeAuthErrorCode.serverError ||
         error.code === NativeAuthErrorCode.redirectToWeb

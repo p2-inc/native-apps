@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'answers.dart';
 import 'challenges.dart';
 import 'credentials.dart';
+import 'errors.dart';
 import 'flow.dart';
 import 'messages.g.dart';
 
@@ -104,6 +105,20 @@ LoginParametersMessage parametersToMessage(LoginParameters p) => LoginParameters
   deviceName: p.deviceName,
   deviceId: p.deviceId,
   kcAction: p.kcAction,
-  additionalParameters: p.additionalParameters,
+  additionalParameters: _additionalParameters(p),
   continuationParameters: p.continuationParameters,
 );
+
+/// `claims` travels to the native SDKs as a serialized additional parameter, which they send as is;
+/// one already in [LoginParameters.additionalParameters] is refused.
+Map<String, String> _additionalParameters(LoginParameters p) {
+  final claims = p.claims;
+  if (claims == null) return p.additionalParameters;
+  if (p.additionalParameters.containsKey('claims')) {
+    throw const NativeAuthException(
+      NativeAuthErrorCode.invalidParameter,
+      description: "Extra field 'claims' is empty, reserved or already set by the request",
+    );
+  }
+  return {...p.additionalParameters, 'claims': LoginParameters.serializeClaims(claims)};
+}

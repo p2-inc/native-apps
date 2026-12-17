@@ -143,6 +143,8 @@ A descriptor `error` on a new set is inline feedback (a wrong password), not a t
 
 Step-up: `kc.authentication.stepUp({ acrValues, maxAge })` starts a flow inside the stored session; it reads the post-login session natively and fails with `credentials_not_found` when there is none.
 
+To require a level rather than request it, pass an essential `acr` in `claims` (spec/03 §2.1): `kc.authentication.startLogin({ claims: essentialAcrClaims(['2']) })`. A login that cannot reach the level then fails with `NativeAuthError` code `NativeAuthErrorCode.unmetAuthenticationRequirements` (403) instead of signing in at a lower `acr`, and the flow ends; start again without the essential claim, or let the user set up a stronger method first. `claims` takes any JSON object; `startLogin` and `stepUp` refuse with `invalid_parameter` a value longer than 4096 characters once serialized, or one next to a `claims` entry in `additionalParameters`.
+
 ### Change password and other application-initiated actions
 
 A "Change password" button starts Keycloak's `UPDATE_PASSWORD` required action for the signed-in user ([spec/21](../spec/21-application-initiated-actions.md)):
