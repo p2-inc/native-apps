@@ -1,0 +1,244 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry.json",
+  "name": "keycloak-vue",
+  "homepage": "https://github.com/p2-inc/native-apps/tree/main/web/registry-vue",
+  "items": [
+    {
+      "name": "keycloak-sign-in",
+      "type": "registry:block",
+      "title": "Keycloak sign-in",
+      "description": "Sign-in, sign-up, forgot password, step-up and app-initiated actions for Keycloak, with every challenge (password, passkey, one-time codes, push, PIN, required actions) as shadcn-vue components. The flow comes from Keycloak through @p2-inc/keycloak-web-vue-components.",
+      "dependencies": [
+        "@p2-inc/keycloak-web",
+        "@p2-inc/keycloak-web-vue",
+        "@p2-inc/keycloak-web-vue-components",
+        "@lucide/vue",
+        "cn"
+      ],
+      "registryDependencies": [
+        "alert",
+        "button",
+        "card",
+        "checkbox",
+        "dialog",
+        "input",
+        "label"
+      ],
+      "files": [
+        {
+          "path": "src/components/keycloak-challenges/CaptchaChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/ChallengeForm.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/MagicLinkChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/NativeSelect.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/OrganizationSelectChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/OtpChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PasskeyChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PasskeyRegistrationChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PasswordChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PasswordHints.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PinChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PinSetupChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/PushChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/RecoveryCodeChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/RegistrationChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/SubmitButton.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/TermsChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/TextField.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/TotpChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/UnsupportedChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/UpdatePasswordChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/UsernameChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/VerifyEmailChallenge.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/index.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-challenges/useCountdown.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/LoginCard.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/RequiredAction.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/ResetPassword.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/SignIn.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/SignUp.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/StepUp.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/StepUpDialog.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/index.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-sign-in/types.ts",
+          "type": "registry:component"
+        }
+      ],
+      "categories": [
+        "authentication"
+      ]
+    },
+    {
+      "name": "keycloak-account",
+      "type": "registry:block",
+      "title": "Keycloak account",
+      "description": "Account self-service for Keycloak as shadcn-vue cards: profile from the realm's user profile, sign-in methods (passwords, authenticator apps, passkeys), devices and sessions, and an organization switcher.",
+      "dependencies": [
+        "@p2-inc/keycloak-web",
+        "@p2-inc/keycloak-web-vue",
+        "@p2-inc/keycloak-web-vue-components",
+        "@lucide/vue",
+        "cn"
+      ],
+      "registryDependencies": [
+        "https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry-vue/public/r/keycloak-sign-in.json",
+        "alert",
+        "badge",
+        "button",
+        "card",
+        "checkbox",
+        "label",
+        "separator",
+        "textarea"
+      ],
+      "files": [
+        {
+          "path": "src/components/keycloak-account/CredentialTypeView.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/Credentials.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/ErrorAlert.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/OrganizationSwitcher.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/Profile.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/ProfileField.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/Sessions.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/WidgetCard.vue",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/composables.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/index.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/keycloak-account/types.ts",
+          "type": "registry:component"
+        }
+      ],
+      "categories": [
+        "authentication",
+        "account"
+      ]
+    }
+  ]
+}

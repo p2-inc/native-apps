@@ -35,7 +35,7 @@ function App() {
 </KeycloakProvider>;
 ```
 
-Client settings, sign-up, step-up and tokens: [docs/web-integration.md](../../docs/web-integration.md).
+Client settings, sign-up, step-up and tokens: [docs/web-integration.md](../../docs/web-integration.md). For Vue apps on shadcn-vue, the same components are in [the shadcn-vue registry](../registry-vue).
 
 ## Working on the registry
 

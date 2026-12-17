@@ -38,7 +38,7 @@ npm install @p2-inc/keycloak-web @p2-inc/keycloak-elements
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-vue @p2-inc/keycloak-web-vue-components
 ```
 
-For shadcn/ui apps, see [With shadcn/ui](#with-shadcnui).
+For shadcn/ui apps, see [With shadcn/ui](#with-shadcnui); for Vue apps on shadcn-vue, [With shadcn-vue](#with-shadcn-vue).
 
 ## Sign in with React
 
@@ -287,12 +287,11 @@ A login that Keycloak ends with an error (`access_denied` for a user outside the
 
 `@p2-inc/keycloak-web-vue` gives Vue 3 apps the signed-in state that `useKeycloak()` gives React: `app.use(createKeycloak(kc))` restores the session once, and `useKeycloak()` in any component returns `kc`, `signOut()` and read-only refs `isAuthenticated`, `restoring`, `user` and `credentials`.
 
-`@p2-inc/keycloak-web-vue-components` renders the screens on top of it: `<SignIn>`, `<SignUp>`, `<ResetPassword>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, `<Profile>`, `<Credentials>`, `<Sessions>` and `<OrganizationSwitcher>`, with `useLogin()` and `useFlowsSupported()` for your own. They are the React components in Vue, with the same markup, so the web components' `theme.css` styles them inside a `data-kc-theme` wrapper:
+`@p2-inc/keycloak-web-vue-components` renders the screens on top of it: `<SignIn>`, `<SignUp>`, `<ResetPassword>`, `<StepUp>`, `<RequiredAction>`, `<StepUpBoundary>`, `<Profile>`, `<Credentials>`, `<Sessions>` and `<OrganizationSwitcher>`, with `useLogin()` and `useFlowsSupported()` for your own. They are the React components in Vue, with the same markup, so the web components' `theme.css` styles them inside a `data-kc-theme` wrapper. The package re-exports `createKeycloak`, `provideKeycloak` and `useKeycloak`, so the app imports everything Vue from it:
 
 ```vue
 <script setup lang="ts">
-import { useKeycloak } from '@p2-inc/keycloak-web-vue';
-import { Profile, SignIn, StepUpBoundary } from '@p2-inc/keycloak-web-vue-components';
+import { Profile, SignIn, StepUpBoundary, useKeycloak } from '@p2-inc/keycloak-web-vue-components';
 
 const { isAuthenticated, restoring } = useKeycloak();
 </script>
@@ -309,6 +308,17 @@ const { isAuthenticated, restoring } = useKeycloak();
 
 React's props map to Vue idioms: `onResult` is the `result` event, a challenge component is replaced through `components` or a `#challenge-<type>` slot, the default scoped slot replaces the layout (`render` in React), `#title` replaces the heading, and the account widgets emit `saved`, `changed` and `switched`. See the [README](../web/packages/keycloak-web-vue-components/README.md). The web components work in Vue too ([Vue, Angular, Svelte](web-frameworks.md#vue)); with them, `@p2-inc/keycloak-web-vue` alone gives the auth state.
 
+#### With shadcn-vue
+
+For Vue apps on [shadcn-vue](https://www.shadcn-vue.com), a second registry installs the same styled components as single-file components into your code, where you own them:
+
+```bash
+npx shadcn-vue@latest add https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry-vue/public/r/keycloak-sign-in.json
+npx shadcn-vue@latest add https://raw.githubusercontent.com/p2-inc/native-apps/main/web/registry-vue/public/r/keycloak-account.json
+```
+
+`@/components/keycloak-sign-in` then has `SignIn`, `SignUp`, `ResetPassword`, `StepUp`, `RequiredAction` and `StepUpDialog` as shadcn-vue cards and dialogs, and `@/components/keycloak-account` has `Profile`, `Credentials`, `Sessions` and `OrganizationSwitcher`, on the `createKeycloak` plugin. They take the shadcn/ui registry's props in Vue's idioms (`result`, `saved`, `changed` and `switched` events, a `#footer` slot, `class`) and use the package's composables, so the flow still comes from Keycloak. See [the registry's README](../web/registry-vue/README.md).
+
 ## Try it
 
 ```bash
@@ -317,4 +327,4 @@ cd demo && docker compose up --wait
 cd ../../web && pnpm install && pnpm --filter keycloak-web-demo dev
 ```
 
-Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components), `http://localhost:5173/shadcn.html` (the shadcn registry) or `http://localhost:5173/vue.html` (the Vue components) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.
+Open `http://localhost:5173` (React), `http://localhost:5173/elements.html` (web components), `http://localhost:5173/shadcn.html` (the shadcn registry), `http://localhost:5173/shadcn-vue.html` (the shadcn-vue registry) or `http://localhost:5173/vue.html` (the Vue components) and sign in as `alice` / `alice-password` (TOTP from `./scripts/walkthrough.sh`). For the step-up demo against the resource server, start the app with `VITE_KEYCLOAK_CLIENT_ID=demo-web-stepup`: `alice` signs in with her password, and "Transfer (needs level 2)" asks for the TOTP. The selector at the bottom of the React demo turns on the SSO cookie session (client `demo-web-sso`, in `fetch`, `redirect` or `popup` mode); after signing in, the page shows the outcome and "Account console" opens Keycloak's account console already signed in. With the demo on `http://localhost:5173` and Keycloak on `http://localhost:8080` the two are the same site, so `fetch` sets the cookie; open the demo as `http://127.0.0.1:5173` (and add that origin to `demo-web-sso`) to see `cross_site_blocked` in Safari and the popup fallback.

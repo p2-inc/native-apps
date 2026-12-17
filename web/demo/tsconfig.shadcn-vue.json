@@ -1,0 +1,33 @@
+// The /shadcn-vue.html page, where `@/` is the Vue registry's source root (the React registry's in tsconfig.json).
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@p2-inc/keycloak-web": [
+        "../packages/keycloak-web/src/index.ts"
+      ],
+      "@p2-inc/keycloak-web-react": [
+        "../packages/keycloak-web-react/src/index.ts"
+      ],
+      "@p2-inc/keycloak-web-vue": [
+        "../packages/keycloak-web-vue/src/index.ts"
+      ],
+      "@p2-inc/keycloak-web-vue-components": [
+        "../packages/keycloak-web-vue-components/src/index.ts"
+      ],
+      "@p2-inc/keycloak-elements": [
+        "../packages/keycloak-elements/src/index.ts"
+      ],
+      "@/*": [
+        "../registry-vue/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/shadcn-vue.ts",
+    "src/ShadcnVueApp.vue",
+    "src/parameters.ts",
+    "../packages/keycloak-web-vue-components/src/jsx.d.ts"
+  ],
+  "exclude": []
+}

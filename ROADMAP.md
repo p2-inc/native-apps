@@ -16,6 +16,7 @@ Where the project stands and what comes next. The design record behind it, inclu
 - **Web components** ([spec/22 phase 4](spec/22-web-sdk.md#3-phases)): `@p2-inc/keycloak-elements`, sign-in, registration, reset, step-up, actions and the account widgets as custom elements with a styled default, and a script-tag bundle.
 - **Vue** ([web/packages/keycloak-web-vue-components](web/packages/keycloak-web-vue-components)): `@p2-inc/keycloak-web-vue` (a plugin and `useKeycloak()` for the auth state) and `@p2-inc/keycloak-web-vue-components`, the React components' sign-in, step-up, actions and account widgets as Vue components with the same markup, so the web components' theme styles them.
 - **shadcn/ui registry** ([web/registry](web/registry)): styled copies of the sign-in and account components that `npx shadcn add` installs into an app, on Base UI or Radix.
+- **shadcn-vue registry** ([web/registry-vue](web/registry-vue)): the same components as Vue single-file components that `npx shadcn-vue add` installs into a shadcn-vue app.
 - **Integration guides** for [iOS](docs/ios-integration.md), [Android](docs/android-integration.md), [React Native](docs/react-native-integration.md), [Flutter](docs/flutter-integration.md) and the [web](docs/web-integration.md).
 
 ## In progress

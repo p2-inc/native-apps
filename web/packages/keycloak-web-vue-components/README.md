@@ -8,16 +8,16 @@ Unstyled Vue 3 components and composables for signing users in to Keycloak witho
 npm install @p2-inc/keycloak-web @p2-inc/keycloak-web-vue @p2-inc/keycloak-web-vue-components
 ```
 
-Vue 3.3 or later.
+Vue 3.3 or later. `@p2-inc/keycloak-web-vue` is a peer dependency; this package re-exports its `createKeycloak`, `provideKeycloak` and `useKeycloak` (and the `KeycloakState` and `KeycloakVueOptions` types), so the app imports everything Vue from here.
 
 ## Set up
 
-Install the `@p2-inc/keycloak-web-vue` plugin; the components read the instance and the signed-in state from it.
+Install the `createKeycloak` plugin; the components read the instance and the signed-in state from it.
 
 ```ts
 import { createApp } from 'vue';
 import { KeycloakWeb } from '@p2-inc/keycloak-web';
-import { createKeycloak } from '@p2-inc/keycloak-web-vue';
+import { createKeycloak } from '@p2-inc/keycloak-web-vue-components';
 import App from './App.vue';
 
 const kc = KeycloakWeb.configure({ issuer: 'https://auth.example.com/realms/acme', clientId: 'acme-web' });
@@ -31,8 +31,7 @@ createApp(App).use(createKeycloak(kc, { strings: { signIn: 'Log in' } })).mount(
 
 ```vue
 <script setup lang="ts">
-import { useKeycloak } from '@p2-inc/keycloak-web-vue';
-import { SignIn, StepUpBoundary } from '@p2-inc/keycloak-web-vue-components';
+import { SignIn, StepUpBoundary, useKeycloak } from '@p2-inc/keycloak-web-vue-components';
 
 const { isAuthenticated, restoring, user, signOut } = useKeycloak();
 </script>

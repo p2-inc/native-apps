@@ -188,6 +188,7 @@ For single-page apps: the same challenge protocol in the browser, with DPoP, pas
 | `@p2-inc/keycloak-web-vue-components` | Vue 3: the same unstyled components (`<SignIn>`, `<StepUp>`, `<Profile>`…) as Vue components and composables, on the `@p2-inc/keycloak-web-vue` plugin |
 | `@p2-inc/keycloak-elements` | Any framework or none (Vue, Angular, Svelte, server-rendered pages): web components with a styled default you theme with CSS variables, also as a single script-tag bundle |
 | shadcn/ui registry | React apps on shadcn/ui: `npx shadcn add` copies styled sign-in and account components into your code ([details](web/registry/README.md)) |
+| shadcn-vue registry | Vue apps on shadcn-vue: `npx shadcn-vue add` copies the same styled components as Vue single-file components ([details](web/registry-vue/README.md)) |
 | `@p2-inc/keycloak-web` | The framework-free core, with `LoginController` to build your own UI in any framework |
 
 ```bash
@@ -268,14 +269,14 @@ The Keycloak extensions are integration-tested against Keycloak 26.4, 26.6 and 2
 
 ## 📄 License
 
-The SDKs (iOS, Android and web), the React Native and Flutter wrappers, the web components, the shadcn registry and the demo setup are [Apache 2.0](LICENSE). The Keycloak extensions are under the [Elastic License 2.0](keycloak-native-auth/COPYING), like Phase Two's other extensions: free to use and self-host, but not to offer as a hosted service.
+The SDKs (iOS, Android and web), the React Native and Flutter wrappers, the web components, the shadcn and shadcn-vue registries and the demo setup are [Apache 2.0](LICENSE). The Keycloak extensions are under the [Elastic License 2.0](keycloak-native-auth/COPYING), like Phase Two's other extensions: free to use and self-host, but not to offer as a hosted service.
 
 <details>
 <summary>Which license covers which files</summary>
 
 | Path | License |
 |---|---|
-| `Package.swift`, `ios/`, `android/`, `flutter/`, `react-native/`, `web/` (the packages, the shadcn registry and the demo app), `spec/`, `docs/` | Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) |
+| `Package.swift`, `ios/`, `android/`, `flutter/`, `react-native/`, `web/` (the packages, the shadcn and shadcn-vue registries and the demo app), `spec/`, `docs/` | Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) |
 | `keycloak-native-auth/demo/` except `src/`: compose files, realm export, resource server, scripts and recorded transcripts | Apache-2.0 ([LICENSE](keycloak-native-auth/demo/LICENSE)) |
 | `keycloak-native-auth/push-mfa-extension-java21/`: ba-itsys' push MFA extension, rebuilt for Java 21 | Apache-2.0 ([LICENSE](keycloak-native-auth/push-mfa-extension-java21/LICENSE), [NOTICE](keycloak-native-auth/push-mfa-extension-java21/NOTICE)) |
 | Everything else in `keycloak-native-auth/`, including the integration tests in `demo/src/` | ELv2 ([COPYING](keycloak-native-auth/COPYING)) |

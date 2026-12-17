@@ -1,0 +1,4 @@
+/* The Vue registry's theme (shadcn-vue's CSS variables) and its components as Tailwind sources. */
+@import '../../registry-vue/src/index.css';
+@source '../../registry-vue/src';
+@source './ShadcnVueApp.vue';
