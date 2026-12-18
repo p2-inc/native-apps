@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
  */
 
 export interface LoginCardProps {
-  /** Heading; defaults to "Sign in", or the view's own title. */
+  /** Heading; defaults to "Sign in", or the view's own title. `null` hides it. */
   title?: ReactNode;
   /** Replaces some strings for this component only. */
   strings?: Partial<LoginStrings>;
@@ -165,10 +165,12 @@ function LoginCard(props: LoginCardProps & { options: LoginControllerOptions }) 
   }
   return (
     <Card className={cn('w-full max-w-sm', props.className)} data-kc-phase={phase.kind} aria-busy={state.isSubmitting}>
-      <CardHeader>
-        <CardTitle className="text-xl">{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
+      {(props.title !== null || description) && (
+        <CardHeader>
+          {props.title !== null && <CardTitle className="text-xl">{title}</CardTitle>}
+          {description && <CardDescription>{description}</CardDescription>}
+        </CardHeader>
+      )}
       <CardContent>{content}</CardContent>
       {footer && <CardFooter className="flex-col gap-2">{footer}</CardFooter>}
     </Card>

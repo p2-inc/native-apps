@@ -76,6 +76,23 @@ describe('registry <SignIn>', () => {
   });
 });
 
+describe('registry <SignIn> heading', () => {
+  it('shows "Sign in" by default and no heading for title={null}, in the card and bare', async () => {
+    for (const [props, expected] of [[{}, defaultLoginStrings.signIn], [{ title: null }, null], [{ title: null, bare: true }, null]] as const) {
+      const { kc } = replay(['NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri'], DEMO, { range: [1, 5] });
+      const { container, unmount } = render(
+        <KeycloakProvider kc={kc}>
+          <SignIn links={false} parameters={IT_PARAMETERS} {...props} />
+        </KeycloakProvider>
+      );
+      await screen.findByLabelText(/username/i);
+      const heading = container.querySelector('[data-slot="card-title"], h2');
+      expect(heading?.textContent ?? null).toBe(expected);
+      unmount();
+    }
+  });
+});
+
 describe('registry <Profile>', () => {
   it('shows the user profile, the refused field, then saves', async () => {
     const { kc, transport } = replay(['AccountIT.adaReadsHerProfileAndSavesIt'], DEMO);
