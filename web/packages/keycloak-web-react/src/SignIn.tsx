@@ -24,7 +24,7 @@ export interface LoginViewProps {
   strings?: Partial<LoginStrings>;
   /** Called once with the outcome. Authorized credentials are already stored. */
   onResult?: (result: LoginResult) => void;
-  /** Shown above the challenge: defaults to "Sign in" / the signing-in-as line. */
+  /** Shown above the challenge: defaults to "Sign in" (or the view's own title); `null` hides it. The signing-in-as line stays. */
   title?: ReactNode;
   /** Rendered instead of the built-in layout, with everything it would use. */
   render?: (props: LoginRenderProps) => ReactNode;
@@ -276,7 +276,7 @@ function Header({ state, strings, title }: { state: LoginState; strings: LoginSt
   const name = phase.kind === 'challenges' ? (phase.context.displayName ?? phase.context.username) : undefined;
   return (
     <div data-kc-part="header">
-      <h2 data-kc-part="title">{title ?? strings.signIn}</h2>
+      {title !== null && <h2 data-kc-part="title">{title ?? strings.signIn}</h2>}
       {name && <p data-kc-part="subtitle">{strings.signingInAs(name)}</p>}
     </div>
   );

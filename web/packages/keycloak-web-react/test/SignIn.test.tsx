@@ -104,6 +104,22 @@ describe('<SignIn>', () => {
   });
 });
 
+describe('<SignIn> title', () => {
+  it('shows "Sign in" by default and hides the heading for title={null}', async () => {
+    for (const [title, expected] of [[undefined, defaultLoginStrings.signIn], [null, null]] as const) {
+      const { kc } = replay(['NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri'], DEMO, { range: [1, 5] });
+      const { container, unmount } = render(
+        <KeycloakProvider kc={kc}>
+          <SignIn parameters={IT_PARAMETERS} title={title} />
+        </KeycloakProvider>
+      );
+      await screen.findByLabelText(/username/i);
+      expect(container.querySelector('[data-kc-part="title"]')?.textContent ?? null).toBe(expected);
+      unmount();
+    }
+  });
+});
+
 describe('organization_select', () => {
   it('<SignIn> shows olga’s organizations with the first one chosen, without the account links', async () => {
     const { kc } = replay(['OrganizationIT.olgaPicksAnOrganization'], 'demo-native-org', { range: [1, 3], metadataFrom: ORG_METADATA });

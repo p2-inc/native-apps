@@ -103,8 +103,8 @@ const Passthrough: FunctionalComponent = (_, { slots: s }) => s.default?.();
       <h2 v-if="title !== null" class="text-lg leading-none font-semibold">{{ heading }}</h2>
       <p v-if="description" class="text-muted-foreground -mt-2 text-sm">{{ description }}</p>
     </template>
-    <CardHeader v-else>
-      <CardTitle class="text-xl">{{ heading }}</CardTitle>
+    <CardHeader v-else-if="title !== null || description">
+      <CardTitle v-if="title !== null" class="text-xl">{{ heading }}</CardTitle>
       <CardDescription v-if="description">{{ description }}</CardDescription>
     </CardHeader>
     <component :is="bare ? Passthrough : CardContent">

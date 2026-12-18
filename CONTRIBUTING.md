@@ -15,9 +15,9 @@ The repository has two licenses (see the [README](README.md#-license)). A contri
 
 ## Releases
 
-One version line covers the server extensions and every SDK, because SwiftPM reads versions from plain tags on this repository. Releases are tags without a prefix (`0.3.0`, not `v0.3.0`), marked as pre-releases while the version is below 1.0. Below 1.0 any release may change the protocol or the API ([semantic versioning](https://semver.org/#spec-item-4)), so consumers pin exact versions.
+One version line covers the server extensions and every SDK, because SwiftPM reads versions from plain tags on this repository. Releases are tags without a prefix (`0.3.0`, not `v0.3.0`). They are regular GitHub releases, not pre-releases, from 0.9.0 on: npm, pub.dev and Maven Central publish every release as a stable version, and GitHub's "Latest" should point at the same one. Below 1.0 any release may change the protocol or the API ([semantic versioning](https://semver.org/#spec-item-4)), so consumers pin exact versions.
 
-To cut a release from `main`, run `gh release create <version> --target main --prerelease --generate-notes`. Publishing the release starts the [release workflow](.github/workflows/release.yml), which builds the tag and:
+To cut a release from `main`, run `gh release create <version> --target main --generate-notes`. Publishing the release starts the [release workflow](.github/workflows/release.yml), which builds the tag and:
 
 - attaches `keycloak-native-auth-providers-<version>.zip`, the provider jars for Keycloak's `providers/` directory;
 - attaches `keycloak-native-android-<version>-maven-repo.zip`, the Android SDK as a Maven repository (group `io.phasetwo.keycloak.nativeauth`, artifacts `keycloak-native-core`, `-android`, `-ui` and `-push`);

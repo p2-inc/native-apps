@@ -4,7 +4,7 @@ import type { ChallengeComponents } from '@p2-inc/keycloak-web-vue-components';
 
 /** The props of every sign-in card (`<SignIn>`, `<SignUp>`, `<ResetPassword>`, `<StepUp>`, `<RequiredAction>`). */
 export interface LoginCardProps {
-  /** Heading; defaults to "Sign in", or the view's own title. */
+  /** Heading; defaults to "Sign in", or the view's own title. `null` hides it. */
   title?: string | null;
   /** Replaces some strings for this component only. */
   strings?: Partial<LoginStrings>;

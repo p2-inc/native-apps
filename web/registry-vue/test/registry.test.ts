@@ -63,6 +63,19 @@ describe('registry <SignIn>', () => {
   });
 });
 
+describe('registry <SignIn> heading', () => {
+  it('shows "Sign in" by default and no heading for :title="null", in the card and bare', async () => {
+    for (const [props, expected] of [[{}, defaultLoginStrings.signIn], [{ title: null }, null], [{ title: null, bare: true }, null]] as const) {
+      const { kc } = replay(['NativeAuthIT.happyPathUsernamePasswordTotpYieldsTokensWithoutRedirectUri'], DEMO, { range: [1, 5] });
+      renderWith(kc, () => h(SignIn, { links: false, parameters: IT_PARAMETERS, ...props }));
+      await screen.findByLabelText(/username/i);
+      const heading = document.querySelector('[data-slot="card-title"], h2');
+      expect(heading?.textContent?.trim() ?? null).toBe(expected);
+      cleanup();
+    }
+  });
+});
+
 describe('registry <Profile>', () => {
   it('shows the user profile, the refused field, then saves', async () => {
     const { kc, transport } = replay(['AccountIT.adaReadsHerProfileAndSavesIt'], DEMO);
