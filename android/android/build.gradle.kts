@@ -30,6 +30,10 @@ android {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
+
+  testOptions {
+    unitTests.isReturnDefaultValues = true
+  }
 }
 
 kotlin {
@@ -51,6 +55,8 @@ dependencies {
   // Credential Manager's provider on Android 13 and lower (and the Google Password Manager on all versions).
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.androidx.browser)
+
+  testImplementation(libs.junit4)
 
   androidTestImplementation(libs.androidx.test.junit)
   androidTestImplementation(libs.androidx.test.runner)
