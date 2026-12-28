@@ -113,9 +113,23 @@ internal class DPoPSigner(
           throw NativeAuthError(NativeAuthError.Code.DPOP_KEY_ERROR, errorDescription = "Hardware key creation failed: ${e.message}", cause = e)
         }
       }
-      DPoPMode.AUTOMATIC -> hardware?.takeIf { it.isAvailable }?.let { runCatching { it.create() }.getOrNull() } ?: SoftwareDPoPKey()
+      DPoPMode.AUTOMATIC -> hardware?.let(::createHardwareKeyOrNull) ?: SoftwareDPoPKey()
     }
     return key to persisted(key)
+  }
+
+  /** For [DPoPMode.AUTOMATIC]: `null`, with a warning, when a configured key store can't provide a key. */
+  private fun createHardwareKeyOrNull(hardware: HardwareDPoPKeys): DPoPKey? {
+    if (!hardware.isAvailable) {
+      logger.log(LogLevel.WARNING) { "Hardware-backed key store is not available; using a software DPoP key" }
+      return null
+    }
+    return try {
+      hardware.create()
+    } catch (e: Exception) {
+      logger.log(LogLevel.WARNING) { "Hardware DPoP key creation failed ($e); using a software DPoP key" }
+      null
+    }
   }
 
   private fun persisted(key: DPoPKey): Persisted = when (key) {

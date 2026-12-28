@@ -5,7 +5,10 @@ import io.phasetwo.keycloak.nativeauth.sdk.credentials.InMemorySecureStore
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.DPoPMode
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.DPoPProofBuilder
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.DPoPSigner
+import io.phasetwo.keycloak.nativeauth.sdk.dpop.HardwareDPoPKey
+import io.phasetwo.keycloak.nativeauth.sdk.dpop.HardwareDPoPKeys
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.SoftwareDPoPKey
+import io.phasetwo.keycloak.nativeauth.sdk.errors.NativeAuthError
 import io.phasetwo.keycloak.nativeauth.sdk.jose.Base64Url
 import io.phasetwo.keycloak.nativeauth.sdk.jose.EcPublicJwk
 import io.phasetwo.keycloak.nativeauth.sdk.jose.EcdsaSignature
@@ -19,6 +22,8 @@ import io.phasetwo.keycloak.nativeauth.sdk.json.longValue
 import io.phasetwo.keycloak.nativeauth.sdk.json.parseJsonOrNull
 import io.phasetwo.keycloak.nativeauth.sdk.json.serialized
 import io.phasetwo.keycloak.nativeauth.sdk.json.stringValue
+import io.phasetwo.keycloak.nativeauth.sdk.logging.LogLevel
+import io.phasetwo.keycloak.nativeauth.sdk.logging.NativeAuthLogger
 import io.phasetwo.keycloak.nativeauth.sdk.logging.NoopLogger
 import io.phasetwo.keycloak.nativeauth.sdk.support.ScriptedTransport
 import io.phasetwo.keycloak.nativeauth.sdk.support.req
@@ -28,6 +33,7 @@ import java.math.BigInteger
 import java.net.URI
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
+import java.security.ProviderException
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
@@ -209,6 +215,33 @@ class JoseAndDPoPTest {
     val proof = DPoPSigner(DPoPMode.AUTOMATIC, store, "k", NoopLogger).proof("POST", URI("https://x/y"), null).req()
     assertEquals(3, proof.split('.').size)
     assertEquals("software", parseJsonOrNull(store.data("k").req())["kind"].stringValue)
+  }
+
+  private class FailingHardwareKeys(override val isAvailable: Boolean) : HardwareDPoPKeys {
+    override fun create(): HardwareDPoPKey = throw ProviderException("Keystore key generation failed")
+    override fun restore(reference: ByteArray): HardwareDPoPKey = error("not used")
+  }
+
+  @Test
+  fun automaticModeWarnsWhenHardwareFallsBackToSoftware() = runTest {
+    for ((available, expected) in listOf(true to "Keystore key generation failed", false to "not available")) {
+      val store = InMemorySecureStore()
+      val warnings = mutableListOf<String>()
+      val logger = NativeAuthLogger { level, message -> if (level == LogLevel.WARNING) warnings += message() }
+      DPoPSigner(DPoPMode.AUTOMATIC, store, "k", logger, FailingHardwareKeys(available)).publicJwk()
+      assertEquals("software", parseJsonOrNull(store.data("k").req())["kind"].stringValue)
+      assertEquals(1, warnings.size)
+      assertTrue(warnings.single().contains(expected), warnings.single())
+    }
+  }
+
+  @Test
+  fun hardwareModeFailsWithoutSoftwareFallback() = runTest {
+    val store = InMemorySecureStore()
+    val signer = DPoPSigner(DPoPMode.HARDWARE, store, "k", NoopLogger, FailingHardwareKeys(true))
+    val error = runCatching { signer.publicJwk() }.exceptionOrNull() as NativeAuthError
+    assertEquals(NativeAuthError.Code.DPOP_KEY_ERROR, error.code)
+    assertTrue(store.keys.isEmpty())
   }
 
   @Test

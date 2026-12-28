@@ -4,7 +4,6 @@ import android.content.pm.PackageManager
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.HardwareDPoPKey
 import io.phasetwo.keycloak.nativeauth.sdk.dpop.HardwareDPoPKeys
 import io.phasetwo.keycloak.nativeauth.sdk.jose.EcPublicJwk
@@ -13,6 +12,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
@@ -20,7 +20,7 @@ import java.util.UUID
 
 /**
  * DPoP keys in the Android Keystore (spec/17 §3): EC P-256, sign-only, the private key never leaves
- * the secure hardware. StrongBox is used when the device has one, else the TEE. The analogue of the
+ * the secure hardware. StrongBox is used when the device has one and it works, else the TEE. The analogue of the
  * iOS Secure Enclave key; pass it as `KeycloakNative.Options.hardwareKeys`.
  */
 public class KeystoreDPoPKeys(context: Context) : HardwareDPoPKeys {
@@ -31,16 +31,10 @@ public class KeystoreDPoPKeys(context: Context) : HardwareDPoPKeys {
 
   override fun create(): HardwareDPoPKey {
     val alias = "$ALIAS_PREFIX${UUID.randomUUID()}"
-    if (hasStrongBox) {
-      try {
-        generate(alias, strongBox = true)
-        return restore(alias)
-      } catch (_: StrongBoxUnavailableException) {
-        // Advertised but not usable for this key (for instance busy): fall back to the TEE.
-      }
+    return withStrongBoxFallback(hasStrongBox) { strongBox ->
+      generate(alias, strongBox)
+      restore(alias)
     }
-    generate(alias, strongBox = false)
-    return restore(alias)
   }
 
   override fun restore(reference: ByteArray): HardwareDPoPKey = restore(String(reference, StandardCharsets.UTF_8))
@@ -87,5 +81,26 @@ public class KeystoreDPoPKeys(context: Context) : HardwareDPoPKeys {
     const val ALIAS_PREFIX = "io.phasetwo.keycloak.nativeauth.dpop."
 
     fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+  }
+}
+
+/**
+ * Runs [create] for StrongBox when the device advertises it, then for the TEE if StrongBox fails. Some
+ * devices report a StrongBox failure as a plain [ProviderException] instead of its subclass
+ * `StrongBoxUnavailableException`, so any [ProviderException] falls back. A TEE failure is thrown, with
+ * the StrongBox failure suppressed in it.
+ */
+internal fun <T> withStrongBoxFallback(hasStrongBox: Boolean, create: (strongBox: Boolean) -> T): T {
+  if (!hasStrongBox) return create(false)
+  val strongBoxFailure = try {
+    return create(true)
+  } catch (e: ProviderException) {
+    e
+  }
+  try {
+    return create(false)
+  } catch (e: Exception) {
+    if (e !== strongBoxFailure) e.addSuppressed(strongBoxFailure)
+    throw e
   }
 }
